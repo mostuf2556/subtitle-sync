@@ -1068,6 +1068,21 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
     withTranslations,
   ]);
 
+  const playbackListLabels = { words: "Words", sentences: "Sentences", both: "Both" } as const;
+  const selectedListHasItems =
+    activeListFilter === "words"
+      ? sortedWords.length > 0
+      : activeListFilter === "sentences"
+        ? filteredSentences.length > 0
+        : sortedWords.length > 0 || filteredSentences.length > 0;
+  const playbackButtonLabel = isPlayingAll
+    ? `Stop ${playbackListLabels[isPlayingAll]}${
+        playingProgress?.list === isPlayingAll
+          ? ` (${playingProgress.current}/${playingProgress.total})`
+          : ""
+      }`
+    : `Listen ${playbackListLabels[activeListFilter]}`;
+
   const handlePlayAllSentences = useCallback(async () => {
     if (isPlayingAll === "sentences") {
       stopSequentialPlayback(true);
@@ -1213,6 +1228,28 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
     stopSequentialPlayback,
   ]);
 
+  const handlePlaySelectedList = useCallback(() => {
+    if (isPlayingAll !== null) {
+      stopSequentialPlayback(true);
+      return;
+    }
+
+    if (activeListFilter === "words") {
+      void handlePlayAllWords();
+    } else if (activeListFilter === "sentences") {
+      void handlePlayAllSentences();
+    } else {
+      void handlePlayAllBoth();
+    }
+  }, [
+    activeListFilter,
+    handlePlayAllBoth,
+    handlePlayAllSentences,
+    handlePlayAllWords,
+    isPlayingAll,
+    stopSequentialPlayback,
+  ]);
+
   return (
     <div data-testid="listening-game-panel" className={`space-y-4 ${className}`}>
       {/* Top Controls: Translations Mode Toggle & List View Switch */}
@@ -1318,33 +1355,19 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
           <Button
             type="button"
             size="sm"
-            variant={isPlayingAll === "both" ? "destructive" : "outline"}
-            data-testid="listening-play-all-both-btn"
-            disabled={sortedWords.length === 0 && filteredSentences.length === 0}
+            variant={isPlayingAll !== null ? "destructive" : "outline"}
+            data-testid="listening-play-selected-btn"
+            aria-label={playbackButtonLabel}
+            disabled={isPlayingAll === null && !selectedListHasItems}
             onClick={() => {
               unlockTtsAudioPlayback();
-              setActiveListFilter("both");
-              void handlePlayAllBoth();
+              handlePlaySelectedList();
             }}
             className="h-7 px-2 text-[11px] gap-1"
-            title="Listen to both words and their sentences"
+            title={playbackButtonLabel}
           >
-            {isPlayingAll === "both" ? (
-              <>
-                <Square className="h-3 w-3" />
-                <span>
-                  Stop Both
-                  {playingProgress?.list === "both"
-                    ? ` (${playingProgress.current}/${playingProgress.total})`
-                    : ""}
-                </span>
-              </>
-            ) : (
-              <>
-                <Play className="h-3 w-3" />
-                <span>Listen Both</span>
-              </>
-            )}
+            {isPlayingAll !== null ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+            <span>{playbackButtonLabel}</span>
           </Button>
         </div>
       </div>

@@ -12379,4 +12379,19 @@
   - `npm run lint` — BLOCKED by existing Prettier error at `src/routes/index.tsx:1537`; existing `resetTtsPlaybackProgress` hook-dependency warning at line 7608.
   - Live browser E2E remains unavailable because the environment lacks `libatk-1.0.so.0` required to launch Chromium.
 
+### Task 467: Make Listening Game Playback Follow the Selected List (`v2.1.140`)
+- **Changes**:
+  - Updated the Listening Game’s top playback button to play Words, Sentences, or Both according to the active list selection.
+  - The button now labels the selected playback target and shows the currently playing list when stopping; it is disabled when the selected list is empty.
+  - Added `scripts/verify-listening-play-selected-list.ts`, registered `test:listening-play-selected-list`, and updated the existing combined-playback test selector.
+  - Synced app version `2.1.140` / Android version code `20240`.
+- **Verification**:
+  - `npm run test:listening-play-selected-list` — PASS
+  - `npm run test:listening-game-mode` — PASS
+  - `npx tsc --noEmit` — PASS
+  - Changed-file ESLint — PASS
+  - `npm run build` — PASS (existing dynamic-import and chunk-size warnings)
+  - `npm run check-version` — PASS (`2.1.140`, code `20240`)
+  - `git diff --check` — PASS
+
 

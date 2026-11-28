@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.139",
+  "version": "2.1.140",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -40,6 +40,7 @@
     "test:listening-word-archive-unquarantine": "tsx scripts/verify-listening-word-archive-unquarantine.ts",
     "test:openrouter-words-section-option": "tsx scripts/verify-openrouter-words-section-option.ts",
     "test:listening-both-playback": "tsx scripts/verify-listening-both-playback.ts",
+    "test:listening-play-selected-list": "tsx scripts/verify-listening-play-selected-list.ts",
     "test:listening-tts-speed-override": "tsx scripts/verify-listening-tts-speed-override.ts",
     "test:listening-word-sorting": "tsx scripts/verify-listening-word-sorting.ts",
     "test:listening-languages-order": "tsx scripts/verify-listening-languages-order.ts",

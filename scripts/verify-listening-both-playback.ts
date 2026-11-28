@@ -12,7 +12,7 @@ function runSourceChecks() {
   assert.ok(
     panelSrc.includes("handlePlayAllBoth") &&
       panelSrc.includes('data-testid="listening-list-both-tab"') &&
-      panelSrc.includes('data-testid="listening-play-all-both-btn"') &&
+      panelSrc.includes('data-testid="listening-play-selected-btn"') &&
       panelSrc.includes("speakWordEntry(item, runId)") &&
       panelSrc.includes("item.sourceSentence") &&
       panelSrc.includes("unlockTtsAudioPlayback()"),
@@ -185,7 +185,7 @@ async function runChromiumE2E() {
     );
 
     const playBothBtnText =
-      (await page.getByTestId("listening-play-all-both-btn").textContent()) || "";
+      (await page.getByTestId("listening-play-selected-btn").textContent()) || "";
     assert.ok(
       playBothBtnText.includes("Stop Both"),
       `Expected 'Stop Both' indicator while Both playback is active, got '${playBothBtnText}'`,
@@ -222,7 +222,7 @@ async function runChromiumE2E() {
     await page.getByTestId("listening-list-both-tab").click();
     await page.waitForTimeout(150);
     const stoppedBtnText =
-      (await page.getByTestId("listening-play-all-both-btn").textContent()) || "";
+      (await page.getByTestId("listening-play-selected-btn").textContent()) || "";
     assert.ok(
       stoppedBtnText.includes("Listen Both"),
       `Clicking Both again should toggle playback off cleanly, got '${stoppedBtnText}'`,
