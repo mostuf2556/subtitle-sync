@@ -8710,6 +8710,7 @@ function Index() {
             }
           }
         }
+        lastMs.current = ms;
         return;
       }
 

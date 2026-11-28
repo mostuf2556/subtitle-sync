@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-tts-play is no longer working for the target languages - why is it ? can u fix it ?
+tts-play repeats over the same subtitles record in a loop never advancing
 ```
 
 

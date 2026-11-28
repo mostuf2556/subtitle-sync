@@ -54,9 +54,9 @@ export function getEffectivePlayerTimeSec(
 /**
  * Detect whether the player's reported timestamp jumped due to a manual user scrub
  * on the video progress bar (rather than normal continuous playback).
- * - While TTS-play is active (`isBusyForTts`), primary playback should stay near
- *   `lastMs` (or within the active speaking row in `audioTrackMode`), so any jump
- *   beyond 1500ms indicates a manual scrub.
+ * - While TTS-play is active (`isBusyForTts`), large backward jumps and forward
+ *   jumps beyond expected wall-clock playback progression indicate a manual scrub.
+ *   In `audioTrackMode`, timestamps are instead checked against the speaking row.
  * - While video playback is running, any backward jump > 600ms or forward jump
  *   exceeding normal wall-clock playback progression indicates a manual scrub.
  */
@@ -85,7 +85,12 @@ export function detectManualProgressBarSeek(params: {
     if (isAudioTrackMode && activeSpeakingRow) {
       return ms < activeSpeakingRow.start - 1500 || ms > activeSpeakingRow.end + 1500;
     }
-    return Math.abs(ms - lastMs) > 1500;
+    const deltaMs = ms - lastMs;
+    if (deltaMs < -1500) return true;
+    const safeRate = Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1;
+    const clampedWallMs = Math.max(0, Math.min(wallElapsedMs, 5000));
+    const maxExpectedForwardMs = Math.max(1500, clampedWallMs * safeRate + 1000);
+    return deltaMs > maxExpectedForwardMs;
   }
 
   const deltaMs = ms - lastMs;

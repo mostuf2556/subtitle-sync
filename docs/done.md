@@ -12361,4 +12361,22 @@
   - `npm run lint` — BLOCKED by pre-existing Prettier error at `src/routes/index.tsx:1537`; also reports existing `resetTtsPlaybackProgress` dependency warning.
   - `npm run test:tts-blacklist-and-ratios` — regression assertions passed, then suite failed at its existing stale `yt_tts_ratio_he` storage-key assertion.
 
+### Task 466: Advance TTS-Play After Speaking Each Subtitle Record (`v2.1.139`)
+- **Root Cause**:
+  - While TTS was active, browser polling returned without updating the remembered playhead. Normal forward movement accumulated against an old timestamp and eventually exceeded the fixed seek threshold, triggering the seek path that cancels speech and resets the current row.
+- **Changes**:
+  - Updated `src/lib/playback-seek-coordinator.ts` to distinguish plausible forward progress during TTS from manual scrubs while preserving large backward/forward scrub detection.
+  - Updated `src/routes/index.tsx` to refresh the playhead baseline after each non-seek TTS polling tick.
+  - Added `scripts/verify-tts-busy-playhead-tracking.ts` and registered `test:tts-busy-playhead-tracking`; documented the test in `docs/files.md`.
+  - Synced app version `2.1.139` / Android version code `20239`.
+- **Verification**:
+  - `npm run test:tts-busy-playhead-tracking` — PASS
+  - `npx tsc --noEmit` — PASS
+  - `npm run build` — PASS (existing dynamic-import and chunk-size warnings)
+  - `npm run check-version` — PASS (`2.1.139`, code `20239`)
+  - `npx eslint src/lib/playback-seek-coordinator.ts scripts/verify-tts-busy-playhead-tracking.ts` — PASS
+  - `git diff --check` — PASS
+  - `npm run lint` — BLOCKED by existing Prettier error at `src/routes/index.tsx:1537`; existing `resetTtsPlaybackProgress` hook-dependency warning at line 7608.
+  - Live browser E2E remains unavailable because the environment lacks `libatk-1.0.so.0` required to launch Chromium.
+
 
