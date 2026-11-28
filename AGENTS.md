@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-go on
+tts-play is no longer working for the target languages - why is it ? can u fix it ?
 ```
 
 

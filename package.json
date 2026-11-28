@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.137",
+  "version": "2.1.138",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -143,6 +143,7 @@
     "test:hotfix-reload-compiler": "tsx scripts/verify-hotfix-reload-and-compiler-errors.ts",
     "test:hotfix-exports-and-hooks": "tsx scripts/verify-hotfix-exports-and-hooks.ts",
     "test:tts-blacklist-and-ratios": "tsx scripts/verify-tts-blacklist-and-ratios.ts",
+    "test:tts-target-language-fallback": "tsx scripts/verify-tts-target-language-fallback.ts",
     "test:video-resume-fixes": "tsx scripts/verify-video-resume-fixes.ts",
     "test:stages-order-and-video-placement": "tsx scripts/verify-stages-order-and-video-placement.ts",
     "test:auto-focus-disabled": "tsx scripts/verify-auto-focus-disabled.ts",

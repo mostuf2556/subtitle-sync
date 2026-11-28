@@ -567,6 +567,19 @@ export function isLanguageSpoken(arg1: unknown, arg2: unknown): boolean {
   return false;
 }
 
+export function hasSpeakableTtsSelection(
+  languageCodes: readonly unknown[],
+  spokenLanguages: unknown[],
+  baseLanguage: unknown,
+  blacklist?: string[] | null,
+): boolean {
+  return languageCodes.some(
+    (code) =>
+      isLanguageSpoken(code, spokenLanguages) &&
+      isTtsSpeakableLanguage(code, baseLanguage, blacklist),
+  );
+}
+
 /**
  * Evaluates whether a subtitle sentence row is eligible for TTS playback based on the ratio
  * and skipping records that have already been played.

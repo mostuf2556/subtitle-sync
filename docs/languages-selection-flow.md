@@ -38,6 +38,9 @@ The application manages language preferences using a two-tier persistence model:
    - Global favorites remain intact unless explicitly modified in Settings.
 3. **Reset to Favorites**:
    - The user can click "Reset to Favorites" to re-align the active video's target languages with the current global favorites list.
+4. **TTS-play fallback**:
+   - A persisted spoken-language list that contains only the video's base language does not count as a speakable selection.
+   - When there is no speakable selected language, TTS-play selects and persists the first eligible non-base target language, keeping the checkbox state in sync with playback.
 
 ---
 

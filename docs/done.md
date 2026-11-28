@@ -12343,4 +12343,22 @@
   - `npm run test:state-machine-log-actions-copy-clear` — PASS
   - `npm run test:log-error-copy-modes` — PASS
 
+### Task 465: Fix Target-Language TTS-Play Regression (`v2.1.138`)
+- **Root Cause**:
+  - The TTS-play checkbox selection is persisted separately from target languages. A stale selection containing only the video's base language is not speakable, but normal playback checked only whether the saved list was empty. Since it was non-empty, the target-language fallback was skipped and target boxes could remain unchecked.
+- **Changes**:
+  - Added shared `hasSpeakableTtsSelection` logic and used it for normal playback fallback and TTS-play re-enable recovery.
+  - When fallback selects the first eligible non-base target, persist that language into the spoken list so the checkbox reflects playback.
+  - Added `scripts/verify-tts-target-language-fallback.ts`, updated TTS coverage and `docs/languages-selection-flow.md`, registered the test, and synced version `2.1.138` / Android version code `20238`.
+- **Verification**:
+  - `npm run test:tts-target-language-fallback` — PASS
+  - `npm exec -- tsc --noEmit` — PASS
+  - `npm run build` — PASS (existing chunk-size and dynamic-import warnings)
+  - `npm run check-version` — PASS (`2.1.138`, code `20238`)
+  - `npm run test:same-components-parity-policy` — PASS (Advanced/Beginner shared behavior)
+  - `npm exec -- eslint src/lib/playback-preferences.ts` — PASS
+  - `git diff --check` — PASS
+  - `npm run lint` — BLOCKED by pre-existing Prettier error at `src/routes/index.tsx:1537`; also reports existing `resetTtsPlaybackProgress` dependency warning.
+  - `npm run test:tts-blacklist-and-ratios` — regression assertions passed, then suite failed at its existing stale `yt_tts_ratio_he` storage-key assertion.
+
 

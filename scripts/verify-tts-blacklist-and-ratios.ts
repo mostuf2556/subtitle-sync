@@ -6,6 +6,7 @@ import {
   setTtsBlacklist,
   isLanguageTtsBlacklisted,
   toggleLanguageTtsBlacklist,
+  hasSpeakableTtsSelection,
   isTtsSpeakableLanguage,
   isLanguageEligibleForTtsWithRole,
   shouldHighlightSentenceForTtsWithRole,
@@ -75,6 +76,21 @@ async function runTests() {
     true,
     "Non-blacklisted language 'es' remains speakable",
   );
+  assert.strictEqual(
+    hasSpeakableTtsSelection(["en", "es"], ["en"], "en"),
+    false,
+    "A saved base-language-only selection must not block target-language fallback",
+  );
+  assert.strictEqual(
+    hasSpeakableTtsSelection(["en", "es"], ["es"], "en"),
+    true,
+    "A selected non-base target language is speakable",
+  );
+  assert.strictEqual(
+    hasSpeakableTtsSelection(["en", "es"], ["es"], "en", ["es"]),
+    false,
+    "A blacklisted target language is not a speakable selection",
+  );
 
   // 3. Check role-based eligibility with blacklist
   const roleParams = {
@@ -126,6 +142,11 @@ async function runTests() {
 
   // 5. Code inspection for parity and UI elements
   const indexSource = fs.readFileSync(path.join(process.cwd(), "src/routes/index.tsx"), "utf-8");
+  assert.ok(
+    /hasSpeakableTtsSelection\(\s*orderedLangs\.map/.test(indexSource) &&
+      /hasSpeakableTtsSelection\(\s*curOrdered\.map/.test(indexSource),
+    "Target-language fallback and TTS-play re-enable recovery must share speakable-selection checks",
+  );
   assert.ok(
     indexSource.includes("stage-2-toggle-blacklist"),
     "src/routes/index.tsx must contain stage-2-toggle-blacklist button testid",

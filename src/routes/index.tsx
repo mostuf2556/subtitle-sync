@@ -367,6 +367,7 @@ import {
   getLanguageTtsRatio,
   partitionTtsLanguagesByOrder,
   isLanguageSpoken,
+  hasSpeakableTtsSelection,
   isTtsSpeakableLanguage,
   isSubtitleInstanceEligibleForTTS,
   shouldHighlightSentenceForTTS,
@@ -4392,11 +4393,11 @@ function Index() {
         const curOrdered = st.current?.orderedLangs || [];
         const curSpoken = st.current?.spoken || [];
         const curRows = st.current?.rows || [];
-        const hasSpeakableSelected = curOrdered.some(
-          (l) =>
-            !isLanguageTtsBlacklisted(l.code, curBlacklist) &&
-            isTtsSpeakableLanguage(l.code, curBaseLang, curBlacklist) &&
-            isLanguageSpoken(l.code, curSpoken),
+        const hasSpeakableSelected = hasSpeakableTtsSelection(
+          curOrdered.map((language) => language.code),
+          curSpoken,
+          curBaseLang,
+          curBlacklist,
         );
         if (!hasSpeakableSelected) {
           const preferredTargets = targetLanguagesRef.current || [];
@@ -8066,6 +8067,12 @@ function Index() {
       const targetRow = rowIdx >= 0 ? rows[rowIdx] : undefined;
       if (!targetRow || playedTtsRecords.current.has(getPlaybackSectionId(targetRow))) return [];
       const baseText = st.current.rows[rowIdx]?.texts[st.current.baseLanguage] ?? "";
+      const hasSpeakableSelection = hasSpeakableTtsSelection(
+        orderedLangs.map((language) => language.code),
+        spoken,
+        currentBaseLanguage,
+        currentTtsBlacklist,
+      );
       let eligibleLanguages = orderedLangs.filter((l) => {
         const langMaxWords = getEffectiveLanguageMaxWords(
           l.code,
@@ -8106,7 +8113,7 @@ function Index() {
         }
       }
       // In beginner mode or default playback, use the first available target subtitle when none are selected.
-      if (eligibleLanguages.length === 0 && spoken.length === 0 && orderedLangs.length > 0) {
+      if (eligibleLanguages.length === 0 && !hasSpeakableSelection && orderedLangs.length > 0) {
         const fallbackLang =
           orderedLangs.find(
             (l) =>
@@ -8121,6 +8128,9 @@ function Index() {
           )
         ) {
           eligibleLanguages = [fallbackLang];
+          const recoveredSpoken = Array.from(new Set([...spoken, fallbackLang.code]));
+          setSpoken(recoveredSpoken);
+          st.current.spoken = recoveredSpoken;
         }
       }
       const sectionId = getPlaybackSectionId(rows[rowIdx]!);
