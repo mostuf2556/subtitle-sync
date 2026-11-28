@@ -12394,4 +12394,21 @@
   - `npm run check-version` — PASS (`2.1.140`, code `20240`)
   - `git diff --check` — PASS
 
+### Task 468: Make Copied TTS Diagnostics Self-Explanatory
+- **Changes**:
+  - Clarified that “0 active errors” counts only ERROR-level entries, while TTS failures may appear as warnings or state-machine actions.
+  - Added an automatic TTS diagnosis to copied reports for Android native no-audio errors and TTS3 Auto-routing failures caused by a missing provider key.
+  - Added focused regression coverage and updated the test inventory.
+- **Verification**:
+  - `npm run test:tts-delay-logging-and-no-spurious-pause` — PASS
+  - `npm run test:error-report-diagnostics` — PASS
+  - `npm run test:state-machine-log-actions-copy-clear` — PASS
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint scripts/verify-tts-delay-logging-and-no-spurious-pause.ts` — PASS
+  - `npm run build` — PASS (existing dynamic-import and chunk-size warnings)
+  - `npm run check-version` — PASS (`2.1.140`, code `20240`)
+  - `git diff --check` — PASS
+  - `npm run lint` — BLOCKED by pre-existing Prettier error in `src/routes/index.tsx:1537`; existing hook dependency warning at line 7608.
+  - `npx eslint src/utils/logBuffer.ts` — reports existing lint violations in untouched lines; no violations reported in the new diagnostic section.
+
 

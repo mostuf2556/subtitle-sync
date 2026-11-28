@@ -2907,3 +2907,9 @@ the app log viewer is no longer visible (even after toggling the relevant toggle
 go on
 ```
 
+### Prompt 232: Make Copied TTS Log Self-Explanatory
+```
+shouldnt the log viewer content speak for themself ?
+Pasted text #1
+```
+

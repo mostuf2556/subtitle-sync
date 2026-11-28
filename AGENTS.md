@@ -110,9 +110,8 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-redundunt button: "#word-balloon-learning-view > div.my-auto.py-4.space-y-4 > div.space-y-4 > div.flex.flex-wrap.items-center.justify-between.gap-2\.5.p-3.rounded-xl.border.border-border\/80.bg-muted\/20 > div.flex.flex-wrap.items-center.gap-1\.5 > button > span"
-
-button doesnt mind the selection on the left. the buton should start playing either selection so its label is misleading
+shouldnt the log viewer content speak for themself ?
+Pasted text #1
 ```
 
 

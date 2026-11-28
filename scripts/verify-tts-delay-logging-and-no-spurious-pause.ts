@@ -203,6 +203,59 @@ async function run() {
   console.log("✔ Runtime logBuffer Section 0.5 promotion & state snapshot verified");
 
   // ---------------------------------------------------------------------------
+  // 3.1 Runtime test: Copied reports explain Android native and TTS3 failures
+  // ---------------------------------------------------------------------------
+  console.log("3.1 Testing self-explanatory Android TTS failure diagnosis...");
+  logBuffer.clear();
+  logBuffer.add({
+    level: "TTS",
+    category: "TTS",
+    message: "TTS_STEP_FINISHED",
+    details: {
+      lang: "it-IT",
+      engineUsed: "android-native",
+      outcome: "android-error-no-audio",
+      stallReason: "Error code: -4",
+    },
+  });
+  logBuffer.add({
+    level: "NETWORK",
+    category: "Network",
+    message:
+      'POST https://tts3.lovable.app/api/public/tts FAILED: HTTP 400: {"error":"No provider key is available for Auto routing."}',
+    url: "https://tts3.lovable.app/api/public/tts",
+    status: 400,
+    responseBody: { error: "No provider key is available for Auto routing." },
+  });
+
+  const diagnosedPrompt = logBuffer.generateTroubleshootingPrompt();
+  assert.ok(
+    diagnosedPrompt.includes("No application ERROR-level entries recorded."),
+    "A zero application error count must state that it counts ERROR-level entries only",
+  );
+  assert.ok(
+    diagnosedPrompt.includes("Native Android TTS produced no audio for it-IT") &&
+      diagnosedPrompt.includes("Android defines -4 as a TTS service error"),
+    "The report must explain the Android native TTS failure and identify its language",
+  );
+  assert.ok(
+    diagnosedPrompt.includes("no provider key is available for Auto routing") &&
+      diagnosedPrompt.includes(
+        "Both the native speech attempt and its configured TTS3 fallback failed",
+      ),
+    "The report must explain why TTS3 fallback also produced no audio",
+  );
+
+  logBuffer.clear();
+  assert.ok(
+    logBuffer
+      .generateTroubleshootingPrompt()
+      .includes("No recognized Android native no-audio failure or TTS3 Auto-provider-key failure"),
+    "The report must avoid claiming a specific TTS failure when its signals are absent",
+  );
+  console.log("✔ Copied report explains native TTS and fallback failures");
+
+  // ---------------------------------------------------------------------------
   // 4. Runtime test: backgroundMediaManager native + web_media_session tracking
   // ---------------------------------------------------------------------------
   console.log("4. Testing backgroundMediaManager command source tracking...");

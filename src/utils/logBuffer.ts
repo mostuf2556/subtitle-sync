@@ -174,7 +174,9 @@ class LogRingBuffer {
     const errorLogs = this.buffer.filter((e) => e.level === "ERROR");
     lines.push(`## 0. Active Errors & Failures (${errorLogs.length} recorded)`);
     if (errorLogs.length === 0) {
-      lines.push("*No active application errors recorded.*");
+      lines.push(
+        "*No application ERROR-level entries recorded. TTS playback failures may still be reported below as warnings or state-machine actions.*",
+      );
     } else {
       errorLogs.forEach((err, idx) => {
         lines.push(`### Error ${idx + 1}: [${err.formattedTime}] [${err.category}] ${err.message}`);
@@ -225,6 +227,76 @@ class LogRingBuffer {
       recentPromoted.forEach((entry, idx) => {
         lines.push(`${idx + 1}. ${this.formatSingleLogEntry(entry)}`);
       });
+    }
+    lines.push("");
+
+    const failedNativeTtsEntries = this.buffer.filter(
+      (entry) =>
+        entry.message === "TTS_STEP_FINISHED" &&
+        entry.details?.engineUsed === "android-native" &&
+        entry.details?.outcome === "android-error-no-audio",
+    );
+    const failedTtsLanguages = Array.from(
+      new Set(
+        failedNativeTtsEntries
+          .map((entry) => String(entry.details?.lang || "").trim())
+          .filter(Boolean),
+      ),
+    );
+    const nativeTtsErrorCodes = Array.from(
+      new Set(
+        failedNativeTtsEntries
+          .map(
+            (entry) =>
+              /^Error code:\s*(-?\d+)$/i.exec(String(entry.details?.stallReason || ""))?.[1],
+          )
+          .filter((code): code is string => Boolean(code)),
+      ),
+    );
+    const tts3AutoProviderKeyFailure = this.buffer.some((entry) => {
+      const message = typeof entry.message === "string" ? entry.message : "";
+      const response =
+        typeof entry.truncatedResponseBody === "string" ? entry.truncatedResponseBody : "";
+      return (
+        entry.status === 400 &&
+        entry.url?.includes("tts3.lovable.app") === true &&
+        /no provider key is available for auto routing/i.test(`${message} ${response}`)
+      );
+    });
+
+    lines.push("## 0.6 Automatic TTS Diagnosis");
+    if (failedNativeTtsEntries.length === 0 && !tts3AutoProviderKeyFailure) {
+      lines.push(
+        "*No recognized Android native no-audio failure or TTS3 Auto-provider-key failure was found in the captured events.*",
+      );
+    } else {
+      if (failedNativeTtsEntries.length > 0) {
+        const languages =
+          failedTtsLanguages.length > 0 ? failedTtsLanguages.join(", ") : "an unspecified language";
+        const serviceError = nativeTtsErrorCodes.includes("-4");
+        const errorSummary =
+          nativeTtsErrorCodes.length > 0
+            ? ` (error code${nativeTtsErrorCodes.length === 1 ? "" : "s"} ${nativeTtsErrorCodes.join(", ")})`
+            : "";
+        lines.push(
+          `- Native Android TTS produced no audio for ${languages}${errorSummary}${serviceError ? "; Android defines -4 as a TTS service error" : ""}. The language reached the native speech engine, so this is not evidence that the app skipped the selected language.`,
+        );
+        if (serviceError) {
+          lines.push(
+            "- Check the Android Text-to-speech engine and test/install its voice data for the requested locale. Error -4 alone does not prove that the voice data is missing.",
+          );
+        }
+      }
+      if (tts3AutoProviderKeyFailure) {
+        lines.push(
+          "- TTS3 fallback was rejected with HTTP 400: no provider key is available for Auto routing. Configure an upstream provider key on the TTS3 service or choose a provider that is configured.",
+        );
+      }
+      if (failedNativeTtsEntries.length > 0 && tts3AutoProviderKeyFailure) {
+        lines.push(
+          "- Both the native speech attempt and its configured TTS3 fallback failed; that explains why no audio was produced.",
+        );
+      }
     }
     lines.push("");
 
