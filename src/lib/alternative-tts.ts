@@ -1232,6 +1232,12 @@ export async function synthesizeLovableTtsPost(
   const body = buildLovableTtsRequestBody(text, lang, options);
   const { speakApiToken, providerApiKey } = resolveTtsCredentials(options);
   const provider = body.provider || "google";
+  logStateMachineAction(`TTS3 provider request: ${provider}`, {
+    requestedProvider: provider,
+    autoProviderWhitelist: provider === "auto" ? getCustomAutoProviders() : undefined,
+    actualProvider: null,
+    resolution: "pending",
+  });
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -1343,6 +1349,7 @@ export async function synthesizeLovableTtsPost(
           : headerProvider
             ? "header"
             : "requested",
+        body.provider || "google",
       );
       const record: ExternalTtsAuditRecord = {
         id: auditId,
@@ -1399,7 +1406,11 @@ export async function synthesizeLovableTtsPost(
       }
       const objectUrl = URL.createObjectURL(blob);
       const employedProvider = headerProvider || body.provider || "google";
-      recordEmployedTtsProvider(employedProvider, headerProvider ? "header" : "requested");
+      recordEmployedTtsProvider(
+        employedProvider,
+        headerProvider ? "header" : "requested",
+        body.provider || "google",
+      );
       const record: ExternalTtsAuditRecord = {
         id: auditId,
         timestamp: Date.now(),
@@ -1482,6 +1493,12 @@ export async function fetchLovableTtsJson(
   const tracker = trackNetworkRequest(url, "GET", "fetch");
   const { speakApiToken, providerApiKey } = resolveTtsCredentials(options);
   const provider = options?.provider || getLovableTtsProvider();
+  logStateMachineAction(`TTS3 provider request: ${provider}`, {
+    requestedProvider: provider,
+    autoProviderWhitelist: provider === "auto" ? getCustomAutoProviders() : undefined,
+    actualProvider: null,
+    resolution: "pending",
+  });
   const headers: Record<string, string> = {};
   if (speakApiToken) {
     headers["Authorization"] = `Bearer ${speakApiToken}`;
@@ -1553,6 +1570,7 @@ export async function fetchLovableTtsJson(
         : headerProvider
           ? "header"
           : "requested",
+      provider,
     );
     const audioBytes = data?.audio ? Math.round((data.audio.length * 3) / 4) : 0;
     const record: ExternalTtsAuditRecord = {
@@ -1628,6 +1646,12 @@ export async function fetchLovableTtsBinaryBlob(
   const tracker = trackNetworkRequest(url, "GET", "fetch");
   const { speakApiToken, providerApiKey } = resolveTtsCredentials(options);
   const provider = options?.provider || getLovableTtsProvider();
+  logStateMachineAction(`TTS3 provider request: ${provider}`, {
+    requestedProvider: provider,
+    autoProviderWhitelist: provider === "auto" ? getCustomAutoProviders() : undefined,
+    actualProvider: null,
+    resolution: "pending",
+  });
   const headers: Record<string, string> = {
     Accept: "audio/mpeg, audio/wav, audio/*",
   };
@@ -1696,7 +1720,7 @@ export async function fetchLovableTtsBinaryBlob(
     const objectUrl = URL.createObjectURL(blob);
     const headerProvider = extractEmployedProviderFromHeaders(resHeaders);
     const employedProvider = headerProvider || options?.provider || getLovableTtsProvider();
-    recordEmployedTtsProvider(employedProvider, headerProvider ? "header" : "requested");
+    recordEmployedTtsProvider(employedProvider, headerProvider ? "header" : "requested", provider);
     const record: ExternalTtsAuditRecord = {
       id: auditId,
       timestamp: Date.now(),
@@ -3439,6 +3463,7 @@ export interface EmployedTtsProviderInfo {
   provider: string;
   timestamp: number;
   source: "requested" | "header" | "response";
+  requestedProvider?: string;
 }
 
 let lastEmployedTtsProvider: EmployedTtsProviderInfo | null = null;
@@ -3447,9 +3472,32 @@ const employedTtsProviderListeners = new Set<(info: EmployedTtsProviderInfo | nu
 export function recordEmployedTtsProvider(
   provider: string,
   source: EmployedTtsProviderInfo["source"] = "requested",
+  requestedProvider?: string,
 ): void {
   if (!provider) return;
-  lastEmployedTtsProvider = { provider, timestamp: Date.now(), source };
+  const requested = requestedProvider ?? (source === "requested" ? provider : undefined);
+  lastEmployedTtsProvider = {
+    provider,
+    timestamp: Date.now(),
+    source,
+    requestedProvider: requested,
+  };
+  const autoProviderWhitelist = requested === "auto" ? getCustomAutoProviders() : undefined;
+  const actualProvider = source === "requested" ? null : provider;
+  const message =
+    actualProvider === null
+      ? `TTS3 actual provider not reported (requested ${requested ?? "unknown"})`
+      : `TTS3 provider resolved: ${actualProvider}`;
+  logStateMachineAction(message, {
+    requestedProvider: requested,
+    actualProvider,
+    providerSource: source,
+    autoProviderWhitelist,
+    nextStep:
+      actualProvider && requested === "auto"
+        ? `Disable ${actualProvider} in the TTS Service Auto provider whitelist if you do not want it selected.`
+        : undefined,
+  });
   employedTtsProviderListeners.forEach((cb) => cb(lastEmployedTtsProvider));
 }
 

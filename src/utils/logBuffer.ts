@@ -200,6 +200,9 @@ class LogRingBuffer {
       if (
         msg.includes("TTS_UNJUSTIFIED_DELAY") ||
         msg.includes("TTS_STEP_") ||
+        msg.includes("TTS3 provider request:") ||
+        msg.includes("TTS3 actual provider not reported") ||
+        msg.includes("TTS3 provider resolved:") ||
         msg.includes("MEDIA_SESSION_PAUSE_RECEIVED") ||
         msg.includes("SPURIOUS_MEDIA_PAUSE_IGNORED") ||
         msg.includes("UNEXPECTED_PLAYER_PAUSE")

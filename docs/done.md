@@ -1,5 +1,21 @@
 # Done tasks
 
+### Task 469: Expose TTS3 Provider Resolution in the Activity & State Log (`v2.1.141`)
+
+- **Prompt**:
+  ```
+  the log viewer doesnt expose the tts3-service provider so its impossible for the user to cancel annoying tts provider and customize the list of whitelisted providers.
+
+  can u ensure this info is exposed on the log viewier as well or the tts-service api isnt support that info on the response ?
+  ```
+- **Changes**:
+  - `src/lib/alternative-tts.ts`: Log the requested TTS3 provider and Auto whitelist; distinguish the service-reported provider from the requested value, and clearly state when the service response does not report a concrete provider. Existing body/header provider parsing is surfaced with the metadata source and a hint to remove a reported provider from the Auto whitelist.
+  - `src/components/TtsServiceSettingsPanel.tsx`: Keep requested Auto provider state separate from its list of eligible providers instead of recording a comma-joined list as if it were the employed provider.
+  - `src/utils/logBuffer.ts`: Promote request, resolved-provider, and provider-not-reported events into copied diagnostics.
+  - `scripts/verify-tts-post-and-provider-display.ts` & `package.json`: Added `test:tts-provider-log`, covering response-header and response-body provider reporting, Auto whitelist visibility, and unknown provider behavior without metadata.
+  - Synced `package.json` and Android version to `v2.1.141` (`code 20241`); updated `docs/files.md`.
+- **Verification**: `npm run test:tts-provider-log`, `npm run test:state-machine-log-actions-copy-clear`, `npm run test:log-error-copy-modes`, `npx tsc --noEmit`, `npm run check-version`, `npm run build`, focused ESLint for `src/lib/alternative-tts.ts` and the provider test, and `git diff --check` passed. Full `npm run lint` is blocked by the pre-existing Prettier error in `src/routes/index.tsx:1537`; component lint also reports pre-existing formatting at `TtsServiceSettingsPanel.tsx:434,446`.
+
 ### Task 459: Prompt 227 Chapter 4 — Persist & Restore Full Learning Goals Configuration in Language Profiles (`v2.1.135`)
 
 - **Prompt**:

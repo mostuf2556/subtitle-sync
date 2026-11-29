@@ -162,10 +162,7 @@ export const TtsServiceSettingsPanel: React.FC<TtsServiceSettingsPanelProps> = R
     const handleTestAudioClick = async () => {
       setTestAudioError(null);
       setTestAudioSuccess(false);
-      recordEmployedTtsProvider(
-        provider === "auto" ? autoProviders.join(", ") || "auto" : provider,
-        "requested",
-      );
+      recordEmployedTtsProvider(provider, "requested", provider);
       try {
         const result = await onTestAudio();
         if (result === false) {
@@ -219,7 +216,7 @@ export const TtsServiceSettingsPanel: React.FC<TtsServiceSettingsPanelProps> = R
       if (!result.audioUrl || activePlayingProvider) return;
       setActivePlayingProvider(result.provider);
       setTestAudioError(null);
-      recordEmployedTtsProvider(result.provider, "requested");
+      recordEmployedTtsProvider(result.provider, "requested", result.provider);
       try {
         const played = await playAlternativeTtsAudio(
           "OpenAPI test",

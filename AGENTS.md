@@ -110,8 +110,9 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-shouldnt the log viewer content speak for themself ?
-Pasted text #1
+the log viewer doesnt expose the tts3-service provider so its impossible for the user to cancel annoying tts provider and customize the list of whitelisted providers.
+
+can u ensure this info is exposed on  the log viewier as well or the tts-service api isnt support that info on the response ?
 ```
 
 

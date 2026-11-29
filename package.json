@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.140",
+  "version": "2.1.141",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -22,6 +22,7 @@
     "test:tts-play-and-floating-enable-android": "tsx scripts/verify-tts-play-and-floating-enable-android.ts",
     "test:tts-play-latency-and-floating-single-press": "tsx scripts/verify-tts-play-latency-and-floating-single-press.ts",
     "test:tts-delay-logging-and-no-spurious-pause": "tsx scripts/verify-tts-delay-logging-and-no-spurious-pause.ts",
+    "test:tts-provider-log": "tsx scripts/verify-tts-post-and-provider-display.ts",
     "test:tts-busy-playhead-tracking": "tsx scripts/verify-tts-busy-playhead-tracking.ts",
     "test:tts-delay-and-no-spurious-pause-e2e": "tsx scripts/verify-tts-delay-and-no-spurious-pause-e2e.ts",
     "test:default-native-tts-and-ondemand-x7": "tsx scripts/verify-default-native-tts-and-ondemand-x7.ts",
