@@ -23,7 +23,9 @@ const meta: Meta<typeof FloatingDraggablePauseButton> = {
 export default meta;
 type Story = StoryObj<typeof FloatingDraggablePauseButton>;
 
-const InteractiveFloatingWrapper: React.FC<Partial<FloatingDraggablePauseButtonProps>> = (props) => {
+const InteractiveFloatingWrapper: React.FC<Partial<FloatingDraggablePauseButtonProps>> = (
+  props,
+) => {
   const [isSetupPaused, setIsSetupPaused] = useState(props.isSetupPaused ?? false);
   const [isAutoScrollEnabled, setIsAutoScrollEnabled] = useState(props.isAutoScrollEnabled ?? true);
   const [isTtsPlayEnabled, setIsTtsPlayEnabled] = useState(props.isTtsPlayEnabled ?? true);
@@ -125,3 +127,14 @@ export const CredentialsValidState: Story = {
   ),
 };
 
+export const NativeTtsDiagnosticCheck: Story = {
+  render: () => (
+    <InteractiveFloatingWrapper
+      isSetupPaused={false}
+      isAutoScrollEnabled={true}
+      isTtsPlayEnabled={true}
+      nativeTtsLang="es"
+      nativeTtsRate={1.0}
+    />
+  ),
+};

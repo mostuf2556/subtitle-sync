@@ -2920,3 +2920,9 @@ the log viewer doesnt expose the tts3-service provider so its impossible for the
 can u ensure this info is exposed on  the log viewier as well or the tts-service api isnt support that info on the response ?
 ```
 
+### Prompt 234: Menu Option to Check Native TTS on Android & Web Without Fallbacks
+
+```
+add menu option to check mative tts on android and on web without supplying any fallbacks (maybe the fallback starts too early and thats why the tts stopped functioning)
+```
+

@@ -16,6 +16,9 @@ import {
   Loader2,
   ExternalLink,
   AlertTriangle,
+  Smartphone,
+  Globe,
+  Square,
 } from "lucide-react";
 import {
   type CredentialHealthStatus,
@@ -30,6 +33,14 @@ import {
   verifyTtsServiceTokenCredential,
 } from "@/utils/credentialStatus";
 import { unlockTtsAudioPlayback } from "@/lib/alternative-tts";
+import {
+  type NativeTtsDiagnosticResult,
+  type NativeTtsTargetPlatform,
+  checkNativeTtsNoFallback,
+  isAndroidNativeTtsAvailable,
+  isWebSpeechTtsAvailable,
+  stopActiveNativeTtsDiagnostic,
+} from "@/utils/nativeTtsDiagnostic";
 
 export interface FloatingDraggablePauseButtonProps {
   isSetupPaused: boolean;
@@ -51,6 +62,8 @@ export interface FloatingDraggablePauseButtonProps {
   ttsTokenStatus?: CredentialHealthStatus;
   onOpenOpenRouterSettings?: () => void;
   onOpenTtsServiceSettings?: () => void;
+  nativeTtsLang?: string;
+  nativeTtsRate?: number;
 }
 
 export function formatPlaytimeSeconds(seconds: number): string {
@@ -117,6 +130,8 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     ttsTokenStatus: ttsTokenStatusProp,
     onOpenOpenRouterSettings,
     onOpenTtsServiceSettings,
+    nativeTtsLang = "en",
+    nativeTtsRate = 1.0,
   }) => {
     const [position, setPosition] = useState<Position>(() => {
       if (typeof window !== "undefined") {
@@ -143,6 +158,17 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     const [activeExplanation, setActiveExplanation] = useState<
       "setup-pause" | "auto-scroll" | "tts-play" | null
     >(null);
+    const [showNativeTtsExplanation, setShowNativeTtsExplanation] = useState(false);
+    const [showNativeTtsChecker, setShowNativeTtsChecker] = useState(false);
+    const [nativeCheckLang, setNativeCheckLang] = useState<string>(nativeTtsLang || "en");
+    const [isCheckingNativeTts, setIsCheckingNativeTts] = useState(false);
+    const [activeNativeCheckPlatform, setActiveNativeCheckPlatform] = useState<
+      "android" | "web" | null
+    >(null);
+    const [nativeCheckPhase, setNativeCheckPhase] = useState<string | null>(null);
+    const [nativeCheckResult, setNativeCheckResult] = useState<NativeTtsDiagnosticResult | null>(
+      null,
+    );
     const [activeCredentialEditor, setActiveCredentialEditor] = useState<
       "openrouter" | "tts-token" | null
     >(null);
@@ -191,6 +217,12 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         refreshCredentialState();
       }
     }, [isOpen, refreshCredentialState]);
+
+    useEffect(() => {
+      if (nativeTtsLang && !isCheckingNativeTts) {
+        setNativeCheckLang(nativeTtsLang);
+      }
+    }, [nativeTtsLang, isCheckingNativeTts]);
 
     // Clamps position inside viewport boundaries
     const clampPosition = useCallback((x: number, y: number): Position => {
@@ -435,6 +467,38 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
       setActiveCredentialEditor(target);
     };
 
+    const handleRunNativeTtsCheck = async (target: NativeTtsTargetPlatform) => {
+      const resolvedPlatform: "android" | "web" =
+        target === "android" || (target === "auto" && isAndroidNativeTtsAvailable())
+          ? "android"
+          : "web";
+      setShowNativeTtsChecker(true);
+      setIsCheckingNativeTts(true);
+      setActiveNativeCheckPlatform(resolvedPlatform);
+      setNativeCheckResult(null);
+      setNativeCheckPhase(
+        `Running ${resolvedPlatform === "android" ? "Android Native" : "Web Speech"} TTS check (no fallbacks)...`,
+      );
+      try {
+        const result = await checkNativeTtsNoFallback({
+          target,
+          lang: nativeCheckLang || "en",
+          rate: nativeTtsRate || 1.0,
+          onPhaseChange: (phase) => setNativeCheckPhase(phase),
+        });
+        setNativeCheckResult(result);
+      } finally {
+        setIsCheckingNativeTts(false);
+        setActiveNativeCheckPlatform(null);
+      }
+    };
+
+    const handleStopNativeTtsCheck = () => {
+      stopActiveNativeTtsDiagnostic();
+      setIsCheckingNativeTts(false);
+      setActiveNativeCheckPlatform(null);
+    };
+
     const handleSaveOpenRouter = () => {
       const nextSnap = saveFloatingOpenRouterKey(openRouterInput);
       setCredentialSnapshot(nextSnap);
@@ -527,8 +591,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     const effectiveTtsTokenStatus: CredentialHealthStatus =
       ttsTokenStatusProp ?? credentialSnapshot.ttsToken.status;
 
-    const shouldShowPlaytimeTooltip =
-      !isOpen && (isHovered || showPlaytimeMobile) && !isDragging;
+    const shouldShowPlaytimeTooltip = !isOpen && (isHovered || showPlaytimeMobile) && !isDragging;
     const formattedCurrentTime = formatPlaytimeSeconds(currentTimeSec);
     const formattedDuration = durationSec > 0 ? formatPlaytimeSeconds(durationSec) : null;
     const playtimeLabel = formattedDuration
@@ -834,8 +897,8 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                     <p className="font-medium text-foreground mb-0.5">
                       Pause for Setup Explanation:
                     </p>
-                    Freezes video playback, text-to-speech voice synthesis, and automatic scrolling to
-                    allow configuring languages, parser criteria, and audio settings without
+                    Freezes video playback, text-to-speech voice synthesis, and automatic scrolling
+                    to allow configuring languages, parser criteria, and audio settings without
                     interruption.
                   </div>
                 )}
@@ -864,9 +927,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                   <div className="flex items-center gap-2">
                     <div
                       className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                        isAutoScrollEnabled
-                          ? "bg-emerald-600 text-white"
-                          : "bg-rose-600 text-white"
+                        isAutoScrollEnabled ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
                       }`}
                     >
                       <ScrollText className="h-3.5 w-3.5" />
@@ -949,9 +1010,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                   <div className="flex items-center gap-2">
                     <div
                       className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                        isTtsPlayEnabled
-                          ? "bg-emerald-600 text-white"
-                          : "bg-rose-600 text-white"
+                        isTtsPlayEnabled ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
                       }`}
                     >
                       {isTtsPlayEnabled ? (
@@ -1009,7 +1068,266 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                 )}
               </div>
 
-              {/* Option 4 & 5: API Keys & Tokens (OpenRouter API Key & TTS-Service Token) */}
+              {/* Option 4: Check Native TTS (Android & Web, No Fallbacks) */}
+              <div
+                data-testid="menu-option-check-native-tts"
+                role="menuitem"
+                tabIndex={0}
+                style={{ touchAction: "manipulation" }}
+                className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                  nativeCheckResult?.status === "passed"
+                    ? "border-emerald-500/70 bg-emerald-500/10 text-foreground"
+                    : nativeCheckResult?.status === "failed"
+                      ? "border-rose-500/70 bg-rose-500/10 text-foreground"
+                      : "border-sky-500/40 bg-sky-500/5 hover:border-sky-500/70 hover:bg-sky-500/10"
+                }`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  hasMovedRef.current = false;
+                  setShowNativeTtsChecker((prev) => !prev);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowNativeTtsChecker((prev) => !prev);
+                  }
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-white shrink-0">
+                      {isCheckingNativeTts ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : isAndroidNativeTtsAvailable() ? (
+                        <Smartphone className="h-3.5 w-3.5" />
+                      ) : (
+                        <Globe className="h-3.5 w-3.5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold leading-tight truncate">
+                        Check Native TTS (No Fallbacks)
+                      </div>
+                      <div className="text-[10px] text-muted-foreground truncate">
+                        Test Android &amp; Web native speech directly
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span
+                      data-testid="check-native-tts-status-badge"
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        isCheckingNativeTts
+                          ? "bg-sky-500/20 text-sky-700 dark:text-sky-300"
+                          : nativeCheckResult?.status === "passed"
+                            ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                            : nativeCheckResult?.status === "failed"
+                              ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                              : nativeCheckResult?.status === "unavailable"
+                                ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                                : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                      }`}
+                    >
+                      {isCheckingNativeTts
+                        ? "Testing..."
+                        : nativeCheckResult?.status === "passed"
+                          ? "Passed"
+                          : nativeCheckResult?.status === "failed"
+                            ? "Failed"
+                            : nativeCheckResult?.status === "unavailable"
+                              ? "Unavailable"
+                              : showNativeTtsChecker
+                                ? "Open"
+                                : "Check"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowNativeTtsExplanation((prev) => !prev);
+                      }}
+                      className="p-1 text-muted-foreground hover:text-foreground"
+                      title="Explain Check Native TTS"
+                      aria-label="Explain Check Native TTS"
+                    >
+                      <Info className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {showNativeTtsExplanation && (
+                  <div
+                    data-testid="explanation-check-native-tts"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-sky-500"
+                  >
+                    <p className="font-medium text-foreground mb-0.5">
+                      Native TTS Check (No Fallbacks):
+                    </p>
+                    Directly runs Android TextToSpeech or browser Web Speech API without TTS3,
+                    Google Translate, or the 1800ms early-fallback cancel watchdog, and reports
+                    exact start latency.
+                  </div>
+                )}
+
+                {showNativeTtsChecker && (
+                  <div
+                    data-testid="native-tts-check-panel"
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-2 pt-2 border-t border-border/50 space-y-2 cursor-default"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                      <span>Language:</span>
+                      <select
+                        data-testid="native-tts-check-lang-select"
+                        aria-label="Native TTS check language"
+                        value={nativeCheckLang}
+                        disabled={isCheckingNativeTts}
+                        onChange={(e) => setNativeCheckLang(e.target.value)}
+                        className="rounded border border-input bg-background px-1.5 py-0.5 text-[11px] font-mono text-foreground"
+                      >
+                        {Array.from(
+                          new Set([
+                            nativeTtsLang || "en",
+                            "en",
+                            "he",
+                            "es",
+                            "it",
+                            "ar",
+                            "ru",
+                            "pt-BR",
+                            "fr",
+                            "de",
+                            "ja",
+                            "ko",
+                            "zh",
+                          ]),
+                        ).map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        data-testid="btn-check-native-tts-android"
+                        disabled={isCheckingNativeTts}
+                        onClick={() => void handleRunNativeTtsCheck("android")}
+                        className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-sky-500/40 bg-sky-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                        title={
+                          isAndroidNativeTtsAvailable()
+                            ? "Test Android Native TextToSpeech without fallbacks"
+                            : "Check Android Native Shell bridge availability (no fallbacks)"
+                        }
+                      >
+                        {isCheckingNativeTts && activeNativeCheckPlatform === "android" ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Smartphone className="h-3 w-3" />
+                        )}
+                        <span>Android Native</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-testid="btn-check-native-tts-web"
+                        disabled={isCheckingNativeTts}
+                        onClick={() => void handleRunNativeTtsCheck("web")}
+                        className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-indigo-500/40 bg-indigo-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                        title={
+                          isWebSpeechTtsAvailable()
+                            ? "Test Web Speech API (speechSynthesis) without fallbacks"
+                            : "Check Web Speech API availability (no fallbacks)"
+                        }
+                      >
+                        {isCheckingNativeTts && activeNativeCheckPlatform === "web" ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Globe className="h-3 w-3" />
+                        )}
+                        <span>Web Speech</span>
+                      </button>
+
+                      {isCheckingNativeTts && (
+                        <button
+                          type="button"
+                          data-testid="btn-stop-check-native-tts"
+                          onClick={handleStopNativeTtsCheck}
+                          className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                        >
+                          <Square className="h-2.5 w-2.5 fill-current" />
+                          <span>Stop</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {isCheckingNativeTts && nativeCheckPhase && (
+                      <div
+                        data-testid="native-tts-check-phase"
+                        className="rounded bg-background/80 border border-border/60 px-2 py-1 text-[10px] font-mono text-muted-foreground"
+                      >
+                        {nativeCheckPhase}
+                      </div>
+                    )}
+
+                    {nativeCheckResult && (
+                      <div
+                        data-testid="native-tts-check-result"
+                        data-status={nativeCheckResult.status}
+                        data-platform={nativeCheckResult.platform}
+                        className={`rounded border px-2 py-1.5 text-[10.5px] space-y-1 ${
+                          nativeCheckResult.status === "passed"
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                            : nativeCheckResult.status === "unavailable"
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                              : "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                        }`}
+                      >
+                        <div className="font-semibold flex items-center justify-between gap-1">
+                          <span>
+                            {nativeCheckResult.platform === "android"
+                              ? "Android Native TTS"
+                              : "Web Speech TTS"}{" "}
+                            · {nativeCheckResult.status.toUpperCase()}
+                          </span>
+                          <span className="font-mono text-[9.5px] opacity-80">Fallbacks: None</span>
+                        </div>
+                        <div className="leading-snug">{nativeCheckResult.summary}</div>
+                        <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[9.5px] opacity-85">
+                          <span>lang={nativeCheckResult.lang}</span>
+                          {nativeCheckResult.startLatencyMs !== null && (
+                            <span>start={nativeCheckResult.startLatencyMs}ms</span>
+                          )}
+                          <span>total={nativeCheckResult.totalDurationMs}ms</span>
+                          {nativeCheckResult.voicesCount !== null && (
+                            <span>voices={nativeCheckResult.voicesCount}</span>
+                          )}
+                          {nativeCheckResult.androidReadyAtCall !== null && (
+                            <span>readyAtCall={String(nativeCheckResult.androidReadyAtCall)}</span>
+                          )}
+                        </div>
+                        {nativeCheckResult.wouldTriggerEarlyFallback && (
+                          <div
+                            data-testid="native-tts-early-fallback-warning"
+                            className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-1 text-[10px] font-medium text-amber-900 dark:text-amber-200"
+                          >
+                            Early fallback warning: native start exceeded 1800ms (
+                            {nativeCheckResult.startLatencyMs}ms), so normal playback watchdog would
+                            have cancelled native speech early.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Option 5: API Keys & Tokens (OpenRouter API Key & TTS-Service Token) */}
               <div
                 data-testid="floating-menu-credentials-section"
                 className="pt-1.5 border-t border-border/60 space-y-2"
@@ -1112,7 +1430,9 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                           onClick={handleVerifyOpenRouter}
                           className="inline-flex items-center gap-1 rounded border border-input bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
                         >
-                          {isVerifyingOpenRouter && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                          {isVerifyingOpenRouter && (
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          )}
                           <span>Verify</span>
                         </button>
                         {openRouterInput && (

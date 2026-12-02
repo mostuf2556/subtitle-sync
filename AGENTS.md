@@ -110,9 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-the log viewer doesnt expose the tts3-service provider so its impossible for the user to cancel annoying tts provider and customize the list of whitelisted providers.
-
-can u ensure this info is exposed on  the log viewier as well or the tts-service api isnt support that info on the response ?
+add menu option to check mative tts on android and on web without supplying any fallbacks (maybe the fallback starts too early and thats why the tts stopped functioning)
 ```
 
 

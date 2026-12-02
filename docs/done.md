@@ -12427,4 +12427,25 @@
   - `npm run lint` — BLOCKED by pre-existing Prettier error in `src/routes/index.tsx:1537`; existing hook dependency warning at line 7608.
   - `npx eslint src/utils/logBuffer.ts` — reports existing lint violations in untouched lines; no violations reported in the new diagnostic section.
 
+### Task 470 (Prompt 234): Menu Option to Check Native TTS on Android & Web Without Fallbacks (`v2.1.142`)
+- **Changes**:
+  - Created `src/utils/nativeTtsDiagnostic.ts` exposing `checkAndroidNativeTtsNoFallback`, `checkWebSpeechTtsNoFallback`, `checkNativeTtsNoFallback`, `stopActiveNativeTtsDiagnostic`, `isAndroidNativeTtsAvailable`, `isWebSpeechTtsAvailable`, and `EARLY_FALLBACK_WATCHDOG_MS` (`1800ms`). Executes direct Android `AndroidNativeShell.speak(...)` and Web `window.speechSynthesis.speak(...)` tests with zero fallbacks (no TTS3, no Google Translate, no Android-to-Web fallback) and no 1200ms/1800ms start watchdog, preserving/restoring playback handlers and logging diagnostic latency/status events to `logBuffer`.
+  - Added Option 4 `Check Native TTS (No Fallbacks)` inside `FloatingDraggablePauseButton.tsx` (accessible across Advanced and Beginner modes) with language selector, dedicated `Android Native` & `Web Speech` test buttons, `Stop` button, live startup latency & duration readout, `wouldTriggerEarlyFallback` callout when startup exceeds `1800ms`, and `NativeTtsDiagnosticCheck` Storybook story in `FloatingDraggablePauseButton.stories.tsx`.
+  - Passed `nativeTtsLang` and `nativeTtsRate` to `<FloatingDraggablePauseButton>` in `src/routes/index.tsx`.
+  - Added `scripts/verify-native-tts-menu-check.ts` (`test:native-tts-menu-check`), updated `docs/files.md`, and synced app version `2.1.142` / Android version code `20242`.
+- **Verification**:
+  - `npm run test:native-tts-menu-check` — PASS (unavailable Android bridge without fallback, slow start 1923ms > 1800ms on Android & Web without cancellation/fallback, direct error surfacing, user stop, and Log Viewer diagnostics)
+  - `npm run test:single-icon-floating-button` — PASS
+  - `npm run test:floating-menu-third-option-tts-play` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`2.1.142`, code `20242`)
+  - `npx tsc --noEmit` — PASS
+  - Changed-file ESLint (`src/utils/nativeTtsDiagnostic.ts`, `src/components/FloatingDraggablePauseButton.tsx`, `src/components/FloatingDraggablePauseButton.stories.tsx`, `scripts/verify-native-tts-menu-check.ts`) — PASS (0 errors; 1 pre-existing `react-refresh/only-export-components` warning)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — fails only on pre-existing untouched `src/routes/index.tsx:1537` (`prettier/prettier`) and line `7608` (`react-hooks/exhaustive-deps`).
+
+
 

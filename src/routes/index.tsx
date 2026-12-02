@@ -16875,6 +16875,10 @@ function Index() {
         onPause={handlePauseVideo}
         currentTimeSec={playbackCurrentTime}
         durationSec={playbackDuration}
+        nativeTtsLang={currentTtsPlayLang || targetLanguages[0] || baseLanguage || "en"}
+        nativeTtsRate={
+          rates[currentTtsPlayLang || targetLanguages[0] || baseLanguage || "en"] ?? 1.0
+        }
         onOpenOpenRouterSettings={handleNavigateToOpenRouterSetup}
         onOpenTtsServiceSettings={handleNavigateToTtsSetup}
       />
