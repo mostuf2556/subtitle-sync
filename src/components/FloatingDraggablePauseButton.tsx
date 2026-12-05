@@ -19,6 +19,7 @@ import {
   Smartphone,
   Globe,
   Square,
+  Headphones,
 } from "lucide-react";
 import {
   type CredentialHealthStatus,
@@ -64,6 +65,12 @@ export interface FloatingDraggablePauseButtonProps {
   onOpenTtsServiceSettings?: () => void;
   nativeTtsLang?: string;
   nativeTtsRate?: number;
+  isListeningGameOpen?: boolean;
+  isListeningGamePlaying?: boolean;
+  listeningGameProgressLabel?: string | null;
+  onPlayListeningGame?: () => void;
+  onStopListeningGame?: () => void;
+  onToggleListeningGame?: () => void;
 }
 
 export function formatPlaytimeSeconds(seconds: number): string {
@@ -132,6 +139,12 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     onOpenTtsServiceSettings,
     nativeTtsLang = "en",
     nativeTtsRate = 1.0,
+    isListeningGameOpen = false,
+    isListeningGamePlaying = false,
+    listeningGameProgressLabel = null,
+    onPlayListeningGame,
+    onStopListeningGame,
+    onToggleListeningGame,
   }) => {
     const [position, setPosition] = useState<Position>(() => {
       if (typeof window !== "undefined") {
@@ -409,9 +422,21 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         return;
       }
 
-      // Active state of combined (tts-play & video-player) player
+      // Active state of combined (tts-play & video-player & listening-game) player
       const isPlayingCombined = Boolean(isVideoPlaying || isSpeaking);
-      if (isPlayingCombined) {
+      if (isListeningGamePlaying) {
+        if (onStopListeningGame) {
+          onStopListeningGame();
+        } else if (onToggleListeningGame) {
+          onToggleListeningGame();
+        } else if (onPause) {
+          onPause();
+        } else if (onTogglePlay) {
+          onTogglePlay();
+        } else {
+          onToggleSetupPause();
+        }
+      } else if (isPlayingCombined) {
         if (onPause) {
           onPause();
         } else if (onTogglePlay) {
@@ -419,6 +444,16 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         } else {
           onToggleSetupPause();
         }
+      } else if (isListeningGameOpen && (onPlayListeningGame || onToggleListeningGame)) {
+        unlockTtsAudioPlayback();
+        if (onPlayListeningGame) {
+          onPlayListeningGame();
+        } else {
+          onToggleListeningGame?.();
+        }
+        setShowPlaytimeMobile(true);
+        if (mobileTooltipTimerRef.current) clearTimeout(mobileTooltipTimerRef.current);
+        mobileTooltipTimerRef.current = setTimeout(() => setShowPlaytimeMobile(false), 3000);
       } else {
         unlockTtsAudioPlayback();
         if (onPlay) {
@@ -460,6 +495,25 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         onToggleTtsPlay();
       }
       setActiveExplanation("tts-play");
+    };
+
+    const handleToggleListeningGameOption = (e: React.SyntheticEvent) => {
+      e.stopPropagation();
+      hasMovedRef.current = false;
+      if (isListeningGamePlaying) {
+        if (onStopListeningGame) {
+          onStopListeningGame();
+        } else {
+          onToggleListeningGame?.();
+        }
+      } else {
+        unlockTtsAudioPlayback();
+        if (onPlayListeningGame) {
+          onPlayListeningGame();
+        } else {
+          onToggleListeningGame?.();
+        }
+      }
     };
 
     const openCredentialEditor = (target: "openrouter" | "tts-token") => {
@@ -581,7 +635,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     const opensUpward = typeof window !== "undefined" ? position.y > window.innerHeight / 2 : true;
     const alignsRight = typeof window !== "undefined" ? position.x > window.innerWidth / 2 : false;
 
-    const isPlaybackActive = isVideoPlaying || isSpeaking;
+    const isPlaybackActive = Boolean(isVideoPlaying || isSpeaking || isListeningGamePlaying);
     const isEffectivelyPaused = isSetupPaused || !isPlaybackActive;
     const activeOptionsCount =
       (isSetupPaused ? 1 : 0) + (isAutoScrollEnabled ? 1 : 0) + (isTtsPlayEnabled ? 1 : 0);
@@ -629,14 +683,22 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
           aria-expanded={isOpen}
           aria-pressed={isSetupPaused}
           aria-label={
-            !isPlaybackActive
-              ? `Play video${pauseReason ? ` (Paused: ${pauseReason})` : ""}`
-              : "Pause video"
+            isListeningGamePlaying
+              ? `Stop listening game${listeningGameProgressLabel ? ` (${listeningGameProgressLabel})` : ""}`
+              : !isPlaybackActive
+                ? isListeningGameOpen
+                  ? "Play listening game"
+                  : `Play video${pauseReason ? ` (Paused: ${pauseReason})` : ""}`
+                : "Pause video"
           }
           title={
-            !isPlaybackActive
-              ? `Play video - Time: ${playtimeLabel}${pauseReason ? ` (Paused: ${pauseReason})` : ""}`
-              : `Pause video - Time: ${playtimeLabel}`
+            isListeningGamePlaying
+              ? `Stop listening game${listeningGameProgressLabel ? ` (${listeningGameProgressLabel})` : ""}`
+              : !isPlaybackActive
+                ? isListeningGameOpen
+                  ? "Play listening game"
+                  : `Play video - Time: ${playtimeLabel}${pauseReason ? ` (Paused: ${pauseReason})` : ""}`
+                : `Pause video - Time: ${playtimeLabel}`
           }
           onClick={handleButtonClick}
           onContextMenu={(e) => {
@@ -1067,6 +1129,79 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
                   </div>
                 )}
               </div>
+
+              {/* Listening Game Quick Play / Stop */}
+              {(onPlayListeningGame || onStopListeningGame || onToggleListeningGame) && (
+                <div
+                  data-testid="menu-option-listening-game"
+                  role="menuitem"
+                  tabIndex={0}
+                  style={{ touchAction: "manipulation" }}
+                  className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                    isListeningGamePlaying
+                      ? "border-rose-500/70 bg-rose-500/10 text-foreground"
+                      : "border-indigo-500/40 bg-indigo-500/5 hover:border-indigo-500/70 hover:bg-indigo-500/10"
+                  }`}
+                  onClick={handleToggleListeningGameOption}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleToggleListeningGameOption(e);
+                    }
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className={`flex h-7 w-7 items-center justify-center rounded-md shrink-0 ${
+                          isListeningGamePlaying
+                            ? "bg-rose-600 text-white"
+                            : "bg-indigo-600 text-white"
+                        }`}
+                      >
+                        {isListeningGamePlaying ? (
+                          <Square className="h-3.5 w-3.5 fill-current" />
+                        ) : (
+                          <Headphones className="h-3.5 w-3.5" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold leading-tight truncate">
+                          Listening Game
+                        </div>
+                        <div className="text-[10px] text-muted-foreground truncate">
+                          {isListeningGamePlaying
+                            ? `Playing${listeningGameProgressLabel ? ` (${listeningGameProgressLabel})` : ""} — click to stop`
+                            : isListeningGameOpen
+                              ? "Ready — click to play"
+                              : "Open & play Listening Game"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span
+                      data-testid="floating-listening-game-status-badge"
+                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ${
+                        isListeningGamePlaying
+                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                          : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                      }`}
+                    >
+                      {isListeningGamePlaying ? (
+                        <>
+                          <Square className="h-2.5 w-2.5 fill-current" />
+                          <span>Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-2.5 w-2.5 fill-current" />
+                          <span>Play</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Option 4: Check Native TTS (Android & Web, No Fallbacks) */}
               <div

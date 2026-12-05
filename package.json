@@ -456,6 +456,7 @@
     "test:language-goals-importance-order": "tsx scripts/verify-language-goals-importance-order.ts",
     "test:row-criteria-moved-to-subtitles-table": "tsx scripts/verify-row-criteria-moved-to-subtitles-table.ts",
     "test:games-listening-focus-and-experimental-debug": "tsx scripts/verify-games-listening-focus-and-experimental-debug.ts",
+    "test:floating-button-listening-game-play-stop": "tsx scripts/verify-floating-button-listening-game-play-stop.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {

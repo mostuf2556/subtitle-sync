@@ -2934,3 +2934,10 @@ language targets, blacklisted languages, langauge ratios
 2. mv raw criteria settings to the subtitles table view.
 3. games - focus on the listening game. mv any other game under experimental (viewable only on debug mode)
 ```
+
+### Prompt 236: Floating Button Listening Game Play/Stop & Listening Game Words Only Default
+```
+1. allow play/stop the listening game via the floating button.
+2. listening game - by default use the option: words only
+```
+

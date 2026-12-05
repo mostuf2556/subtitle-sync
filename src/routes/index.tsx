@@ -165,6 +165,10 @@ import { SpecialCharactersRemovalPanel } from "@/components/SpecialCharactersRem
 import { BeginnerCharsRemovalAccordion } from "@/components/beginner/BeginnerCharsRemovalAccordion";
 import { AlternativeVideoPlayerView } from "@/components/AlternativeVideoPlayerView";
 import { WordBalloonLearningView } from "@/components/WordBalloonLearningView";
+import type {
+  ListeningGamePlaybackControls,
+  ListeningGamePlaybackState,
+} from "@/components/ListeningGamePanel";
 import { CanvasBalloonGame } from "@/components/CanvasBalloonGame";
 import {
   getAppStateFromUrl,
@@ -7419,6 +7423,99 @@ function Index() {
     cancelSpeech();
   }, []);
 
+  const listeningGamePlaybackControlsRef = useRef<ListeningGamePlaybackControls | null>(null);
+  const pendingListeningPlayRef = useRef<boolean>(false);
+  const [listeningGamePlaybackState, setListeningGamePlaybackState] =
+    useState<ListeningGamePlaybackState>({
+      isPlaying: false,
+      list: null,
+      selectedList: "words",
+      current: null,
+      total: null,
+      hasItems: false,
+    });
+
+  const isListeningGameActiveInView =
+    workflowMode === "beginner"
+      ? Boolean(showWordBalloonLearningView && beginnerActiveTab === "video")
+      : Boolean(activeTopTab === "viewer" && (showWordBalloonLearningView || currentAccordionStage === 5));
+
+  const handleRegisterListeningPlaybackControls = useCallback(
+    (controls: ListeningGamePlaybackControls | null) => {
+      listeningGamePlaybackControlsRef.current = controls;
+      if (controls && pendingListeningPlayRef.current) {
+        pendingListeningPlayRef.current = false;
+        setTimeout(() => {
+          listeningGamePlaybackControlsRef.current?.play();
+        }, 0);
+      }
+    },
+    [],
+  );
+
+  const handlePlayListeningGameFromFloating = useCallback(() => {
+    unlockTtsAudioPlayback();
+    setIsSetupPaused(false);
+    if (st.current) {
+      st.current.isSetupPaused = false;
+    }
+    if (isVideoPlaying) {
+      pauseBothVideoAndTts();
+    }
+
+    if (isListeningGameActiveInView && listeningGamePlaybackControlsRef.current) {
+      pendingListeningPlayRef.current = false;
+      listeningGamePlaybackControlsRef.current.play();
+      return;
+    }
+
+    pendingListeningPlayRef.current = true;
+    setShowWordBalloonLearningView(true);
+    try {
+      localStorage.setItem("subtitle_sync_word_balloon_learning_view", "true");
+    } catch {
+      // ignore storage error
+    }
+    if (workflowMode === "expert") {
+      setActiveTopTab("viewer");
+      setShowOtherSettingsAccordions(false);
+      setCurrentAccordionStage(5);
+      setOpenPanels((prev) => ({ ...prev, player: true }));
+    } else {
+      setBeginnerActiveTab("video");
+    }
+
+    if (listeningGamePlaybackControlsRef.current) {
+      pendingListeningPlayRef.current = false;
+      setTimeout(() => {
+        listeningGamePlaybackControlsRef.current?.play();
+      }, 30);
+    }
+  }, [
+    isListeningGameActiveInView,
+    isVideoPlaying,
+    pauseBothVideoAndTts,
+    workflowMode,
+  ]);
+
+  const handleStopListeningGameFromFloating = useCallback(() => {
+    pendingListeningPlayRef.current = false;
+    listeningGamePlaybackControlsRef.current?.stop();
+    cancelSpeech();
+  }, []);
+
+  const handleToggleListeningGameFromFloating = useCallback(() => {
+    if (listeningGamePlaybackState.isPlaying) {
+      handleStopListeningGameFromFloating();
+    } else {
+      handlePlayListeningGameFromFloating();
+    }
+  }, [
+    handlePlayListeningGameFromFloating,
+    handleStopListeningGameFromFloating,
+    listeningGamePlaybackState.isPlaying,
+  ]);
+
   const handleLoadSampleSubtitlesForGame = useCallback(() => {
     const validEntries = Object.entries(JSON3_RAW_MAP)
       .map(([code, raw]) => {
@@ -10496,6 +10593,8 @@ function Index() {
                     onLoadSampleSubtitles={handleLoadSampleSubtitlesForGame}
                     subtitleRows={rows}
                     debugMode={debugMode}
+                    onListeningPlaybackStateChange={setListeningGamePlaybackState}
+                    onRegisterListeningPlaybackControls={handleRegisterListeningPlaybackControls}
                   />
                 ) : useAlternativePlayerView ? (
                   <AlternativeVideoPlayerView
@@ -11435,6 +11534,10 @@ function Index() {
                                   onLoadSampleSubtitles={handleLoadSampleSubtitlesForGame}
                                   subtitleRows={rows}
                                   debugMode={debugMode}
+                                  onListeningPlaybackStateChange={setListeningGamePlaybackState}
+                                  onRegisterListeningPlaybackControls={
+                                    handleRegisterListeningPlaybackControls
+                                  }
                                 />
                               </div>
                             )}
@@ -16756,6 +16859,18 @@ function Index() {
         }
         onOpenOpenRouterSettings={handleNavigateToOpenRouterSetup}
         onOpenTtsServiceSettings={handleNavigateToTtsSetup}
+        isListeningGameOpen={isListeningGameActiveInView}
+        isListeningGamePlaying={listeningGamePlaybackState.isPlaying}
+        listeningGameProgressLabel={
+          listeningGamePlaybackState.isPlaying &&
+          listeningGamePlaybackState.current &&
+          listeningGamePlaybackState.total
+            ? `${listeningGamePlaybackState.current}/${listeningGamePlaybackState.total}`
+            : null
+        }
+        onPlayListeningGame={handlePlayListeningGameFromFloating}
+        onStopListeningGame={handleStopListeningGameFromFloating}
+        onToggleListeningGame={handleToggleListeningGameFromFloating}
       />
       <FloatingErrorButton />
       <PerformanceLevelGraphWidget

@@ -138,3 +138,25 @@ export const NativeTtsDiagnosticCheck: Story = {
     />
   ),
 };
+
+export const ListeningGameControl: Story = {
+  render: () => {
+    const ListeningStory: React.FC = () => {
+      const [isListeningGamePlaying, setIsListeningGamePlaying] = useState(false);
+      return (
+        <InteractiveFloatingWrapper
+          isSetupPaused={false}
+          isAutoScrollEnabled={true}
+          isTtsPlayEnabled={true}
+          isListeningGameOpen={true}
+          isListeningGamePlaying={isListeningGamePlaying}
+          listeningGameProgressLabel={isListeningGamePlaying ? "1/12" : null}
+          onPlayListeningGame={() => setIsListeningGamePlaying(true)}
+          onStopListeningGame={() => setIsListeningGamePlaying(false)}
+          onToggleListeningGame={() => setIsListeningGamePlaying((p) => !p)}
+        />
+      );
+    };
+    return <ListeningStory />;
+  },
+};

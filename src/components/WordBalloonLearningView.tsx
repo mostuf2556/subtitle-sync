@@ -30,7 +30,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { RTL } from "@/lib/subtitles";
 import { CanvasBalloonGame } from "@/components/CanvasBalloonGame";
-import { ListeningGamePanel, type ListeningSpeakOptions } from "@/components/ListeningGamePanel";
+import {
+  ListeningGamePanel,
+  type ListeningGamePlaybackControls,
+  type ListeningGamePlaybackState,
+  type ListeningSpeakOptions,
+} from "@/components/ListeningGamePanel";
 import { OpenRouterSentenceGamePanel } from "@/components/OpenRouterSentenceGamePanel";
 import {
   extractListeningSentences,
@@ -102,6 +107,10 @@ export interface WordBalloonLearningViewProps {
   initialGameMode?: LearningGameMode;
   /** Whether debug/experimental games are unlocked (default false: Listening Game focus) */
   debugMode?: boolean;
+  /** Reports active Listening Game playback state to host controls (e.g. Floating Button) */
+  onListeningPlaybackStateChange?: (state: ListeningGamePlaybackState) => void;
+  /** Registers imperative play/stop/toggle controls for Listening Game */
+  onRegisterListeningPlaybackControls?: (controls: ListeningGamePlaybackControls | null) => void;
   /** Custom wrapper styles */
   className?: string;
 }
@@ -349,6 +358,8 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
   subtitleRows = [],
   initialGameMode,
   debugMode = false,
+  onListeningPlaybackStateChange,
+  onRegisterListeningPlaybackControls,
   className = "",
 }) => {
   const isExperimentalGamesEnabled = Boolean(debugMode);
@@ -1981,6 +1992,8 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
                   ? handleCreateSentencesWithOpenRouterFromWords
                   : undefined
               }
+              onPlaybackStateChange={onListeningPlaybackStateChange}
+              onRegisterPlaybackControls={onRegisterListeningPlaybackControls}
             />
           )}
 

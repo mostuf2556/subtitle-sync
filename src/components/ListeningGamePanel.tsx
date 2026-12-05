@@ -71,6 +71,21 @@ export interface ListeningSpeakOptions {
   rateOverride?: number;
 }
 
+export interface ListeningGamePlaybackState {
+  isPlaying: boolean;
+  list: "words" | "sentences" | "both" | null;
+  selectedList: "words" | "sentences" | "both";
+  current: number | null;
+  total: number | null;
+  hasItems: boolean;
+}
+
+export interface ListeningGamePlaybackControls {
+  play: () => void;
+  stop: () => void;
+  toggle: () => void;
+}
+
 export interface ListeningGamePanelProps {
   rows: SubtitleRowLike[];
   currentSentence?: string;
@@ -92,6 +107,8 @@ export interface ListeningGamePanelProps {
   initialMinLetters?: number;
   initialMaxWords?: number;
   onCreateSentencesWithOpenRouter?: (words: string[]) => void;
+  onPlaybackStateChange?: (state: ListeningGamePlaybackState) => void;
+  onRegisterPlaybackControls?: (controls: ListeningGamePlaybackControls | null) => void;
   className?: string;
 }
 
@@ -112,6 +129,8 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
   initialMinLetters = 4,
   initialMaxWords = 8,
   onCreateSentencesWithOpenRouter,
+  onPlaybackStateChange,
+  onRegisterPlaybackControls,
   className = "",
 }) => {
   const [withTranslations, setWithTranslations] = useState<boolean>(initialWithTranslations);
@@ -1249,6 +1268,59 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
     isPlayingAll,
     stopSequentialPlayback,
   ]);
+
+  const handlePlaySelectedListRef = useRef(handlePlaySelectedList);
+  handlePlaySelectedListRef.current = handlePlaySelectedList;
+  const stopSequentialPlaybackCtrlRef = useRef(stopSequentialPlayback);
+  stopSequentialPlaybackCtrlRef.current = stopSequentialPlayback;
+  const isPlayingAllRef = useRef(isPlayingAll);
+  isPlayingAllRef.current = isPlayingAll;
+  const onPlaybackStateChangeRef = useRef(onPlaybackStateChange);
+  onPlaybackStateChangeRef.current = onPlaybackStateChange;
+
+  useEffect(() => {
+    if (!onRegisterPlaybackControls) return;
+    onRegisterPlaybackControls({
+      play: () => {
+        if (isPlayingAllRef.current === null) {
+          handlePlaySelectedListRef.current();
+        }
+      },
+      stop: () => {
+        stopSequentialPlaybackCtrlRef.current(true);
+      },
+      toggle: () => {
+        handlePlaySelectedListRef.current();
+      },
+    });
+    return () => {
+      onRegisterPlaybackControls(null);
+    };
+  }, [onRegisterPlaybackControls]);
+
+  useEffect(() => {
+    onPlaybackStateChangeRef.current?.({
+      isPlaying: isPlayingAll !== null,
+      list: isPlayingAll,
+      selectedList: activeListFilter,
+      current: playingProgress?.current ?? null,
+      total: playingProgress?.total ?? null,
+      hasItems: selectedListHasItems,
+    });
+  }, [isPlayingAll, activeListFilter, playingProgress, selectedListHasItems]);
+
+  useEffect(() => {
+    return () => {
+      onPlaybackStateChangeRef.current?.({
+        isPlaying: false,
+        list: null,
+        selectedList: "both",
+        current: null,
+        total: null,
+        hasItems: false,
+      });
+    };
+  }, []);
 
   return (
     <div data-testid="listening-game-panel" className={`space-y-4 ${className}`}>
