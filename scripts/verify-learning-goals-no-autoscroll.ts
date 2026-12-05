@@ -118,13 +118,6 @@ try {
   );
 
   // Unfold Learning Goals accordions needed for control interaction
-  const rowCriteriaAcc = page.getByTestId("learning-goal-accordion-row-criteria");
-  if ((await rowCriteriaAcc.count()) > 0) {
-    const isOpen = await rowCriteriaAcc.evaluate((el) => (el as HTMLDetailsElement).open);
-    if (!isOpen) {
-      await page.getByTestId("learning-goal-summary-row-criteria").click();
-    }
-  }
   const approvedLangsAcc = page.getByTestId("learning-goal-accordion-approved-languages");
   if ((await approvedLangsAcc.count()) > 0) {
     const isOpen = await approvedLangsAcc.evaluate((el) => (el as HTMLDetailsElement).open);
@@ -132,8 +125,15 @@ try {
       await page.getByTestId("learning-goal-summary-approved-languages").click();
     }
   }
+  const blacklistAcc = page.getByTestId("learning-goal-accordion-narration-blacklist");
+  if ((await blacklistAcc.count()) > 0) {
+    const isOpen = await blacklistAcc.evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!isOpen) {
+      await page.getByTestId("learning-goal-summary-narration-blacklist").click();
+    }
+  }
 
-  // Interact with Learning Goals filter & language controls without resetting window.scrollY
+  // Interact with Learning Goals language controls without resetting window.scrollY
   const beforeFilterClickY = await page.evaluate(() => {
     const docMax = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     const target = Math.min(280, docMax);
@@ -141,14 +141,14 @@ try {
     return window.scrollY;
   });
 
-  await page.getByTestId("learning-goals-increment-btn").evaluate((el: HTMLElement) => el.click());
-  await page.waitForTimeout(150);
-  await page.getByTestId("learning-goals-decrement-btn").evaluate((el: HTMLElement) => el.click());
-  await page.waitForTimeout(150);
-
   const stage2LangBtns = page.locator('[data-testid^="stage-2-learning-lang-"]');
   if ((await stage2LangBtns.count()) > 0) {
     await stage2LangBtns.first().evaluate((el: HTMLElement) => el.click());
+    await page.waitForTimeout(150);
+  }
+  const stage2BlacklistBtns = page.locator('[data-testid^="stage-2-toggle-blacklist-"]');
+  if ((await stage2BlacklistBtns.count()) > 0) {
+    await stage2BlacklistBtns.first().evaluate((el: HTMLElement) => el.click());
     await page.waitForTimeout(150);
   }
 
@@ -160,19 +160,17 @@ try {
 
   console.log("✅ Step 2A PASS: Advanced Stage 1 stays open & preserves scroll position.");
 
-  // 2B. Beginner Preferences tab: clicking Learning Goals filters preserves window.scrollY
+  // 2B. Beginner Preferences tab: toggling Learning Goals preserves window.scrollY
   await page.goto(`${baseUrl}/?mode=beginner`, { waitUntil: "domcontentloaded" });
   await page.getByTestId("beginner-preferences-tab").waitFor({ state: "visible", timeout: 25000 });
-  const beginnerRowCriteriaAcc = page.getByTestId("learning-goal-accordion-beginner-row-criteria");
-  await beginnerRowCriteriaAcc.waitFor({ state: "visible", timeout: 15000 });
-  const beginnerAccOpen = await beginnerRowCriteriaAcc.evaluate((el) => (el as HTMLDetailsElement).open);
+  const beginnerFavAcc = page.getByTestId("learning-goal-accordion-beginner-favorite-languages");
+  await beginnerFavAcc.waitFor({ state: "visible", timeout: 15000 });
+  const beginnerAccOpen = await beginnerFavAcc.evaluate((el) => (el as HTMLDetailsElement).open);
   if (!beginnerAccOpen) {
-    await page.getByTestId("learning-goal-summary-beginner-row-criteria").click();
+    await page.getByTestId("learning-goal-summary-beginner-favorite-languages").click();
   }
-  const beginnerFiltersContainer = page.getByTestId("beginner-learning-goals-filters-container");
-  await beginnerFiltersContainer
-    .getByTestId("learning-goals-filters-panel")
-    .waitFor({ state: "visible", timeout: 15000 });
+  const beginnerFavSection = page.getByTestId("beginner-favorite-languages-section");
+  await beginnerFavSection.waitFor({ state: "visible", timeout: 15000 });
 
   const prefBeforeY = await page.evaluate(() => {
     const docMax = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
@@ -181,19 +179,14 @@ try {
     return window.scrollY;
   });
 
-  await beginnerFiltersContainer
-    .getByTestId("learning-goals-increment-btn")
-    .evaluate((el: HTMLElement) => el.click());
-  await page.waitForTimeout(150);
-  await beginnerFiltersContainer
-    .getByTestId("learning-goals-decrement-btn")
-    .evaluate((el: HTMLElement) => el.click());
+  const beginnerBlacklistAcc = page.getByTestId("learning-goal-accordion-beginner-blacklisted-languages");
+  await beginnerBlacklistAcc.evaluate((el: HTMLElement) => el.querySelector("summary")?.click());
   await page.waitForTimeout(150);
 
   const prefAfterY = await page.evaluate(() => window.scrollY);
   assert.ok(
     Math.abs(prefAfterY - prefBeforeY) <= 5,
-    `Beginner Preferences filter clicks must not auto-scroll window (before=${prefBeforeY}, after=${prefAfterY})`,
+    `Beginner Preferences accordion clicks must not auto-scroll window (before=${prefBeforeY}, after=${prefAfterY})`,
   );
 
   console.log("✅ Step 2B PASS: Beginner Preferences Learning Goals preserves window scroll.");

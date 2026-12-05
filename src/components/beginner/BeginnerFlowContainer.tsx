@@ -29,12 +29,7 @@ export interface BeginnerFlowContainerProps {
   subtitlesTableSlot?: React.ReactNode;
   criticalCaptionsAlertSlot?: React.ReactNode;
   perLanguageTtsSettingsSlot?: React.ReactNode;
-  learningGoalsFiltersSlot?: React.ReactNode;
   historyStageSlot?: React.ReactNode;
-  maxWordsPerSentence?: number;
-  onMaxWordsPerSentenceChange?: (words: number) => void;
-  skipIncompleteSentences?: boolean;
-  onSkipIncompleteSentencesChange?: (skip: boolean) => void;
   favoriteLanguageCatalog: Array<{ code: string; name: string }>;
   favoriteLanguages: string[];
   baseLanguage: string;
@@ -62,15 +57,12 @@ export interface BeginnerFlowContainerProps {
   onToggleFullscreen?: () => void;
   profileSelectorSlot?: React.ReactNode;
   activeProfileName?: string;
-  languageMaxWords?: Record<string, number>;
-  onLanguageMaxWordsChange?: (langCode: string, val: number | undefined) => void;
-  languageSkipIncomplete?: Record<string, boolean>;
-  onLanguageSkipIncompleteChange?: (langCode: string, val: boolean | undefined) => void;
-  onResetAllLanguageCriteria?: () => void;
   disableScrolling?: boolean;
   onDisableScrollingChange?: (disabled: boolean) => void;
   disableAutoFocus?: boolean;
   onDisableAutoFocusChange?: (disabled: boolean) => void;
+  ttsBlacklist?: string[];
+  onToggleTtsBlacklist?: (langCode: string) => void;
 }
 
 export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React.memo(
@@ -90,12 +82,7 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
     subtitlesTableSlot,
     criticalCaptionsAlertSlot,
     perLanguageTtsSettingsSlot,
-    learningGoalsFiltersSlot,
     historyStageSlot,
-    maxWordsPerSentence,
-    onMaxWordsPerSentenceChange,
-    skipIncompleteSentences,
-    onSkipIncompleteSentencesChange,
     favoriteLanguageCatalog,
     favoriteLanguages,
     baseLanguage,
@@ -123,15 +110,12 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
     onToggleFullscreen,
     profileSelectorSlot,
     activeProfileName,
-    languageMaxWords,
-    onLanguageMaxWordsChange,
-    languageSkipIncomplete,
-    onLanguageSkipIncompleteChange,
-    onResetAllLanguageCriteria,
     disableScrolling,
     onDisableScrollingChange,
     disableAutoFocus,
     onDisableAutoFocusChange,
+    ttsBlacklist,
+    onToggleTtsBlacklist,
   }) => {
     // Load initial settings
     const [settings, setSettings] = useState<AppSettings>(() => loadAppSettings());
@@ -282,11 +266,6 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
               onBaseLanguageChange={(l) => onBaseLangChange?.(l)}
               availableDefaultLanguages={observedTracks.map((t) => t.lang)}
               perLanguageTtsSettingsSlot={perLanguageTtsSettingsSlot}
-              learningGoalsFiltersSlot={learningGoalsFiltersSlot}
-              maxWordsPerSentence={maxWordsPerSentence}
-              onMaxWordsPerSentenceChange={onMaxWordsPerSentenceChange}
-              skipIncompleteSentences={skipIncompleteSentences}
-              onSkipIncompleteSentencesChange={onSkipIncompleteSentencesChange}
               onContinueToNextTab={() => handleTabChange("video")}
               catalog={favoriteLanguageCatalog}
               targetLanguages={selectedTargetLanguages}
@@ -296,15 +275,12 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
               onOpenBackupModal={onOpenBackupModal}
               profileSelectorSlot={profileSelectorSlot}
               activeProfileName={activeProfileName}
-              languageMaxWords={languageMaxWords}
-              onLanguageMaxWordsChange={onLanguageMaxWordsChange}
-              languageSkipIncomplete={languageSkipIncomplete}
-              onLanguageSkipIncompleteChange={onLanguageSkipIncompleteChange}
-              onResetAllLanguageCriteria={onResetAllLanguageCriteria}
               disableScrolling={disableScrolling}
               onDisableScrollingChange={onDisableScrollingChange}
               disableAutoFocus={disableAutoFocus}
               onDisableAutoFocusChange={onDisableAutoFocusChange}
+              ttsBlacklist={ttsBlacklist}
+              onToggleTtsBlacklist={onToggleTtsBlacklist}
             />
           </div>
         </main>

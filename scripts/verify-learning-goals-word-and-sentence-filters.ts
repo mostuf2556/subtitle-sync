@@ -207,27 +207,24 @@ assert.ok(panelTsx.includes('data-testid="learning-goals-max-words-slider"'), "S
 assert.ok(panelTsx.includes('data-testid="learning-goals-max-words-value"'), "Value testid");
 assert.ok(panelTsx.includes('data-testid="learning-goals-skip-incomplete-switch"'), "Switch testid");
 
-// Check Advanced Mode (LearningGoalsFiltersPanel is rendered in SubtitlesTablePanel)
-assert.ok(
-  indexTsx.includes("<SubtitlesTablePanel") || indexTsx.includes("<LearningGoalsFiltersPanel"),
-  "Advanced mode renders table or learning filters",
+const subtitlesTableTsx = fs.readFileSync(
+  path.join(root, "src/components/SubtitlesTablePanel.tsx"),
+  "utf8",
 );
 
-// Check Beginner Mode (BeginnerPreferencesTab.tsx)
+// Check that SubtitlesTablePanel renders LearningGoalsFiltersPanel inside #subtitles-table-row-criteria-container
 assert.ok(
-  beginnerTabTsx.includes('id="beginner-learning-goals-filters-container"'),
-  "Beginner learning filters container",
+  subtitlesTableTsx.includes('id="subtitles-table-row-criteria-container"') &&
+    subtitlesTableTsx.includes("<LearningGoalsFiltersPanel"),
+  "SubtitlesTablePanel renders #subtitles-table-row-criteria-container with LearningGoalsFiltersPanel",
 );
 assert.ok(
-  beginnerTabTsx.includes('data-testid="beginner-learning-goals-filters-container"'),
-  "Beginner testid",
-);
-assert.ok(
-  beginnerTabTsx.includes("<LearningGoalsFiltersPanel"),
-  "Beginner renders LearningGoalsFiltersPanel",
+  !beginnerTabTsx.includes('id="beginner-row-criteria"') &&
+    !indexTsx.includes('id="row-criteria"'),
+  "Learning Goals must not duplicate row criteria (moved to SubtitlesTablePanel)",
 );
 
-console.log("✅ PASS: 100% parity verified between Advanced Stage 2 and Beginner Mode.");
+console.log("✅ PASS: 100% parity verified across Advanced and Beginner SubtitlesTablePanel views.");
 
 console.log("=========================================================================");
 console.log("🎉 ALL CHECKS PASSED! Task 294 fully verified.");

@@ -335,7 +335,6 @@ import { applySavedVisualPerfFlags } from "@/utils/performanceTelemetry";
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
 import { subscribeToCredentialUpdates } from "@/utils/credentialStatus";
 import { useIsElementEnabled } from "@/utils/performanceModeManager";
-import { LearningGoalsFiltersPanel } from "@/components/shared/LearningGoalsFiltersPanel";
 import { BeginnerFlowContainer } from "@/components/beginner/BeginnerFlowContainer";
 import { type BeginnerTabId } from "@/components/beginner/BeginnerTabNav";
 import { PerLanguageTtsPreferences } from "@/components/beginner/PerLanguageTtsPreferences";
@@ -7260,6 +7259,12 @@ function Index() {
   const [showCanvasBalloonGame, setShowCanvasBalloonGame] = useState<boolean>(false);
 
   useEffect(() => {
+    if (!debugMode && showCanvasBalloonGame) {
+      setShowCanvasBalloonGame(false);
+    }
+  }, [debugMode, showCanvasBalloonGame]);
+
+  useEffect(() => {
     const handleFullscreenChange = () => {
       const isFs = Boolean(
         document.fullscreenElement ||
@@ -10490,6 +10495,7 @@ function Index() {
                     onStopSpeaking={handleCancelAlternativeSpeech}
                     onLoadSampleSubtitles={handleLoadSampleSubtitlesForGame}
                     subtitleRows={rows}
+                    debugMode={debugMode}
                   />
                 ) : useAlternativePlayerView ? (
                   <AlternativeVideoPlayerView
@@ -10775,6 +10781,8 @@ function Index() {
                 defaultOrder={sectionOrder}
                 voiceSelections={voiceSelections}
                 primaryLang={primaryTtsLang}
+                blacklist={ttsBlacklist}
+                onToggleBlacklist={handleToggleTtsBlacklist}
                 onPrimaryLangChange={handlePrimaryTtsLangChange}
                 onRatioChange={(languageCode, ratio) => {
                   setTtsRatios((current) => ({ ...current, [languageCode]: ratio }));
@@ -10807,73 +10815,6 @@ function Index() {
                 onMoveLanguage={moveLanguage}
               />
             }
-            learningGoalsFiltersSlot={
-              <LearningGoalsFiltersPanel
-                maxWords={simpleParserConfig.maxWordsPerSentence}
-                onMaxWordsChange={(val) => {
-                  const next = { ...simpleParserConfig, maxWordsPerSentence: val };
-                  setSimpleParserConfig(next);
-                  saveLearningGoalsMaxWords(val);
-                  try {
-                    localStorage.setItem("yt_simple_parser_config", JSON.stringify(next));
-                  } catch {
-                    // ignore storage errors
-                  }
-                }}
-                skipIncompleteSentences={Boolean(simpleParserConfig.skipIncompleteSentences)}
-                onSkipIncompleteSentencesChange={(val) => {
-                  const next = { ...simpleParserConfig, skipIncompleteSentences: val };
-                  setSimpleParserConfig(next);
-                  saveLearningGoalsSkipIncomplete(val);
-                  try {
-                    localStorage.setItem("yt_simple_parser_config", JSON.stringify(next));
-                  } catch {
-                    // ignore storage errors
-                  }
-                }}
-                learningLanguages={Array.from(new Set(targetLanguages)).map((code) => ({
-                  code,
-                  name:
-                    LANGS.find((l) => l.code === code)?.name ||
-                    SUPPORTED_LANGUAGES_CATALOG.find((l) => l.code === code)?.name ||
-                    code.toUpperCase(),
-                }))}
-                languageMaxWords={languageMaxWords}
-                onLanguageMaxWordsChange={handleLanguageMaxWordsChange}
-                languageSkipIncomplete={languageSkipIncomplete}
-                onLanguageSkipIncompleteChange={handleLanguageSkipIncompleteChange}
-                onResetAllLanguageCriteria={handleResetAllLanguageCriteria}
-                rows={rows}
-                baseLanguage={baseLanguage}
-              />
-            }
-            languageMaxWords={languageMaxWords}
-            onLanguageMaxWordsChange={handleLanguageMaxWordsChange}
-            languageSkipIncomplete={languageSkipIncomplete}
-            onLanguageSkipIncompleteChange={handleLanguageSkipIncompleteChange}
-            onResetAllLanguageCriteria={handleResetAllLanguageCriteria}
-            maxWordsPerSentence={simpleParserConfig.maxWordsPerSentence}
-            onMaxWordsPerSentenceChange={(val) => {
-              const next = { ...simpleParserConfig, maxWordsPerSentence: val };
-              setSimpleParserConfig(next);
-              saveLearningGoalsMaxWords(val);
-              try {
-                localStorage.setItem("yt_simple_parser_config", JSON.stringify(next));
-              } catch {
-                // ignore storage errors
-              }
-            }}
-            skipIncompleteSentences={Boolean(simpleParserConfig.skipIncompleteSentences)}
-            onSkipIncompleteSentencesChange={(val) => {
-              const next = { ...simpleParserConfig, skipIncompleteSentences: val };
-              setSimpleParserConfig(next);
-              saveLearningGoalsSkipIncomplete(val);
-              try {
-                localStorage.setItem("yt_simple_parser_config", JSON.stringify(next));
-              } catch {
-                // ignore storage errors
-              }
-            }}
             onSwitchToAdvanced={() => handleWorkflowModeChange("expert")}
             profileSelectorSlot={
               <LanguageRatioCompositionSelector
@@ -10958,6 +10899,8 @@ function Index() {
             onDisableScrollingChange={onDisableScrollingChange}
             disableAutoFocus={disableAutoFocus}
             onDisableAutoFocusChange={onDisableAutoFocusChange}
+            ttsBlacklist={ttsBlacklist}
+            onToggleTtsBlacklist={handleToggleTtsBlacklist}
           />
         </div>
       ) : (
@@ -11491,6 +11434,7 @@ function Index() {
                                   onStopSpeaking={handleCancelAlternativeSpeech}
                                   onLoadSampleSubtitles={handleLoadSampleSubtitlesForGame}
                                   subtitleRows={rows}
+                                  debugMode={debugMode}
                                 />
                               </div>
                             )}
@@ -11875,26 +11819,29 @@ function Index() {
                                     ? "Video view"
                                     : "Sentence & Word Game"}
                                 </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant={showCanvasBalloonGame ? "default" : "outline"}
-                                  aria-pressed={showCanvasBalloonGame}
-                                  data-testid="launch-canvas-balloon-game-btn"
-                                  onClick={() => {
-                                    if (isVideoPlaying) {
-                                      pauseBothVideoAndTts();
-                                    }
-                                    setShowCanvasBalloonGame((prev) => !prev);
-                                  }}
-                                  className="h-7 gap-1.5 px-2.5 text-xs border-indigo-500/50 bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 font-semibold"
-                                  title="Play interactive Canvas Balloon Game on full screen (without video)"
-                                >
-                                  <Gamepad2 className="h-3.5 w-3.5" />
-                                  <span>
-                                    {showCanvasBalloonGame ? "Exit Game" : "Balloon Game"}
-                                  </span>
-                                </Button>
+                                {debugMode && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={showCanvasBalloonGame ? "default" : "outline"}
+                                    aria-pressed={showCanvasBalloonGame}
+                                    data-testid="launch-canvas-balloon-game-btn"
+                                    data-control-category="experimental"
+                                    onClick={() => {
+                                      if (isVideoPlaying) {
+                                        pauseBothVideoAndTts();
+                                      }
+                                      setShowCanvasBalloonGame((prev) => !prev);
+                                    }}
+                                    className="h-7 gap-1.5 px-2.5 text-xs border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 font-semibold"
+                                    title="[Experimental] Play interactive Canvas Balloon Game on full screen (without video)"
+                                  >
+                                    <Gamepad2 className="h-3.5 w-3.5" />
+                                    <span>
+                                      {showCanvasBalloonGame ? "Exit Game" : "Balloon Game (Exp)"}
+                                    </span>
+                                  </Button>
+                                )}
                                 <Button
                                   type="button"
                                   size="sm"
@@ -14220,551 +14167,395 @@ function Index() {
                                 />
                               </div>
 
-                              <div className="space-y-2 text-xs">
-                                {/* 1. Set Default Source Language from Successfully Fetched Subtitles */}
-                                <LearningGoalAccordion
-                                  id="default-source-lang"
-                                  title="1. Default Source Language"
-                                  icon={<Globe className="h-3.5 w-3.5 text-primary" />}
-                                  badge={
-                                    <span className="text-primary font-mono text-[11px] font-medium flex items-center gap-1">
-                                      <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                                      <span>
-                                        {LANGS.find((l) => l.code === baseLanguage)?.name ||
-                                          baseLanguage ||
-                                          "Awaiting fetch"}
-                                      </span>
-                                    </span>
+                              {(() => {
+                                const learningLangCodes = Array.from(
+                                  new Set(
+                                    [baseLanguage, primaryTtsLang, ...targetLanguages].filter(
+                                      (code): code is string => Boolean(code),
+                                    ),
+                                  ),
+                                );
+                                const orderedLearningCodes = [...learningLangCodes].sort((a, b) => {
+                                  const ia = languageOrder.indexOf(a);
+                                  const ib = languageOrder.indexOf(b);
+                                  if (ia >= 0 && ib >= 0) return ia - ib;
+                                  if (ia >= 0) return -1;
+                                  if (ib >= 0) return 1;
+                                  return 0;
+                                });
+                                const blacklistDisplayCodes = Array.from(
+                                  new Set(
+                                    [...orderedLearningCodes, ...ttsBlacklist].filter(Boolean),
+                                  ),
+                                );
+                                const activeLearningVideoBarIndex = getVideoBarIndex(
+                                  orderedLearningCodes,
+                                  ttsLanguageOrders,
+                                  sectionOrder,
+                                );
+                                const handleSetLearningVideoBarPosition = (newIndex: number) => {
+                                  const {
+                                    sectionOrder: nextSectionOrder,
+                                    languageOrders: nextLanguageOrders,
+                                  } = updatePrecedenceFromVideoBarIndex(
+                                    orderedLearningCodes,
+                                    newIndex,
+                                  );
+                                  handleSectionOrderChange(nextSectionOrder);
+                                  for (const [code, ord] of Object.entries(nextLanguageOrders)) {
+                                    handleTtsLanguageOrderChange(code, ord);
                                   }
-                                  defaultOpen={false}
-                                  autoTimeout={false}
-                                >
-                                  <div
-                                    id="stage-2-default-source-lang-container"
-                                    data-testid="stage-2-default-source-lang-container"
-                                    className="space-y-2"
-                                  >
-                                    <div className="flex flex-col space-y-1">
-                                      {fetchedSubtitleLanguages.length > 0 ? (
-                                        fetchedSubtitleLanguages.map((langCode, idx) => {
-                                          const isDefault = baseLanguage === langCode;
-                                          const langMeta = LANGS.find((l) => l.code === langCode);
-                                          return (
-                                            <button
-                                              key={`${langCode}-${idx}`}
-                                              type="button"
-                                              data-testid={`stage-2-default-lang-${langCode}`}
-                                              onClick={() => {
-                                                if (fetchedSubtitleLanguages.includes(langCode)) {
-                                                  handleSelectDefaultSubtitle(langCode);
-                                                }
-                                              }}
-                                              className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
-                                                isDefault
-                                                  ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
-                                                  : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
-                                              }`}
-                                            >
-                                              <div className="flex items-center gap-1.5">
-                                                {isDefault ? (
-                                                  <Check className="h-3.5 w-3.5 text-primary" />
-                                                ) : (
-                                                  <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                                                )}
-                                                <span>
-                                                  {langMeta?.name || langCode.toUpperCase()}
-                                                </span>
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  ({langCode})
-                                                </span>
-                                              </div>
-                                              <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
-                                                Fetched
-                                              </span>
-                                            </button>
-                                          );
-                                        })
-                                      ) : (
-                                        <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
-                                          <Info className="h-3.5 w-3.5" />
-                                          <span>No fetched tracks yet</span>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </LearningGoalAccordion>
+                                };
 
-                                {/* 2. Approve Favorite Languages to Learn */}
-                                <LearningGoalAccordion
-                                  id="approved-languages"
-                                  title={`2. Approved Learning Languages (${targetLanguages.length})`}
-                                  icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
-                                  badge={
-                                    <span className="text-muted-foreground text-[10px] font-mono truncate max-w-44 block">
-                                      {targetLanguages.join(", ") || "None"}
-                                    </span>
-                                  }
-                                  defaultOpen={false}
-                                  autoTimeout={false}
-                                >
-                                  <div
-                                    id="stage-2-approved-languages-container"
-                                    data-testid="stage-2-approved-languages-container"
-                                    className="space-y-2"
-                                  >
-                                    <div className="flex flex-col space-y-1 max-h-48 overflow-y-auto divide-y divide-border/40 border border-border/50 rounded-md bg-background/60 p-1 [overflow-anchor:none]">
-                                      {(favoriteLanguages.length > 0
-                                        ? Array.from(new Set(favoriteLanguages))
-                                        : ["en", "es", "he", "ar", "fr", "de", "it", "ru", "pt"]
-                                      ).map((code, idx) => {
-                                        const isSelected = targetLanguages.includes(code);
-                                        const meta =
-                                          LANGS.find((l) => l.code === code) ||
-                                          SUPPORTED_LANGUAGES_CATALOG.find((l) => l.code === code);
-                                        return (
-                                          <div
-                                            key={`${code}-${idx}`}
-                                            className={`flex items-center justify-between px-2 py-1 text-xs transition-colors rounded ${
-                                              isSelected
-                                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
-                                                : "text-muted-foreground hover:bg-muted/40"
-                                            }`}
-                                          >
+                                return (
+                                  <div className="space-y-2 text-xs">
+                                    {/* 1. Language Targets (Approve Favorite Languages to Learn) */}
+                                    <LearningGoalAccordion
+                                      id="approved-languages"
+                                      title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}
+                                      icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
+                                      badge={
+                                        <span className="text-muted-foreground text-[10px] font-mono truncate max-w-44 block">
+                                          {targetLanguages.join(", ") || "None"}
+                                        </span>
+                                      }
+                                      defaultOpen={false}
+                                      autoTimeout={false}
+                                    >
+                                      <div
+                                        id="stage-2-approved-languages-container"
+                                        data-testid="stage-2-approved-languages-container"
+                                        className="space-y-2"
+                                      >
+                                        <div className="flex flex-col space-y-1 max-h-48 overflow-y-auto divide-y divide-border/40 border border-border/50 rounded-md bg-background/60 p-1 [overflow-anchor:none]">
+                                          {(favoriteLanguages.length > 0
+                                            ? Array.from(new Set(favoriteLanguages))
+                                            : ["en", "es", "he", "ar", "fr", "de", "it", "ru", "pt"]
+                                          ).map((code, idx) => {
+                                            const isSelected = targetLanguages.includes(code);
+                                            const meta =
+                                              LANGS.find((l) => l.code === code) ||
+                                              SUPPORTED_LANGUAGES_CATALOG.find(
+                                                (l) => l.code === code,
+                                              );
+                                            return (
+                                              <div
+                                                key={`${code}-${idx}`}
+                                                className={`flex items-center justify-between px-2 py-1 text-xs transition-colors rounded ${
+                                                  isSelected
+                                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                                                    : "text-muted-foreground hover:bg-muted/40"
+                                                }`}
+                                              >
+                                                <button
+                                                  type="button"
+                                                  data-testid={`stage-2-learning-lang-${code}`}
+                                                  onClick={() => {
+                                                    if (isSelected) {
+                                                      handleTargetLanguagesChange(
+                                                        targetLanguages.filter((c) => c !== code),
+                                                      );
+                                                    } else {
+                                                      handleTargetLanguagesChange([
+                                                        ...targetLanguages,
+                                                        code,
+                                                      ]);
+                                                    }
+                                                  }}
+                                                  className="inline-flex items-center gap-2 cursor-pointer flex-1 text-left"
+                                                  title={
+                                                    isSelected
+                                                      ? `Unselect ${meta?.name || code}`
+                                                      : `Select ${meta?.name || code}`
+                                                  }
+                                                >
+                                                  {isSelected ? (
+                                                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                  ) : (
+                                                    <Plus className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                                  )}
+                                                  <span>{meta?.name || code}</span>
+                                                  <span className="text-[10px] opacity-70 font-mono">
+                                                    ({code})
+                                                  </span>
+                                                </button>
+                                                {favoriteLanguages.includes(code) && (
+                                                  <button
+                                                    type="button"
+                                                    data-testid={`stage-2-remove-fav-${code}`}
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      const nextFavs = favoriteLanguages.filter(
+                                                        (c) => c !== code,
+                                                      );
+                                                      handleUpdateFavoriteLanguages(nextFavs);
+                                                      handleTargetLanguagesChange(
+                                                        targetLanguages.filter((c) => c !== code),
+                                                      );
+                                                    }}
+                                                    className="hover:text-destructive hover:bg-destructive/10 rounded-full h-4 w-4 inline-flex items-center justify-center text-[12px] leading-none text-muted-foreground/70 hover:text-destructive transition ml-1 cursor-pointer"
+                                                    title={`Remove ${meta?.name || code} from favorites`}
+                                                    aria-label={`Remove ${meta?.name || code} from favorites`}
+                                                  >
+                                                    <X className="h-3 w-3" />
+                                                  </button>
+                                                )}
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+
+                                        {/* Extend Favorite Languages Control - Stage 2 in-place (manual selection, no auto-add) */}
+                                        <div
+                                          id="stage-2-extend-favorites-container"
+                                          data-testid="stage-2-extend-favorites-container"
+                                          className="pt-2 border-t border-border/50 mt-1.5 space-y-1.5"
+                                        >
+                                          <div className="flex items-center justify-between text-xs">
+                                            <span className="font-semibold text-foreground flex items-center gap-1.5">
+                                              <PlusCircle className="h-3.5 w-3.5 text-primary" />
+                                              <span>Add Language</span>
+                                            </span>
                                             <button
                                               type="button"
-                                              data-testid={`stage-2-learning-lang-${code}`}
-                                              onClick={() => {
-                                                if (isSelected) {
-                                                  handleTargetLanguagesChange(
-                                                    targetLanguages.filter((c) => c !== code),
-                                                  );
-                                                } else {
-                                                  handleTargetLanguagesChange([
-                                                    ...targetLanguages,
-                                                    code,
-                                                  ]);
+                                              data-testid="stage-2-browse-languages-btn"
+                                              onClick={() => setShowStage2AddList((prev) => !prev)}
+                                              className="text-[11px] text-primary hover:underline cursor-pointer"
+                                            >
+                                              {showStage2AddList || stage2AddFavoriteFilter.trim()
+                                                ? "Hide List"
+                                                : `Browse (${stage2FilteredAddCatalog.length})`}
+                                            </button>
+                                          </div>
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="text"
+                                              id="stage-2-filter-languages-input"
+                                              data-testid="stage-2-filter-languages-input"
+                                              placeholder="Filter languages, then click to select…"
+                                              value={stage2AddFavoriteFilter}
+                                              onChange={(e) => {
+                                                setStage2AddFavoriteFilter(e.target.value);
+                                                setShowAllStage2Matches(false);
+                                                if (e.target.value.trim()) {
+                                                  setShowStage2AddList(true);
                                                 }
                                               }}
-                                              className="inline-flex items-center gap-2 cursor-pointer flex-1 text-left"
-                                              title={
-                                                isSelected
-                                                  ? `Unselect ${meta?.name || code}`
-                                                  : `Select ${meta?.name || code}`
-                                              }
-                                            >
-                                              {isSelected ? (
-                                                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                              ) : (
-                                                <Plus className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                              )}
-                                              <span>{meta?.name || code}</span>
-                                              <span className="text-[10px] opacity-70 font-mono">
-                                                ({code})
-                                              </span>
-                                            </button>
-                                            {favoriteLanguages.includes(code) && (
+                                              className="rounded border border-input bg-background px-2.5 py-1 text-xs w-full sm:w-64 focus:outline-none focus:ring-1 focus:ring-primary"
+                                            />
+                                            {stage2AddFavoriteFilter && (
                                               <button
                                                 type="button"
-                                                data-testid={`stage-2-remove-fav-${code}`}
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  const nextFavs = favoriteLanguages.filter(
-                                                    (c) => c !== code,
-                                                  );
-                                                  handleUpdateFavoriteLanguages(nextFavs);
-                                                  handleTargetLanguagesChange(
-                                                    targetLanguages.filter((c) => c !== code),
-                                                  );
+                                                data-testid="stage-2-clear-filter-btn"
+                                                onClick={() => {
+                                                  setStage2AddFavoriteFilter("");
+                                                  setShowAllStage2Matches(false);
                                                 }}
-                                                className="hover:text-destructive hover:bg-destructive/10 rounded-full h-4 w-4 inline-flex items-center justify-center text-[12px] leading-none text-muted-foreground/70 hover:text-destructive transition ml-1 cursor-pointer"
-                                                title={`Remove ${meta?.name || code} from favorites`}
-                                                aria-label={`Remove ${meta?.name || code} from favorites`}
+                                                className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded border border-border shrink-0 cursor-pointer"
+                                                title="Clear filter"
                                               >
-                                                <X className="h-3 w-3" />
+                                                Clear
                                               </button>
                                             )}
                                           </div>
-                                        );
-                                      })}
-                                    </div>
-
-                                    {/* Extend Favorite Languages Control - Stage 2 in-place (manual selection, no auto-add) */}
-                                    <div
-                                      id="stage-2-extend-favorites-container"
-                                      data-testid="stage-2-extend-favorites-container"
-                                      className="pt-2 border-t border-border/50 mt-1.5 space-y-1.5"
-                                    >
-                                      <div className="flex items-center justify-between text-xs">
-                                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                                          <PlusCircle className="h-3.5 w-3.5 text-primary" />
-                                          <span>Add Language</span>
-                                        </span>
-                                        <button
-                                          type="button"
-                                          data-testid="stage-2-browse-languages-btn"
-                                          onClick={() => setShowStage2AddList((prev) => !prev)}
-                                          className="text-[11px] text-primary hover:underline cursor-pointer"
-                                        >
-                                          {showStage2AddList || stage2AddFavoriteFilter.trim()
-                                            ? "Hide List"
-                                            : `Browse (${stage2FilteredAddCatalog.length})`}
-                                        </button>
-                                      </div>
-                                      <div className="flex items-center gap-1.5">
-                                        <input
-                                          type="text"
-                                          id="stage-2-filter-languages-input"
-                                          data-testid="stage-2-filter-languages-input"
-                                          placeholder="Filter languages, then click to select…"
-                                          value={stage2AddFavoriteFilter}
-                                          onChange={(e) => {
-                                            setStage2AddFavoriteFilter(e.target.value);
-                                            setShowAllStage2Matches(false);
-                                            if (e.target.value.trim()) {
-                                              setShowStage2AddList(true);
+                                          <div
+                                            id="stage-2-languages-datalist"
+                                            data-testid="stage-2-languages-datalist"
+                                            role="listbox"
+                                            aria-label="Filtered languages list for manual selection"
+                                            className={
+                                              stage2AddFavoriteFilter.trim() || showStage2AddList
+                                                ? "flex flex-col space-y-1 max-h-36 overflow-y-auto pt-0.5 border border-border/50 rounded-md p-1 bg-background/70"
+                                                : "hidden"
                                             }
-                                          }}
-                                          className="rounded border border-input bg-background px-2.5 py-1 text-xs w-full sm:w-64 focus:outline-none focus:ring-1 focus:ring-primary"
-                                        />
-                                        {stage2AddFavoriteFilter && (
-                                          <button
-                                            type="button"
-                                            data-testid="stage-2-clear-filter-btn"
-                                            onClick={() => {
-                                              setStage2AddFavoriteFilter("");
-                                              setShowAllStage2Matches(false);
-                                            }}
-                                            className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded border border-border shrink-0 cursor-pointer"
-                                            title="Clear filter"
                                           >
-                                            Clear
-                                          </button>
-                                        )}
+                                            {(stage2AddFavoriteFilter.trim() || showStage2AddList) && (
+                                              <>
+                                                {stage2FilteredAddCatalog.length === 0 ? (
+                                                  <span className="text-[11px] text-muted-foreground px-2 py-1 italic">
+                                                    No matching languages found.
+                                                  </span>
+                                                ) : (
+                                                  (showAllStage2Matches
+                                                    ? stage2FilteredAddCatalog
+                                                    : stage2FilteredAddCatalog.slice(0, 20)
+                                                  ).map((c) => (
+                                                    <button
+                                                      key={c.code}
+                                                      type="button"
+                                                      role="option"
+                                                      aria-selected={false}
+                                                      data-testid={`stage-2-add-lang-item-${c.code}`}
+                                                      onClick={() => {
+                                                        const nextFavs = [
+                                                          ...favoriteLanguages,
+                                                          c.code,
+                                                        ];
+                                                        handleUpdateFavoriteLanguages(nextFavs);
+                                                        if (!targetLanguages.includes(c.code)) {
+                                                          handleTargetLanguagesChange([
+                                                            ...targetLanguages,
+                                                            c.code,
+                                                          ]);
+                                                        }
+                                                        setStage2AddFavoriteFilter("");
+                                                      }}
+                                                      className="inline-flex items-center justify-between gap-1.5 rounded bg-secondary/70 hover:bg-primary/20 text-foreground px-2 py-1 text-xs border border-border/70 cursor-pointer transition-colors text-left"
+                                                    >
+                                                      <span className="inline-flex items-center gap-1.5">
+                                                        <Plus className="h-3 w-3 text-primary shrink-0" />
+                                                        <span>{c.name}</span>
+                                                      </span>
+                                                      <span className="text-[10px] text-muted-foreground font-mono">
+                                                        ({c.code})
+                                                      </span>
+                                                    </button>
+                                                  ))
+                                                )}
+                                                {!showAllStage2Matches &&
+                                                  stage2FilteredAddCatalog.length > 20 && (
+                                                    <button
+                                                      type="button"
+                                                      data-testid="stage-2-show-all-languages-btn"
+                                                      onClick={() => setShowAllStage2Matches(true)}
+                                                      className="text-[11px] text-primary hover:underline py-1 text-center cursor-pointer"
+                                                    >
+                                                      Show all {stage2FilteredAddCatalog.length}{" "}
+                                                      matches
+                                                    </button>
+                                                  )}
+                                              </>
+                                            )}
+                                          </div>
+                                        </div>
                                       </div>
+                                    </LearningGoalAccordion>
+
+                                    {/* 2. Blacklisted Languages */}
+                                    <LearningGoalAccordion
+                                      id="narration-blacklist"
+                                      title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
+                                      icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
+                                      badge={
+                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                          {ttsBlacklist.length > 0
+                                            ? `${ttsBlacklist.join(", ")} (Skip sentence, allow word)`
+                                            : "Blacklisted (Skip sentence, allow word)"}
+                                        </span>
+                                      }
+                                      defaultOpen={false}
+                                      autoTimeout={false}
+                                    >
                                       <div
-                                        id="stage-2-languages-datalist"
-                                        data-testid="stage-2-languages-datalist"
-                                        role="listbox"
-                                        aria-label="Filtered languages list for manual selection"
-                                        className={
-                                          stage2AddFavoriteFilter.trim() || showStage2AddList
-                                            ? "flex flex-col space-y-1 max-h-36 overflow-y-auto pt-0.5 border border-border/50 rounded-md p-1 bg-background/70"
-                                            : "hidden"
-                                        }
+                                        id="stage-2-blacklisted-languages-container"
+                                        data-testid="stage-2-ingredient-blacklist-section"
+                                        className="space-y-1.5"
                                       >
-                                        {(stage2AddFavoriteFilter.trim() || showStage2AddList) && (
-                                          <>
-                                            {stage2FilteredAddCatalog.length === 0 ? (
-                                              <span className="text-[11px] text-muted-foreground px-2 py-1 italic">
-                                                No matching languages found.
-                                              </span>
-                                            ) : (
-                                              (showAllStage2Matches
-                                                ? stage2FilteredAddCatalog
-                                                : stage2FilteredAddCatalog.slice(0, 20)
-                                              ).map((c) => (
-                                                <button
-                                                  key={c.code}
-                                                  type="button"
-                                                  role="option"
-                                                  aria-selected={false}
-                                                  data-testid={`stage-2-add-lang-item-${c.code}`}
-                                                  onClick={() => {
-                                                    const nextFavs = [...favoriteLanguages, c.code];
-                                                    handleUpdateFavoriteLanguages(nextFavs);
-                                                    if (!targetLanguages.includes(c.code)) {
-                                                      handleTargetLanguagesChange([
-                                                        ...targetLanguages,
-                                                        c.code,
-                                                      ]);
-                                                    }
-                                                    setStage2AddFavoriteFilter("");
-                                                  }}
-                                                  className="inline-flex items-center justify-between gap-1.5 rounded bg-secondary/70 hover:bg-primary/20 text-foreground px-2 py-1 text-xs border border-border/70 cursor-pointer transition-colors text-left"
-                                                >
-                                                  <span className="inline-flex items-center gap-1.5">
-                                                    <Plus className="h-3 w-3 text-primary shrink-0" />
-                                                    <span>{c.name}</span>
+                                        <div className="flex flex-col space-y-1">
+                                          {blacklistDisplayCodes.map((langCode, idx) => {
+                                            const meta =
+                                              LANGS.find((l) => l.code === langCode) ||
+                                              SUPPORTED_LANGUAGES_CATALOG.find(
+                                                (l) => l.code === langCode,
+                                              );
+                                            const isBlacklisted = isLanguageTtsBlacklisted(
+                                              langCode,
+                                              ttsBlacklist,
+                                            );
+
+                                            return (
+                                              <div
+                                                key={`blacklist-${langCode}-${idx}`}
+                                                data-testid={`stage-2-blacklist-container-${langCode}`}
+                                                className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
+                                              >
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                  {isBlacklisted ? (
+                                                    <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
+                                                  ) : (
+                                                    <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                                  )}
+                                                  <span className="font-medium text-foreground truncate">
+                                                    {meta?.name || langCode.toUpperCase()}
                                                   </span>
                                                   <span className="text-[10px] text-muted-foreground font-mono">
-                                                    ({c.code})
+                                                    ({langCode})
                                                   </span>
-                                                </button>
-                                              ))
-                                            )}
-                                            {!showAllStage2Matches &&
-                                              stage2FilteredAddCatalog.length > 20 && (
+                                                </div>
+
                                                 <button
                                                   type="button"
-                                                  data-testid="stage-2-show-all-languages-btn"
-                                                  onClick={() => setShowAllStage2Matches(true)}
-                                                  className="text-[11px] text-primary hover:underline py-1 text-center cursor-pointer"
+                                                  data-testid={`stage-2-toggle-blacklist-${langCode}`}
+                                                  aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
+                                                  title={
+                                                    isBlacklisted
+                                                      ? `Whitelisted (click to whitelist)`
+                                                      : `Blacklist ${meta?.name || langCode}`
+                                                  }
+                                                  onClick={() => handleToggleTtsBlacklist(langCode)}
+                                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
+                                                    isBlacklisted
+                                                      ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
+                                                      : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
+                                                  }`}
                                                 >
-                                                  Show all {stage2FilteredAddCatalog.length} matches
-                                                </button>
-                                              )}
-                                          </>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </LearningGoalAccordion>
-
-                                {/* 3. Language Ratios (Learning Goals Frequency) - Located at end of Stage 2 Learning Goals */}
-                                <LearningGoalAccordion
-                                  id="narration-ratios"
-                                  title="3. Narration & Ratios"
-                                  icon={<Sliders className="h-3.5 w-3.5 text-primary" />}
-                                  badge={
-                                    <span className="text-[10px] font-mono text-muted-foreground">
-                                      {targetLanguages.length + 1} tracks
-                                    </span>
-                                  }
-                                  defaultOpen={false}
-                                  autoTimeout={false}
-                                >
-                                  <div
-                                    id="stage-2-narration-ratios-container"
-                                    data-testid="stage-2-narration-ratios-container"
-                                    className="space-y-2 w-full"
-                                  >
-                                    <div className="flex items-center justify-end pb-1 border-b border-border/40">
-                                      <LanguageRatioCompositionSelector
-                                        activeCompositionId={activeRatioCompositionId}
-                                        onSelectComposition={handleSelectRatioComposition}
-                                        onSaveProfile={handleSaveComposition}
-                                        onUpdateProfile={handleUpdateRatioComposition}
-                                        onDeleteProfile={handleDeleteRatioComposition}
-                                        compositions={storedCompositions}
-                                      />
-                                    </div>
-                                    <div
-                                      id="stage-2-language-ratios-container"
-                                      data-testid="stage-2-language-ratios-container"
-                                      className="space-y-2 pt-0.5"
-                                    >
-                                      {(() => {
-                                        const learningLangCodes = Array.from(
-                                          new Set(
-                                            [
-                                              baseLanguage,
-                                              primaryTtsLang,
-                                              ...targetLanguages,
-                                            ].filter((code): code is string => Boolean(code)),
-                                          ),
-                                        );
-                                        const orderedLearningCodes = [...learningLangCodes].sort(
-                                          (a, b) => {
-                                            const ia = languageOrder.indexOf(a);
-                                            const ib = languageOrder.indexOf(b);
-                                            if (ia >= 0 && ib >= 0) return ia - ib;
-                                            if (ia >= 0) return -1;
-                                            if (ib >= 0) return 1;
-                                            return 0;
-                                          },
-                                        );
-                                        const activeLearningVideoBarIndex = getVideoBarIndex(
-                                          orderedLearningCodes,
-                                          ttsLanguageOrders,
-                                          sectionOrder,
-                                        );
-                                        const handleSetLearningVideoBarPosition = (
-                                          newIndex: number,
-                                        ) => {
-                                          const {
-                                            sectionOrder: nextSectionOrder,
-                                            languageOrders: nextLanguageOrders,
-                                          } = updatePrecedenceFromVideoBarIndex(
-                                            orderedLearningCodes,
-                                            newIndex,
-                                          );
-                                          handleSectionOrderChange(nextSectionOrder);
-                                          for (const [code, ord] of Object.entries(
-                                            nextLanguageOrders,
-                                          )) {
-                                            handleTtsLanguageOrderChange(code, ord);
-                                          }
-                                        };
-
-                                        return (
-                                          <div className="space-y-2">
-                                            {/* Ingredient 1: Order of playing (together with the video-playing precedence bar) */}
-                                            <LearningGoalAccordion
-                                              id="narration-order"
-                                              title="1. Playback Order"
-                                              icon={
-                                                <ListOrdered className="h-3.5 w-3.5 text-primary" />
-                                              }
-                                              badge={
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  {orderedLearningCodes.length} langs
-                                                </span>
-                                              }
-                                              defaultOpen={false}
-                                              autoTimeout={false}
-                                            >
-                                              <div
-                                                data-testid="stage-2-ingredient-order-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1.5">
-                                                  {activeLearningVideoBarIndex === 0 && (
-                                                    <VideoPlaybackPrecedenceBar
-                                                      currentPosition={0}
-                                                      totalRecords={orderedLearningCodes.length}
-                                                      onMoveUp={() =>
-                                                        handleSetLearningVideoBarPosition(0)
-                                                      }
-                                                      onMoveDown={() =>
-                                                        handleSetLearningVideoBarPosition(1)
-                                                      }
-                                                      onPlaceAtTop={() =>
-                                                        handleSetLearningVideoBarPosition(0)
-                                                      }
-                                                      onPlaceAtBottom={() =>
-                                                        handleSetLearningVideoBarPosition(
-                                                          orderedLearningCodes.length,
-                                                        )
-                                                      }
-                                                    />
+                                                  {isBlacklisted ? (
+                                                    <>
+                                                      <VolumeX className="h-3 w-3" />
+                                                      <span>Muted</span>
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <Volume2 className="h-3 w-3 text-emerald-500" />
+                                                      <span>Active</span>
+                                                    </>
                                                   )}
-
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const isPrimary =
-                                                      langCode === primaryTtsLang ||
-                                                      (langCode === baseLanguage &&
-                                                        !primaryTtsLang);
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-
-                                                    return (
-                                                      <Fragment key={`order-${langCode}-${idx}`}>
-                                                        <div
-                                                          data-testid={`stage-2-order-row-${langCode}`}
-                                                          className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60"
-                                                        >
-                                                          <div className="flex items-center gap-2 min-w-0">
-                                                            <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                            <span className="text-xs font-semibold text-foreground truncate">
-                                                              {idx + 1}.{" "}
-                                                              {meta?.name || langCode.toUpperCase()}
-                                                            </span>
-                                                            <span className="text-[10px] text-muted-foreground font-mono">
-                                                              ({langCode})
-                                                            </span>
-                                                            {isPrimary && (
-                                                              <span
-                                                                data-testid={`stage-2-primary-badge-${langCode}`}
-                                                                className="bg-primary/20 text-primary border border-primary/40 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider"
-                                                              >
-                                                                1x Source
-                                                              </span>
-                                                            )}
-                                                          </div>
-
-                                                          {/* Order controls */}
-                                                          <div
-                                                            data-testid={`stage-2-order-controls-${langCode}`}
-                                                            className="flex items-center gap-1 shrink-0"
-                                                          >
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
-                                                              disabled={idx === 0}
-                                                              onClick={() =>
-                                                                moveLanguage(langCode, -1)
-                                                              }
-                                                              title={`Move ${meta?.name || langCode} earlier`}
-                                                              aria-label={`Move ${meta?.name || langCode} earlier`}
-                                                              data-testid={`stage-2-btn-move-lang-up-${langCode}`}
-                                                            >
-                                                              <ChevronUp className="h-3.5 w-3.5" />
-                                                            </Button>
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className={`h-6 px-1.5 text-xs border ${
-                                                                activeLearningVideoBarIndex === idx
-                                                                  ? "text-primary bg-primary/10 border-primary/40 font-semibold"
-                                                                  : "text-muted-foreground hover:text-foreground border-border/50"
-                                                              }`}
-                                                              onClick={() =>
-                                                                handleSetLearningVideoBarPosition(
-                                                                  idx,
-                                                                )
-                                                              }
-                                                              title={`Place video before ${meta?.name || langCode}`}
-                                                              aria-label={`Place video before ${meta?.name || langCode}`}
-                                                              data-testid={`btn-place-video-before-${langCode}`}
-                                                            >
-                                                              <Film className="h-3 w-3" />
-                                                            </Button>
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
-                                                              disabled={
-                                                                idx ===
-                                                                orderedLearningCodes.length - 1
-                                                              }
-                                                              onClick={() =>
-                                                                moveLanguage(langCode, 1)
-                                                              }
-                                                              title={`Move ${meta?.name || langCode} later`}
-                                                              aria-label={`Move ${meta?.name || langCode} later`}
-                                                              data-testid={`stage-2-btn-move-lang-down-${langCode}`}
-                                                            >
-                                                              <ChevronDown className="h-3.5 w-3.5" />
-                                                            </Button>
-                                                          </div>
-                                                        </div>
-
-                                                        {activeLearningVideoBarIndex ===
-                                                          idx + 1 && (
-                                                          <VideoPlaybackPrecedenceBar
-                                                            currentPosition={idx + 1}
-                                                            totalRecords={
-                                                              orderedLearningCodes.length
-                                                            }
-                                                            onMoveUp={() =>
-                                                              handleSetLearningVideoBarPosition(idx)
-                                                            }
-                                                            onMoveDown={() =>
-                                                              handleSetLearningVideoBarPosition(
-                                                                Math.min(
-                                                                  orderedLearningCodes.length,
-                                                                  idx + 2,
-                                                                ),
-                                                              )
-                                                            }
-                                                            onPlaceAtTop={() =>
-                                                              handleSetLearningVideoBarPosition(0)
-                                                            }
-                                                            onPlaceAtBottom={() =>
-                                                              handleSetLearningVideoBarPosition(
-                                                                orderedLearningCodes.length,
-                                                              )
-                                                            }
-                                                          />
-                                                        )}
-                                                      </Fragment>
-                                                    );
-                                                  })}
-                                                </div>
+                                                </button>
                                               </div>
-                                            </LearningGoalAccordion>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    </LearningGoalAccordion>
 
-                                            {/* Ingredient 2: TTS-play ratio (slider control with plus/minus buttons on 2 edges) */}
+                                    {/* 3. Language Ratios & Narration */}
+                                    <LearningGoalAccordion
+                                      id="narration-ratios"
+                                      title="3. Language Ratios & Narration"
+                                      icon={<Sliders className="h-3.5 w-3.5 text-primary" />}
+                                      badge={
+                                        <span className="text-[10px] font-mono text-muted-foreground">
+                                          {targetLanguages.length + 1} tracks
+                                        </span>
+                                      }
+                                      defaultOpen={false}
+                                      autoTimeout={false}
+                                    >
+                                      <div
+                                        id="stage-2-narration-ratios-container"
+                                        data-testid="stage-2-narration-ratios-container"
+                                        className="space-y-2 w-full"
+                                      >
+                                        <div className="flex items-center justify-end pb-1 border-b border-border/40">
+                                          <LanguageRatioCompositionSelector
+                                            activeCompositionId={activeRatioCompositionId}
+                                            onSelectComposition={handleSelectRatioComposition}
+                                            onSaveProfile={handleSaveComposition}
+                                            onUpdateProfile={handleUpdateRatioComposition}
+                                            onDeleteProfile={handleDeleteRatioComposition}
+                                            compositions={storedCompositions}
+                                          />
+                                        </div>
+                                        <div
+                                          id="stage-2-language-ratios-container"
+                                          data-testid="stage-2-language-ratios-container"
+                                          className="space-y-2 pt-0.5"
+                                        >
+                                          <div className="space-y-2">
+                                            {/* Ingredient 1: TTS-play ratio (slider control with plus/minus buttons on 2 edges) */}
                                             <LearningGoalAccordion
                                               id="narration-ratios-slider"
-                                              title="2. TTS Ratios"
+                                              title="1. TTS Ratios"
                                               icon={<Gauge className="h-3.5 w-3.5 text-primary" />}
                                               defaultOpen={false}
                                               autoTimeout={false}
@@ -14965,98 +14756,183 @@ function Index() {
                                               </div>
                                             </LearningGoalAccordion>
 
-                                            {/* Ingredient 3: Blacklisted (List presentation) */}
+                                            {/* Ingredient 2: Order of playing (together with the video-playing precedence bar) */}
                                             <LearningGoalAccordion
-                                              id="narration-blacklist"
-                                              title="3. Blacklist"
+                                              id="narration-order"
+                                              title="2. Playback Order"
                                               icon={
-                                                <VolumeX className="h-3.5 w-3.5 text-primary" />
+                                                <ListOrdered className="h-3.5 w-3.5 text-primary" />
                                               }
                                               badge={
                                                 <span className="text-[10px] text-muted-foreground font-mono">
-                                                  Blacklisted (Skip sentence, allow word)
+                                                  {orderedLearningCodes.length} langs
                                                 </span>
                                               }
                                               defaultOpen={false}
                                               autoTimeout={false}
                                             >
                                               <div
-                                                data-testid="stage-2-ingredient-blacklist-section"
+                                                data-testid="stage-2-ingredient-order-section"
                                                 className="space-y-1.5"
                                               >
-                                                <div className="flex flex-col space-y-1">
+                                                <div className="flex flex-col space-y-1.5">
+                                                  {activeLearningVideoBarIndex === 0 && (
+                                                    <VideoPlaybackPrecedenceBar
+                                                      currentPosition={0}
+                                                      totalRecords={orderedLearningCodes.length}
+                                                      onMoveUp={() =>
+                                                        handleSetLearningVideoBarPosition(0)
+                                                      }
+                                                      onMoveDown={() =>
+                                                        handleSetLearningVideoBarPosition(1)
+                                                      }
+                                                      onPlaceAtTop={() =>
+                                                        handleSetLearningVideoBarPosition(0)
+                                                      }
+                                                      onPlaceAtBottom={() =>
+                                                        handleSetLearningVideoBarPosition(
+                                                          orderedLearningCodes.length,
+                                                        )
+                                                      }
+                                                    />
+                                                  )}
+
                                                   {orderedLearningCodes.map((langCode, idx) => {
+                                                    const isPrimary =
+                                                      langCode === primaryTtsLang ||
+                                                      (langCode === baseLanguage &&
+                                                        !primaryTtsLang);
                                                     const meta =
                                                       LANGS.find((l) => l.code === langCode) ||
                                                       SUPPORTED_LANGUAGES_CATALOG.find(
                                                         (l) => l.code === langCode,
                                                       );
-                                                    const isBlacklisted = isLanguageTtsBlacklisted(
-                                                      langCode,
-                                                      ttsBlacklist,
-                                                    );
 
                                                     return (
-                                                      <div
-                                                        key={`blacklist-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-blacklist-container-${langCode}`}
-                                                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
-                                                      >
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                          {isBlacklisted ? (
-                                                            <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
-                                                          ) : (
-                                                            <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                                          )}
-                                                          <span className="font-medium text-foreground truncate">
-                                                            {meta?.name || langCode.toUpperCase()}
-                                                          </span>
-                                                          <span className="text-[10px] text-muted-foreground font-mono">
-                                                            ({langCode})
-                                                          </span>
+                                                      <Fragment key={`order-${langCode}-${idx}`}>
+                                                        <div
+                                                          data-testid={`stage-2-order-row-${langCode}`}
+                                                          className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60"
+                                                        >
+                                                          <div className="flex items-center gap-2 min-w-0">
+                                                            <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                            <span className="text-xs font-semibold text-foreground truncate">
+                                                              {idx + 1}.{" "}
+                                                              {meta?.name || langCode.toUpperCase()}
+                                                            </span>
+                                                            <span className="text-[10px] text-muted-foreground font-mono">
+                                                              ({langCode})
+                                                            </span>
+                                                            {isPrimary && (
+                                                              <span
+                                                                data-testid={`stage-2-primary-badge-${langCode}`}
+                                                                className="bg-primary/20 text-primary border border-primary/40 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider"
+                                                              >
+                                                                1x Source
+                                                              </span>
+                                                            )}
+                                                          </div>
+
+                                                          {/* Order controls */}
+                                                          <div
+                                                            data-testid={`stage-2-order-controls-${langCode}`}
+                                                            className="flex items-center gap-1 shrink-0"
+                                                          >
+                                                            <Button
+                                                              type="button"
+                                                              variant="ghost"
+                                                              size="sm"
+                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
+                                                              disabled={idx === 0}
+                                                              onClick={() =>
+                                                                moveLanguage(langCode, -1)
+                                                              }
+                                                              title={`Move ${meta?.name || langCode} earlier`}
+                                                              aria-label={`Move ${meta?.name || langCode} earlier`}
+                                                              data-testid={`stage-2-btn-move-lang-up-${langCode}`}
+                                                            >
+                                                              <ChevronUp className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                            <Button
+                                                              type="button"
+                                                              variant="ghost"
+                                                              size="sm"
+                                                              className={`h-6 px-1.5 text-xs border ${
+                                                                activeLearningVideoBarIndex === idx
+                                                                  ? "text-primary bg-primary/10 border-primary/40 font-semibold"
+                                                                  : "text-muted-foreground hover:text-foreground border-border/50"
+                                                              }`}
+                                                              onClick={() =>
+                                                                handleSetLearningVideoBarPosition(
+                                                                  idx,
+                                                                )
+                                                              }
+                                                              title={`Place video before ${meta?.name || langCode}`}
+                                                              aria-label={`Place video before ${meta?.name || langCode}`}
+                                                              data-testid={`btn-place-video-before-${langCode}`}
+                                                            >
+                                                              <Film className="h-3 w-3" />
+                                                            </Button>
+                                                            <Button
+                                                              type="button"
+                                                              variant="ghost"
+                                                              size="sm"
+                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
+                                                              disabled={
+                                                                idx ===
+                                                                orderedLearningCodes.length - 1
+                                                              }
+                                                              onClick={() =>
+                                                                moveLanguage(langCode, 1)
+                                                              }
+                                                              title={`Move ${meta?.name || langCode} later`}
+                                                              aria-label={`Move ${meta?.name || langCode} later`}
+                                                              data-testid={`stage-2-btn-move-lang-down-${langCode}`}
+                                                            >
+                                                              <ChevronDown className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                          </div>
                                                         </div>
 
-                                                        <button
-                                                          type="button"
-                                                          data-testid={`stage-2-toggle-blacklist-${langCode}`}
-                                                          aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
-                                                          title={
-                                                            isBlacklisted
-                                                              ? `Whitelisted (click to whitelist)`
-                                                              : `Blacklist ${meta?.name || langCode}`
-                                                          }
-                                                          onClick={() =>
-                                                            handleToggleTtsBlacklist(langCode)
-                                                          }
-                                                          className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
-                                                            isBlacklisted
-                                                              ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
-                                                              : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
-                                                          }`}
-                                                        >
-                                                          {isBlacklisted ? (
-                                                            <>
-                                                              <VolumeX className="h-3 w-3" />
-                                                              <span>Muted</span>
-                                                            </>
-                                                          ) : (
-                                                            <>
-                                                              <Volume2 className="h-3 w-3 text-emerald-500" />
-                                                              <span>Active</span>
-                                                            </>
-                                                          )}
-                                                        </button>
-                                                      </div>
+                                                        {activeLearningVideoBarIndex ===
+                                                          idx + 1 && (
+                                                          <VideoPlaybackPrecedenceBar
+                                                            currentPosition={idx + 1}
+                                                            totalRecords={
+                                                              orderedLearningCodes.length
+                                                            }
+                                                            onMoveUp={() =>
+                                                              handleSetLearningVideoBarPosition(idx)
+                                                            }
+                                                            onMoveDown={() =>
+                                                              handleSetLearningVideoBarPosition(
+                                                                Math.min(
+                                                                  orderedLearningCodes.length,
+                                                                  idx + 2,
+                                                                ),
+                                                              )
+                                                            }
+                                                            onPlaceAtTop={() =>
+                                                              handleSetLearningVideoBarPosition(0)
+                                                            }
+                                                            onPlaceAtBottom={() =>
+                                                              handleSetLearningVideoBarPosition(
+                                                                orderedLearningCodes.length,
+                                                              )
+                                                            }
+                                                          />
+                                                        )}
+                                                      </Fragment>
                                                     );
                                                   })}
                                                 </div>
                                               </div>
                                             </LearningGoalAccordion>
 
-                                            {/* Ingredient 4: Sentence or Word (List presentation) */}
+                                            {/* Ingredient 3: Sentence or Word (List presentation) */}
                                             <LearningGoalAccordion
                                               id="narration-granularity"
-                                              title="4. Sentence or Word"
+                                              title="3. Sentence or Word"
                                               icon={<Type className="h-3.5 w-3.5 text-primary" />}
                                               badge={
                                                 <span className="text-[10px] text-muted-foreground font-mono">
@@ -15182,10 +15058,10 @@ function Index() {
                                               </div>
                                             </LearningGoalAccordion>
 
-                                            {/* Ingredient 5: TTS Speed Rate Per Language (Effective for both Native & External TTS) */}
+                                            {/* Ingredient 4: TTS Speed Rate Per Language (Effective for both Native & External TTS) */}
                                             <LearningGoalAccordion
                                               id="narration-speed"
-                                              title="5. Speech Rate (Native & External TTS)"
+                                              title="4. Speech Rate (Native & External TTS)"
                                               icon={<Gauge className="h-3.5 w-3.5 text-primary" />}
                                               badge={
                                                 <span className="text-[10px] text-muted-foreground font-mono">
@@ -15394,10 +15270,10 @@ function Index() {
                                               </div>
                                             </LearningGoalAccordion>
 
-                                            {/* Ingredient 6: Custom Volume per Translation (0% – 100%) */}
+                                            {/* Ingredient 5: Custom Volume per Translation (0% – 100%) */}
                                             <LearningGoalAccordion
                                               id="narration-volume"
-                                              title="6. Volume per Translation (0% – 100%)"
+                                              title="5. Volume per Translation (0% – 100%)"
                                               icon={
                                                 <Volume2 className="h-3.5 w-3.5 text-primary" />
                                               }
@@ -15673,90 +15549,89 @@ function Index() {
                                               </div>
                                             </LearningGoalAccordion>
                                           </div>
-                                        );
-                                      })()}
-                                    </div>
-                                  </div>
-                                </LearningGoalAccordion>
+                                        </div>
+                                      </div>
+                                    </LearningGoalAccordion>
 
-                                {/* 4. Subtitle Row Criteria & Filters (Category: row-criteria per language) */}
-                                <LearningGoalAccordion
-                                  id="row-criteria"
-                                  title="4. Row Criteria & Filters (Per Language)"
-                                  icon={<Filter className="h-3.5 w-3.5 text-primary" />}
-                                  badge={
-                                    <span className="text-primary font-mono text-[10px] font-bold bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
-                                      {simpleParserConfig.maxWordsPerSentence}w max
-                                    </span>
-                                  }
-                                  defaultOpen={false}
-                                  autoTimeout={false}
-                                >
-                                  <div
-                                    id="stage-2-ingredient-row-criteria-section"
-                                    data-testid="stage-2-ingredient-row-criteria-section"
-                                    className="space-y-2 w-full"
-                                  >
-                                    <LearningGoalsFiltersPanel
-                                      maxWords={simpleParserConfig.maxWordsPerSentence}
-                                      onMaxWordsChange={(val) => {
-                                        const next = {
-                                          ...simpleParserConfig,
-                                          maxWordsPerSentence: val,
-                                        };
-                                        setSimpleParserConfig(next);
-                                        saveLearningGoalsMaxWords(val);
-                                        try {
-                                          localStorage.setItem(
-                                            "yt_simple_parser_config",
-                                            JSON.stringify(next),
-                                          );
-                                        } catch {
-                                          // ignore storage errors
-                                        }
-                                      }}
-                                      skipIncompleteSentences={Boolean(
-                                        simpleParserConfig.skipIncompleteSentences,
-                                      )}
-                                      onSkipIncompleteSentencesChange={(val) => {
-                                        const next = {
-                                          ...simpleParserConfig,
-                                          skipIncompleteSentences: val,
-                                        };
-                                        setSimpleParserConfig(next);
-                                        saveLearningGoalsSkipIncomplete(val);
-                                        try {
-                                          localStorage.setItem(
-                                            "yt_simple_parser_config",
-                                            JSON.stringify(next),
-                                          );
-                                        } catch {
-                                          // ignore storage errors
-                                        }
-                                      }}
-                                      learningLanguages={Array.from(new Set(targetLanguages)).map(
-                                        (code) => ({
-                                          code,
-                                          name:
-                                            LANGS.find((l) => l.code === code)?.name ||
-                                            SUPPORTED_LANGUAGES_CATALOG.find((l) => l.code === code)
-                                              ?.name ||
-                                            code.toUpperCase(),
-                                        }),
-                                      )}
-                                      languageMaxWords={languageMaxWords}
-                                      onLanguageMaxWordsChange={handleLanguageMaxWordsChange}
-                                      languageSkipIncomplete={languageSkipIncomplete}
-                                      onLanguageSkipIncompleteChange={
-                                        handleLanguageSkipIncompleteChange
+                                    {/* 4. Default Source Language from Successfully Fetched Subtitles */}
+                                    <LearningGoalAccordion
+                                      id="default-source-lang"
+                                      title="4. Default Source Language"
+                                      icon={<Globe className="h-3.5 w-3.5 text-primary" />}
+                                      badge={
+                                        <span className="text-primary font-mono text-[11px] font-medium flex items-center gap-1">
+                                          <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                                          <span>
+                                            {LANGS.find((l) => l.code === baseLanguage)?.name ||
+                                              baseLanguage ||
+                                              "Awaiting fetch"}
+                                          </span>
+                                        </span>
                                       }
-                                      onResetAllLanguageCriteria={handleResetAllLanguageCriteria}
-                                      rows={rows}
-                                      baseLanguage={baseLanguage}
-                                    />
+                                      defaultOpen={false}
+                                      autoTimeout={false}
+                                    >
+                                      <div
+                                        id="stage-2-default-source-lang-container"
+                                        data-testid="stage-2-default-source-lang-container"
+                                        className="space-y-2"
+                                      >
+                                        <div className="flex flex-col space-y-1">
+                                          {fetchedSubtitleLanguages.length > 0 ? (
+                                            fetchedSubtitleLanguages.map((langCode, idx) => {
+                                              const isDefault = baseLanguage === langCode;
+                                              const langMeta = LANGS.find(
+                                                (l) => l.code === langCode,
+                                              );
+                                              return (
+                                                <button
+                                                  key={`${langCode}-${idx}`}
+                                                  type="button"
+                                                  data-testid={`stage-2-default-lang-${langCode}`}
+                                                  onClick={() => {
+                                                    if (
+                                                      fetchedSubtitleLanguages.includes(langCode)
+                                                    ) {
+                                                      handleSelectDefaultSubtitle(langCode);
+                                                    }
+                                                  }}
+                                                  className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
+                                                    isDefault
+                                                      ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
+                                                      : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
+                                                  }`}
+                                                >
+                                                  <div className="flex items-center gap-1.5">
+                                                    {isDefault ? (
+                                                      <Check className="h-3.5 w-3.5 text-primary" />
+                                                    ) : (
+                                                      <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                                                    )}
+                                                    <span>
+                                                      {langMeta?.name || langCode.toUpperCase()}
+                                                    </span>
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                      ({langCode})
+                                                    </span>
+                                                  </div>
+                                                  <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
+                                                    Fetched
+                                                  </span>
+                                                </button>
+                                              );
+                                            })
+                                          ) : (
+                                            <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
+                                              <Info className="h-3.5 w-3.5" />
+                                              <span>No fetched tracks yet</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </LearningGoalAccordion>
                                   </div>
-                                </LearningGoalAccordion>
-                              </div>
+                                );
+                              })()}
                             </div>
 
                             {/* Regular Languages Accordion Content */}
@@ -16926,7 +16801,7 @@ function Index() {
           }}
         />
       )}
-      {showCanvasBalloonGame && (
+      {debugMode && showCanvasBalloonGame && (
         <CanvasBalloonGame
           currentSentence={currentAlternativeSentence}
           baseLanguage={baseLanguage}

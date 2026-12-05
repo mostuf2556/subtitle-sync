@@ -53,22 +53,21 @@ assert.ok(
   "index.tsx must define testid stage-2-language-ratios-container",
 );
 
-// 3. Verify ordering: Language Ratios must come AT THE END of Stage 2 Learning Goals
-// (after default source language and approved learning languages, before stage-2 action bar)
+// 3. Verify ordering by importance: Language Targets -> Blacklisted Languages -> Language Ratios
+// (before stage-2 action bar)
 const stage2CardIndex = indexContent.indexOf('id="stage-2-learning-goals-card"');
-const defaultLangIndex = indexContent.indexOf("1. Default Source Language", stage2CardIndex);
-const approvedLangsIndex = indexContent.indexOf("2. Approved Learning Languages", stage2CardIndex);
+const approvedLangsIndex = indexContent.indexOf('id="approved-languages"', stage2CardIndex);
+const blacklistedLangsIndex = indexContent.indexOf('id="narration-blacklist"', stage2CardIndex);
 const ratiosContainerIndex = indexContent.indexOf('id="stage-2-language-ratios-container"', stage2CardIndex);
-const stage2ActionBarIndex = indexContent.indexOf('id="stage-2-next-button"', ratiosContainerIndex);
 
 assert.ok(stage2CardIndex !== -1, "stage-2-learning-goals-card must be present");
-assert.ok(defaultLangIndex > stage2CardIndex, "Default language comes first in Stage 2");
-assert.ok(approvedLangsIndex > defaultLangIndex, "Approved learning languages comes second in Stage 2");
+assert.ok(approvedLangsIndex > stage2CardIndex, "Language Targets comes first in Stage 2");
+assert.ok(blacklistedLangsIndex > approvedLangsIndex, "Blacklisted Languages comes second in Stage 2");
 assert.ok(
-  ratiosContainerIndex > approvedLangsIndex,
-  "Language ratios must come AT THE END of Stage 2 learning goals (after approved languages)",
+  ratiosContainerIndex > blacklistedLangsIndex,
+  "Language ratios must follow Language Targets and Blacklisted Languages in Stage 2 learning goals",
 );
-console.log("✅ PASS: Language ratios settings are strictly positioned at the end of Stage 2 Learning Goals.");
+console.log("✅ PASS: Language Goals follow strict importance order (Targets -> Blacklisted -> Ratios).");
 
 // 4. Verify testids for ratio buttons in Stage 2
 assert.ok(

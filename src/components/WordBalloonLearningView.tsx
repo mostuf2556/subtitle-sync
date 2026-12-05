@@ -100,6 +100,8 @@ export interface WordBalloonLearningViewProps {
   subtitleRows?: Array<{ texts?: Record<string, string>; text?: string }>;
   /** Optional initial game mode override */
   initialGameMode?: LearningGameMode;
+  /** Whether debug/experimental games are unlocked (default false: Listening Game focus) */
+  debugMode?: boolean;
   /** Custom wrapper styles */
   className?: string;
 }
@@ -346,8 +348,10 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
   onOpenOpenRouterSettings,
   subtitleRows = [],
   initialGameMode,
+  debugMode = false,
   className = "",
 }) => {
+  const isExperimentalGamesEnabled = Boolean(debugMode);
   // Resolve playable defaults even if video hasn't moved past row -1
   const fallbackRowSentence = useMemo(() => {
     if (subtitleRows.length === 0) return "";
@@ -456,12 +460,32 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
 
   // Guided Wizard / Menu stage ("menu" welcomes user cleanly; "play" shows active game)
   const [wizardStage, setWizardStage] = useState<"menu" | "play">(
-    initialGameMode ? "play" : "menu",
+    initialGameMode || !isExperimentalGamesEnabled ? "play" : "menu",
   );
-  // Game mode: Sentence Builder, Word Match, Missing Word, Word Balloons, Listening Game, or OpenRouter Sentences
-  const [gameMode, setGameMode] = useState<LearningGameMode>(initialGameMode ?? "listening_game");
+  // Game mode: Listening Game by default; other games unlocked strictly in Experimental (debugMode)
+  const [gameMode, setGameMode] = useState<LearningGameMode>(
+    isExperimentalGamesEnabled ? (initialGameMode ?? "listening_game") : "listening_game",
+  );
   const [listeningWithTranslations, setListeningWithTranslations] = useState<boolean>(true);
   const [customOpenRouterWords, setCustomOpenRouterWords] = useState<string[] | null>(null);
+
+  const effectiveWizardStage: "menu" | "play" = isExperimentalGamesEnabled
+    ? wizardStage
+    : hasPlayableContent
+      ? "play"
+      : "menu";
+  const effectiveGameMode: LearningGameMode = isExperimentalGamesEnabled
+    ? gameMode
+    : "listening_game";
+
+  useEffect(() => {
+    if (!isExperimentalGamesEnabled) {
+      if (gameMode !== "listening_game") {
+        setGameMode("listening_game");
+      }
+      setInternalShowCanvasGame(false);
+    }
+  }, [isExperimentalGamesEnabled, gameMode]);
 
   useEffect(() => {
     setCustomOpenRouterWords(null);
@@ -885,7 +909,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
   const isBaseRtl = RTL.has(baseLanguage);
   const isTargetRtl = RTL.has(targetLanguage);
 
-  if (internalShowCanvasGame && hasPlayableContent) {
+  if (isExperimentalGamesEnabled && internalShowCanvasGame && hasPlayableContent) {
     return (
       <CanvasBalloonGame
         currentSentence={effectiveSentence}
@@ -922,8 +946,14 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* Game Title & Sentence Index */}
           <div className="flex items-center gap-2.5 flex-wrap">
             <div className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white shadow-xs">
-              <Sparkles className="h-4 w-4" />
-              <span>Subtitles Sentence &amp; Word Game</span>
+              {isExperimentalGamesEnabled ? (
+                <Sparkles className="h-4 w-4" />
+              ) : (
+                <Headphones className="h-4 w-4" />
+              )}
+              <span>
+                {isExperimentalGamesEnabled ? "Subtitles Sentence & Word Game" : "Listening Game"}
+              </span>
             </div>
 
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1017,27 +1047,30 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
               )}
             </Button>
 
-            {/* Canvas Game Full Screen */}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              data-testid="balloon-play-canvas-game-btn"
-              disabled={!hasPlayableContent}
-              onClick={() => {
-                if (!hasPlayableContent) return;
-                if (onOpenCanvasGame) {
-                  onOpenCanvasGame();
-                } else {
-                  setInternalShowCanvasGame(true);
-                }
-              }}
-              className="h-7 px-2.5 text-xs gap-1.5 border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 font-semibold"
-              title="Play Canvas Balloon Game on full screen (without video)"
-            >
-              <Gamepad2 className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Full Screen Game</span>
-            </Button>
+            {/* Canvas Game Full Screen (Experimental — Debug Mode Only) */}
+            {isExperimentalGamesEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-testid="balloon-play-canvas-game-btn"
+                data-control-category="experimental"
+                disabled={!hasPlayableContent}
+                onClick={() => {
+                  if (!hasPlayableContent) return;
+                  if (onOpenCanvasGame) {
+                    onOpenCanvasGame();
+                  } else {
+                    setInternalShowCanvasGame(true);
+                  }
+                }}
+                className="h-7 px-2.5 text-xs gap-1.5 border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-300 font-semibold"
+                title="[Experimental] Play Canvas Balloon Game on full screen (without video)"
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Full Screen Game</span>
+              </Button>
+            )}
 
             {/* Return to Video Button */}
             {onCloseLearningView && (
@@ -1060,10 +1093,10 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           </div>
         </div>
 
-        {/* Game Mode Segmented Selector (hidden on empty content guard) */}
+        {/* Game Mode Segmented Selector (Focused on Listening Game; other games under Experimental in debugMode) */}
         {hasPlayableContent && (
           <div className="flex flex-wrap items-center gap-1.5 p-1 bg-muted/50 rounded-lg">
-            {wizardStage === "play" && (
+            {isExperimentalGamesEnabled && effectiveWizardStage === "play" && (
               <button
                 type="button"
                 data-testid="game-back-to-menu-btn"
@@ -1077,66 +1110,10 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
 
             <button
               type="button"
-              data-testid="game-mode-sentence-builder"
-              onClick={() => handleSelectGameMode("sentence_builder")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "sentence_builder"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Puzzle className="h-3.5 w-3.5" />
-              <span>Sentence Builder</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="game-mode-word-match"
-              onClick={() => handleSelectGameMode("word_match")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "word_match"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" />
-              <span>Word Match</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="game-mode-missing-word"
-              onClick={() => handleSelectGameMode("missing_word")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "missing_word"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Target className="h-3.5 w-3.5" />
-              <span>Missing Word</span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="game-mode-word-balloons"
-              onClick={() => handleSelectGameMode("word_balloons")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "word_balloons"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Word Balloons</span>
-            </button>
-
-            <button
-              type="button"
               data-testid="game-mode-listening-game"
               onClick={() => handleSelectGameMode("listening_game")}
               className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "listening_game"
+                effectiveWizardStage === "play" && effectiveGameMode === "listening_game"
                   ? "bg-indigo-600 text-white shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
@@ -1145,19 +1122,87 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
               <span>Listening Game</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="game-mode-openrouter-sentences"
-              onClick={() => handleSelectGameMode("openrouter_sentences")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                wizardStage === "play" && gameMode === "openrouter_sentences"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <MessageSquarePlus className="h-3.5 w-3.5" />
-              <span>AI Sentences (5x)</span>
-            </button>
+            {isExperimentalGamesEnabled && (
+              <div
+                data-testid="experimental-game-modes-bar"
+                data-control-category="experimental"
+                className="flex flex-wrap items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/5 px-1.5 py-0.5"
+              >
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 px-1">
+                  Experimental
+                </span>
+
+                <button
+                  type="button"
+                  data-testid="game-mode-sentence-builder"
+                  onClick={() => handleSelectGameMode("sentence_builder")}
+                  className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    effectiveWizardStage === "play" && effectiveGameMode === "sentence_builder"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Puzzle className="h-3.5 w-3.5" />
+                  <span>Sentence Builder</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="game-mode-word-match"
+                  onClick={() => handleSelectGameMode("word_match")}
+                  className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    effectiveWizardStage === "play" && effectiveGameMode === "word_match"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>Word Match</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="game-mode-missing-word"
+                  onClick={() => handleSelectGameMode("missing_word")}
+                  className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    effectiveWizardStage === "play" && effectiveGameMode === "missing_word"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  <span>Missing Word</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="game-mode-word-balloons"
+                  onClick={() => handleSelectGameMode("word_balloons")}
+                  className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    effectiveWizardStage === "play" && effectiveGameMode === "word_balloons"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>Word Balloons</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="game-mode-openrouter-sentences"
+                  onClick={() => handleSelectGameMode("openrouter_sentences")}
+                  className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    effectiveWizardStage === "play" && effectiveGameMode === "openrouter_sentences"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  <span>AI Sentences (5x)</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1227,7 +1272,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
             </div>
           </div>
         </div>
-      ) : wizardStage === "menu" ? (
+      ) : effectiveWizardStage === "menu" ? (
         /* Guided Game Menu / Wizard (Step-by-step entry into playable activities) */
         <div data-testid="game-wizard-menu" className="my-auto py-4 space-y-5">
           {/* Step 1: Ready Content & Language Pairing Banner */}
@@ -1269,7 +1314,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           </div>
 
           {/* Step 2: Choose Game Mode Cards */}
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Step 2 · Choose How You Want to Practice
@@ -1278,22 +1323,16 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
                 type="button"
                 size="sm"
                 data-testid="wizard-quick-start-btn"
-                onClick={() =>
-                  handleSelectGameMode(
-                    availableWordsTotal > 0 ? "listening_game" : "sentence_builder",
-                  )
-                }
+                onClick={() => handleSelectGameMode("listening_game")}
                 className="h-7 px-3 text-xs gap-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
               >
-                <span>
-                  Quick Start: {availableWordsTotal > 0 ? "Listening Game" : "Sentence Builder"}
-                </span>
+                <span>Quick Start: Listening Game</span>
                 <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {/* Card 1: Listening Game */}
+            {/* Primary Card: Listening Game */}
+            <div className="grid grid-cols-1 gap-3">
               <button
                 type="button"
                 data-testid="wizard-card-listening-game"
@@ -1314,144 +1353,165 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
                   translations.
                 </p>
               </button>
-
-              {/* Card 2: Sentence Builder */}
-              <button
-                type="button"
-                data-testid="wizard-card-sentence-builder"
-                onClick={() => handleSelectGameMode("sentence_builder")}
-                className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Puzzle className="h-4 w-4 text-sky-500" />
-                    <span>Sentence Builder</span>
-                  </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                    {baseWords.length} tiles
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Assemble the subtitle sentence words in order from the translation prompt.
-                </p>
-              </button>
-
-              {/* Card 3: Word Match */}
-              <button
-                type="button"
-                data-testid="wizard-card-word-match"
-                disabled={matchPairs.length === 0}
-                onClick={() => handleSelectGameMode("word_match")}
-                className={`text-left p-3.5 rounded-xl border transition-all space-y-1.5 ${
-                  matchPairs.length > 0
-                    ? "border-border bg-card hover:bg-muted/50 hover:border-indigo-500 cursor-pointer"
-                    : "border-border/50 bg-muted/20 opacity-60 cursor-not-allowed"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Layers className="h-4 w-4 text-emerald-500" />
-                    <span>Word Match</span>
-                  </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                    {matchPairs.length > 0 ? `${matchPairs.length} pairs` : "Needs translation"}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Pair {baseLanguageName} words side-by-side with {targetLanguageName} translations.
-                </p>
-              </button>
-
-              {/* Card 4: Missing Word */}
-              <button
-                type="button"
-                data-testid="wizard-card-missing-word"
-                onClick={() => handleSelectGameMode("missing_word")}
-                className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Target className="h-4 w-4 text-amber-500" />
-                    <span>Missing Word</span>
-                  </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                    {missingWordOptions.length} choices
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Fill in the key missing word from multiple-choice subtitle options.
-                </p>
-              </button>
-
-              {/* Card 5: Word Balloons */}
-              <button
-                type="button"
-                data-testid="wizard-card-word-balloons"
-                onClick={() => handleSelectGameMode("word_balloons")}
-                className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Sparkles className="h-4 w-4 text-rose-500" />
-                    <span>Word Balloons</span>
-                  </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                    {balloons.length} balloons
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Pop word balloons to reveal and hear their {targetLanguageName} translations.
-                </p>
-              </button>
-
-              {/* Card 6: AI Sentences (OpenRouter X=5 Target-Word Sentences) */}
-              <button
-                type="button"
-                data-testid="wizard-card-openrouter-sentences"
-                onClick={() => handleSelectGameMode("openrouter_sentences")}
-                className="text-left p-3.5 rounded-xl border border-indigo-500/40 bg-card hover:bg-indigo-500/10 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <MessageSquarePlus className="h-4 w-4 text-indigo-500" />
-                    <span>AI Sentences (5x)</span>
-                  </span>
-                  <span className="rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 text-[10px] font-mono font-bold">
-                    {targetWordsForAiGame.length}w · 5/batch
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Generate 5 fresh OpenRouter sentences at a time using your target words to learn.
-                </p>
-              </button>
-
-              {/* Card 7: Canvas Full Screen */}
-              <button
-                type="button"
-                data-testid="wizard-card-canvas-fullscreen"
-                onClick={() => {
-                  if (onOpenCanvasGame) {
-                    onOpenCanvasGame();
-                  } else {
-                    setInternalShowCanvasGame(true);
-                  }
-                }}
-                className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Gamepad2 className="h-4 w-4 text-violet-500" />
-                    <span>Full Screen Balloons</span>
-                  </span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                    Arcade
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Launch the full-screen canvas balloon popping arcade mode.
-                </p>
-              </button>
             </div>
+
+            {/* Experimental Games Group (Debug Mode Only) */}
+            {isExperimentalGamesEnabled && (
+              <div
+                data-testid="experimental-games-wizard-section"
+                data-control-category="experimental"
+                className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3"
+              >
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    Experimental Games (Debug Mode)
+                  </span>
+                  <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-amber-700 dark:text-amber-300">
+                    Experimental
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {/* Card 2: Sentence Builder */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-sentence-builder"
+                    onClick={() => handleSelectGameMode("sentence_builder")}
+                    className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <Puzzle className="h-4 w-4 text-sky-500" />
+                        <span>Sentence Builder</span>
+                      </span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        {baseWords.length} tiles
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Assemble the subtitle sentence words in order from the translation prompt.
+                    </p>
+                  </button>
+
+                  {/* Card 3: Word Match */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-word-match"
+                    disabled={matchPairs.length === 0}
+                    onClick={() => handleSelectGameMode("word_match")}
+                    className={`text-left p-3.5 rounded-xl border transition-all space-y-1.5 ${
+                      matchPairs.length > 0
+                        ? "border-border bg-card hover:bg-muted/50 hover:border-indigo-500 cursor-pointer"
+                        : "border-border/50 bg-muted/20 opacity-60 cursor-not-allowed"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <Layers className="h-4 w-4 text-emerald-500" />
+                        <span>Word Match</span>
+                      </span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        {matchPairs.length > 0 ? `${matchPairs.length} pairs` : "Needs translation"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Pair {baseLanguageName} words side-by-side with {targetLanguageName}{" "}
+                      translations.
+                    </p>
+                  </button>
+
+                  {/* Card 4: Missing Word */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-missing-word"
+                    onClick={() => handleSelectGameMode("missing_word")}
+                    className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <Target className="h-4 w-4 text-amber-500" />
+                        <span>Missing Word</span>
+                      </span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        {missingWordOptions.length} choices
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Fill in the key missing word from multiple-choice subtitle options.
+                    </p>
+                  </button>
+
+                  {/* Card 5: Word Balloons */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-word-balloons"
+                    onClick={() => handleSelectGameMode("word_balloons")}
+                    className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <Sparkles className="h-4 w-4 text-rose-500" />
+                        <span>Word Balloons</span>
+                      </span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        {balloons.length} balloons
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Pop word balloons to reveal and hear their {targetLanguageName} translations.
+                    </p>
+                  </button>
+
+                  {/* Card 6: AI Sentences (OpenRouter X=5 Target-Word Sentences) */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-openrouter-sentences"
+                    onClick={() => handleSelectGameMode("openrouter_sentences")}
+                    className="text-left p-3.5 rounded-xl border border-indigo-500/40 bg-card hover:bg-indigo-500/10 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <MessageSquarePlus className="h-4 w-4 text-indigo-500" />
+                        <span>AI Sentences (5x)</span>
+                      </span>
+                      <span className="rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 px-2 py-0.5 text-[10px] font-mono font-bold">
+                        {targetWordsForAiGame.length}w · 5/batch
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Generate 5 fresh OpenRouter sentences at a time using your target words to
+                      learn.
+                    </p>
+                  </button>
+
+                  {/* Card 7: Canvas Full Screen */}
+                  <button
+                    type="button"
+                    data-testid="wizard-card-canvas-fullscreen"
+                    onClick={() => {
+                      if (onOpenCanvasGame) {
+                        onOpenCanvasGame();
+                      } else {
+                        setInternalShowCanvasGame(true);
+                      }
+                    }}
+                    className="text-left p-3.5 rounded-xl border border-border bg-card hover:bg-muted/50 hover:border-indigo-500 transition-all space-y-1.5 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
+                        <Gamepad2 className="h-4 w-4 text-violet-500" />
+                        <span>Full Screen Balloons</span>
+                      </span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
+                        Arcade
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      Launch the full-screen canvas balloon popping arcade mode.
+                    </p>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       ) : (
@@ -1460,7 +1520,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* ============================================================== */}
           {/* MODE 1: SENTENCE BUILDER (UNSCRAMBLE SENTENCE)                  */}
           {/* ============================================================== */}
-          {gameMode === "sentence_builder" && (
+          {isExperimentalGamesEnabled && effectiveGameMode === "sentence_builder" && (
             <div data-testid="sentence-builder-workspace" className="space-y-4">
               {/* Guide Prompt / Target Translation */}
               <div className="p-3.5 rounded-lg border border-border/80 bg-muted/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
@@ -1600,7 +1660,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* ============================================================== */}
           {/* MODE 2: WORD MATCH (VOCABULARY PAIRS)                          */}
           {/* ============================================================== */}
-          {gameMode === "word_match" && (
+          {isExperimentalGamesEnabled && effectiveGameMode === "word_match" && (
             <div data-testid="word-match-grid" className="space-y-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                 <span>
@@ -1689,7 +1749,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* ============================================================== */}
           {/* MODE 3: MISSING WORD (FILL-IN-THE-BLANK)                       */}
           {/* ============================================================== */}
-          {gameMode === "missing_word" && (
+          {isExperimentalGamesEnabled && effectiveGameMode === "missing_word" && (
             <div data-testid="missing-word-container" className="space-y-5 py-2">
               {/* Incomplete Sentence Prompt */}
               <div className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-2">
@@ -1769,7 +1829,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* ============================================================== */}
           {/* MODE 4: WORD BALLOONS (POPPABLE VOCABULARY DISCOVERY)          */}
           {/* ============================================================== */}
-          {gameMode === "word_balloons" && (
+          {isExperimentalGamesEnabled && effectiveGameMode === "word_balloons" && (
             <div className="space-y-4">
               {/* Progress and Actions */}
               <div className="flex flex-wrap items-center justify-between gap-2 px-1">
@@ -1901,7 +1961,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
           {/* ============================================================== */}
           {/* MODE 5: LISTENING GAME (WORDS & SENTENCES WITH/WITHOUT TRANS.) */}
           {/* ============================================================== */}
-          {gameMode === "listening_game" && (
+          {effectiveGameMode === "listening_game" && (
             <ListeningGamePanel
               rows={subtitleRows}
               currentSentence={effectiveSentence}
@@ -1916,14 +1976,18 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
               onStopSpeaking={onStopSpeaking}
               initialWithTranslations={listeningWithTranslations}
               onWithTranslationsChange={setListeningWithTranslations}
-              onCreateSentencesWithOpenRouter={handleCreateSentencesWithOpenRouterFromWords}
+              onCreateSentencesWithOpenRouter={
+                isExperimentalGamesEnabled
+                  ? handleCreateSentencesWithOpenRouterFromWords
+                  : undefined
+              }
             />
           )}
 
           {/* ============================================================== */}
           {/* MODE 6: OPENROUTER AI SENTENCES USING TARGET WORDS (X=5 BATCH) */}
           {/* ============================================================== */}
-          {gameMode === "openrouter_sentences" && (
+          {isExperimentalGamesEnabled && effectiveGameMode === "openrouter_sentences" && (
             <OpenRouterSentenceGamePanel
               targetWords={effectiveAiTargetWords}
               baseLanguage={baseLanguage}
@@ -1969,7 +2033,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
             </div>
 
             {/* Target Translation Sentence Card (hidden when Listening Game is in Without Translations mode) */}
-            {!(gameMode === "listening_game" && !listeningWithTranslations) && (
+            {!(effectiveGameMode === "listening_game" && !listeningWithTranslations) && (
               <div
                 data-testid="balloon-target-translation-card"
                 className="p-3 rounded-lg border border-border/80 bg-card flex flex-col justify-between"

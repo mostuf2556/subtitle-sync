@@ -110,7 +110,10 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-add menu option to check mative tts on android and on web without supplying any fallbacks (maybe the fallback starts too early and thats why the tts stopped functioning)
+1. language goals - order of importance: 
+language targets, blacklisted languages, langauge ratios
+2. mv raw criteria settings to the subtitles table view.
+3. games - focus on the listening game. mv any other game under experimental (viewable only on debug mode)
 ```
 
 

@@ -56,9 +56,13 @@ const SHARED_COMPONENTS = [
 ] as const;
 
 for (const componentName of SHARED_COMPONENTS) {
+  const inSubtitlesTable =
+    (componentName === "NewSubtitlesParserBar" || componentName === "LearningGoalsFiltersPanel") &&
+    subtitlesTable.includes(`<${componentName}`);
+
   const inAdvanced =
     advancedSection.includes(`<${componentName}`) ||
-    (componentName === "NewSubtitlesParserBar" && subtitlesTable.includes(`<${componentName}`)) ||
+    inSubtitlesTable ||
     (componentName === "SpecialCharactersRemovalPanel" &&
       indexTsx.includes("const specialCharactersRemovalPanel =") &&
       advancedSection.includes("{specialCharactersRemovalPanel}"));
@@ -66,7 +70,7 @@ for (const componentName of SHARED_COMPONENTS) {
   const inBeginner =
     beginnerCombined.includes(`<${componentName}`) ||
     beginnerSlotSection.includes(`<${componentName}`) ||
-    (componentName === "NewSubtitlesParserBar" && subtitlesTable.includes(`<${componentName}`)) ||
+    inSubtitlesTable ||
     (componentName === "SpecialCharactersRemovalPanel" &&
       beginnerSlotSection.includes("{specialCharactersRemovalPanel}"));
 

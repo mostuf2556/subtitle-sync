@@ -36,9 +36,9 @@ async function run() {
     "ListeningGamePanel must render OpenRouter option inside listening-words-section",
   );
   assert.ok(
-    learningViewSrc.includes(
-      "onCreateSentencesWithOpenRouter={handleCreateSentencesWithOpenRouterFromWords}",
-    ) && learningViewSrc.includes("targetWords={effectiveAiTargetWords}"),
+    learningViewSrc.includes("onCreateSentencesWithOpenRouter={") &&
+      learningViewSrc.includes("handleCreateSentencesWithOpenRouterFromWords") &&
+      learningViewSrc.includes("targetWords={effectiveAiTargetWords}"),
     "WordBalloonLearningView must wire Listening Words OpenRouter action to OpenRouterSentenceGamePanel",
   );
   assert.ok(
@@ -116,7 +116,18 @@ async function run() {
     await page.evaluate(() => localStorage.clear());
     await page.reload({ waitUntil: "domcontentloaded", timeout: 25000 });
 
+    async function ensureDebugModeEnabled() {
+      const debugToggle = page.getByTestId("header-debug-mode-toggle");
+      await debugToggle.waitFor({ state: "visible", timeout: 25000 });
+      const text = (await debugToggle.innerText()).trim();
+      if (text.includes("OFF")) {
+        await debugToggle.click();
+        await page.waitForTimeout(200);
+      }
+    }
+
     // --- Advanced Mode ---
+    await ensureDebugModeEnabled();
     await enterListeningGameInActiveView(false);
     const wordsSection = page.getByTestId("listening-words-section");
     const openRouterInWords = wordsSection.getByTestId("listening-words-openrouter-section");
@@ -144,6 +155,7 @@ async function run() {
 
     // --- Beginner Mode parity ---
     await enterListeningGameInActiveView(true);
+    await ensureDebugModeEnabled();
     const begScope = page.getByTestId("beginner-flow-container");
     const begWordsSection = begScope.getByTestId("listening-words-section");
     const begOpenRouterBtn = begWordsSection.getByTestId("listening-words-openrouter-btn");

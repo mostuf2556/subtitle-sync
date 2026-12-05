@@ -73,9 +73,7 @@ const InteractiveStoryWrapper: React.FC<Partial<WordBalloonLearningViewProps>> =
         activeRowIndex={activeRowIndex}
         totalRows={sampleSentences.length}
         onPrevSentence={() => setActiveRowIndex((i) => Math.max(0, i - 1))}
-        onNextSentence={() =>
-          setActiveRowIndex((i) => Math.min(sampleSentences.length - 1, i + 1))
-        }
+        onNextSentence={() => setActiveRowIndex((i) => Math.min(sampleSentences.length - 1, i + 1))}
         onReplaySentence={() => setActiveRowIndex(0)}
         onSpeakText={() => new Promise((resolve) => setTimeout(resolve, 250))}
         onStopSpeaking={() => {}}
@@ -91,11 +89,11 @@ export const Default: Story = {
 };
 
 export const Interactive: Story = {
-  render: () => <InteractiveStoryWrapper initialGameMode="sentence_builder" />,
+  render: () => <InteractiveStoryWrapper initialGameMode="sentence_builder" debugMode={true} />,
 };
 
 export const GuidedWizardMenu: Story = {
-  render: () => <InteractiveStoryWrapper />,
+  render: () => <InteractiveStoryWrapper debugMode={true} />,
 };
 
 export const EmptyContentWizard: Story = {
@@ -124,7 +122,9 @@ export const EmptyContentWizard: Story = {
 };
 
 export const HebrewTargetRTL: Story = {
-  render: () => <InteractiveStoryWrapper targetLanguage="he" initialGameMode="word_balloons" />,
+  render: () => (
+    <InteractiveStoryWrapper targetLanguage="he" initialGameMode="word_balloons" debugMode={true} />
+  ),
 };
 
 export const ListeningGame: Story = {

@@ -40,14 +40,14 @@ function runVerifyRedundantDropdownsRemoved() {
   }
   console.log("PASS: Stepper/number inputs and punctuation switches are preserved.");
 
-  // 3. Assert Beginner & Advanced mode parity (shared component usage)
+  // 3. Assert Beginner & Advanced mode parity (shared SubtitlesTablePanel hosting LearningGoalsFiltersPanel)
   const indexContent = readFileSync(resolve(process.cwd(), "src/routes/index.tsx"), "utf8");
-  const beginnerContent = readFileSync(
-    resolve(process.cwd(), "src/components/beginner/tabs/BeginnerPreferencesTab.tsx"),
+  const subtitlesTableContent = readFileSync(
+    resolve(process.cwd(), "src/components/SubtitlesTablePanel.tsx"),
     "utf8",
   );
-  if (!indexContent.includes("<LearningGoalsFiltersPanel") || !beginnerContent.includes("<LearningGoalsFiltersPanel")) {
-    throw new Error("FAIL: LearningGoalsFiltersPanel parity broken across Advanced or Beginner mode!");
+  if (!subtitlesTableContent.includes("<LearningGoalsFiltersPanel") || !indexContent.includes("<SubtitlesTablePanel")) {
+    throw new Error("FAIL: LearningGoalsFiltersPanel parity broken across SubtitlesTablePanel!");
   }
   console.log("PASS: Shared LearningGoalsFiltersPanel preserves 100% parity across Advanced & Beginner modes.");
 

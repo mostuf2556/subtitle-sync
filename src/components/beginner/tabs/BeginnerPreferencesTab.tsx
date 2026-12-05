@@ -23,7 +23,6 @@ import {
   AlertCircle,
   Activity,
   Settings2,
-  Filter,
   Key,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,12 +93,9 @@ import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceMod
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
 import { subscribeToCredentialUpdates } from "@/utils/credentialStatus";
 import { useIsElementEnabled } from "@/utils/performanceModeManager";
-import {
-  LearningGoalsFiltersPanel,
-  type LearningGoalsFiltersPanelProps,
-} from "@/components/shared/LearningGoalsFiltersPanel";
 import { LearningGoalAccordion } from "@/components/LearningGoalAccordion";
 import { BookOpen } from "lucide-react";
+import { isLanguageTtsBlacklisted } from "@/lib/playback-preferences";
 
 export interface BeginnerPreferencesTabProps {
   ttsSpeed: number;
@@ -114,11 +110,6 @@ export interface BeginnerPreferencesTabProps {
   onBaseLanguageChange?: (lang: string) => void;
   availableDefaultLanguages?: string[];
   perLanguageTtsSettingsSlot?: React.ReactNode;
-  learningGoalsFiltersSlot?: React.ReactNode;
-  maxWordsPerSentence?: number;
-  onMaxWordsPerSentenceChange?: (words: number) => void;
-  skipIncompleteSentences?: boolean;
-  onSkipIncompleteSentencesChange?: (skip: boolean) => void;
   onContinueToNextTab?: () => void;
   catalog?: Array<{ code: string; name: string }>;
   targetLanguages?: string[];
@@ -130,14 +121,10 @@ export interface BeginnerPreferencesTabProps {
   onDisableScrollingChange?: (disabled: boolean) => void;
   disableAutoFocus?: boolean;
   onDisableAutoFocusChange?: (disabled: boolean) => void;
-  languageMaxWords?: Record<string, number>;
-  onLanguageMaxWordsChange?: (langCode: string, val: number | undefined) => void;
-  languageSkipIncomplete?: Record<string, boolean>;
-  onLanguageSkipIncompleteChange?: (langCode: string, val: boolean | undefined) => void;
-  onResetAllLanguageCriteria?: () => void;
-  learningLanguages?: Array<{ code: string; name: string }>;
   profileSelectorSlot?: React.ReactNode;
   activeProfileName?: string;
+  ttsBlacklist?: string[];
+  onToggleTtsBlacklist?: (langCode: string) => void;
 }
 
 export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
@@ -153,17 +140,6 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
   onBaseLanguageChange,
   availableDefaultLanguages,
   perLanguageTtsSettingsSlot,
-  learningGoalsFiltersSlot,
-  maxWordsPerSentence,
-  onMaxWordsPerSentenceChange,
-  skipIncompleteSentences,
-  onSkipIncompleteSentencesChange,
-  languageMaxWords,
-  onLanguageMaxWordsChange,
-  languageSkipIncomplete,
-  onLanguageSkipIncompleteChange,
-  onResetAllLanguageCriteria,
-  learningLanguages,
   onContinueToNextTab,
   catalog,
   targetLanguages,
@@ -177,6 +153,8 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
   onDisableAutoFocusChange,
   profileSelectorSlot,
   activeProfileName,
+  ttsBlacklist = [],
+  onToggleTtsBlacklist,
 }) => {
   const [voices, setVoices] = useState<SpeechVoiceLike[]>(() => getCachedVoices());
   const ttsDebuggerEnabled = useIsElementEnabled("tts_debugger");
@@ -1148,10 +1126,144 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
         />
       </label>
 
-      {/* Default Language (Translation Source) Accordion */}
+      {/* 1. Language Targets (Favorite & Target Languages) */}
+      <LearningGoalAccordion
+        id="beginner-favorite-languages"
+        title={`1. Language Targets & Favorites (${(targetLanguages || []).length})`}
+        icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
+        badge={
+          <span className="text-muted-foreground text-[10px] font-mono truncate max-w-40 block">
+            {(targetLanguages || []).join(", ") || "None"}
+          </span>
+        }
+        defaultOpen={false}
+        autoTimeout={false}
+      >
+        <div
+          id="beginner-favorite-languages-section"
+          data-testid="beginner-favorite-languages-section"
+          className="bg-card rounded-lg p-1.5 space-y-3"
+        >
+          <GlobalFavoriteLanguagesPanel
+            catalog={catalog || ALL_KNOWN_LANGUAGES}
+            favoriteLanguages={favoriteLanguages}
+            targetLanguages={targetLanguages || []}
+            videoId={videoId || ""}
+            onFavoriteLanguagesChange={onFavoriteLanguagesChange}
+            onApplyFavoritesToVideo={onApplyFavoritesToVideo || (() => {})}
+            onSaveCurrentSelectionAsFavorites={onSaveCurrentSelectionAsFavorites || (() => {})}
+          />
+        </div>
+      </LearningGoalAccordion>
+
+      {/* 2. Blacklisted Languages */}
+      <LearningGoalAccordion
+        id="beginner-blacklisted-languages"
+        title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
+        icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
+        badge={
+          <span className="text-[10px] text-muted-foreground font-mono">
+            {ttsBlacklist.length > 0 ? ttsBlacklist.join(", ") : "None"}
+          </span>
+        }
+        defaultOpen={false}
+        autoTimeout={false}
+      >
+        <div
+          id="beginner-blacklisted-languages-container"
+          data-testid="beginner-blacklisted-languages-container"
+          className="space-y-1.5"
+        >
+          <div className="flex flex-col space-y-1">
+            {Array.from(
+              new Set(
+                [baseLanguage, ...(targetLanguages || []), ...ttsBlacklist].filter(
+                  (c): c is string => Boolean(c),
+                ),
+              ),
+            ).map((langCode, idx) => {
+              const meta = (catalog || ALL_KNOWN_LANGUAGES).find((l) => l.code === langCode);
+              const isBlacklisted = isLanguageTtsBlacklisted(langCode, ttsBlacklist);
+              return (
+                <div
+                  key={`beginner-blacklist-${langCode}-${idx}`}
+                  data-testid={`beginner-blacklist-container-${langCode}`}
+                  className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isBlacklisted ? (
+                      <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
+                    ) : (
+                      <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                    )}
+                    <span className="font-medium text-foreground truncate">
+                      {meta?.name || langCode.toUpperCase()}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground font-mono">
+                      ({langCode})
+                    </span>
+                  </div>
+                  {onToggleTtsBlacklist && (
+                    <button
+                      type="button"
+                      data-testid={`beginner-toggle-blacklist-${langCode}`}
+                      aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
+                      onClick={() => onToggleTtsBlacklist(langCode)}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
+                        isBlacklisted
+                          ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
+                          : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
+                      }`}
+                    >
+                      {isBlacklisted ? (
+                        <>
+                          <VolumeX className="h-3 w-3" />
+                          <span>Muted</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="h-3 w-3 text-emerald-500" />
+                          <span>Active</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </LearningGoalAccordion>
+
+      {/* 3. Language Ratios & Narration Precedence */}
+      {perLanguageTtsSettingsSlot && (
+        <LearningGoalAccordion
+          id="beginner-narration-ratios"
+          title="3. Language Ratios & Narration"
+          icon={<Sliders className="h-3.5 w-3.5 text-primary" />}
+          defaultOpen={false}
+          autoTimeout={false}
+        >
+          <div
+            id="beginner-narration-ratios-section"
+            data-testid="beginner-narration-ratios-section"
+            className="space-y-2"
+          >
+            <div
+              id="beginner-learning-goals-ratios-container"
+              data-testid="beginner-learning-goals-ratios-container"
+              className="space-y-2"
+            >
+              {perLanguageTtsSettingsSlot}
+            </div>
+          </div>
+        </LearningGoalAccordion>
+      )}
+
+      {/* 4. Default Language (Translation Source) Accordion */}
       <LearningGoalAccordion
         id="beginner-default-language"
-        title="Default Language (Translation Source)"
+        title="4. Default Language (Translation Source)"
         icon={<Languages className="w-4 h-4 text-primary" />}
         badge={
           <span className="text-[10px] bg-primary/10 text-primary font-medium px-2 py-0.5 rounded-full">
@@ -1327,104 +1439,6 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
 
       {/* Performance Mode: Fast vs. Slow (Disables and hides non-obligatory elements by default) */}
       <PerformanceModeSettingsPanel />
-
-      {/* 3. Global Favorite Languages Panel (Learning Goals: Favorite & Target Languages) */}
-      <LearningGoalAccordion
-        id="beginner-favorite-languages"
-        title={`Favorite & Target Languages (${(targetLanguages || []).length})`}
-        icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
-        badge={
-          <span className="text-muted-foreground text-[10px] font-mono truncate max-w-40 block">
-            {(targetLanguages || []).join(", ") || "None"}
-          </span>
-        }
-        defaultOpen={false}
-        autoTimeout={false}
-      >
-        <div
-          id="beginner-favorite-languages-section"
-          data-testid="beginner-favorite-languages-section"
-          className="bg-card rounded-lg p-1.5 space-y-3"
-        >
-          <GlobalFavoriteLanguagesPanel
-            catalog={catalog || ALL_KNOWN_LANGUAGES}
-            favoriteLanguages={favoriteLanguages}
-            targetLanguages={targetLanguages || []}
-            videoId={videoId || ""}
-            onFavoriteLanguagesChange={onFavoriteLanguagesChange}
-            onApplyFavoritesToVideo={onApplyFavoritesToVideo || (() => {})}
-            onSaveCurrentSelectionAsFavorites={onSaveCurrentSelectionAsFavorites || (() => {})}
-          />
-        </div>
-      </LearningGoalAccordion>
-
-      {/* 4. Learning Goals: Per-Language Narration Ratios Settings (at the end of learning goals stage) */}
-      {perLanguageTtsSettingsSlot && (
-        <LearningGoalAccordion
-          id="beginner-narration-ratios"
-          title="Narration Ratios & Playing Precedence"
-          icon={<Sliders className="h-3.5 w-3.5 text-primary" />}
-          defaultOpen={false}
-          autoTimeout={false}
-        >
-          <div
-            id="beginner-narration-ratios-section"
-            data-testid="beginner-narration-ratios-section"
-            className="space-y-2"
-          >
-            <div
-              id="beginner-learning-goals-ratios-container"
-              data-testid="beginner-learning-goals-ratios-container"
-              className="space-y-2"
-            >
-              {perLanguageTtsSettingsSlot}
-            </div>
-          </div>
-        </LearningGoalAccordion>
-      )}
-
-      {/* 5. Learning Goals: Subtitle Row Filters (Max Words Slider & Complete Sentence Filter & Per-Language Max Words) */}
-      {(learningGoalsFiltersSlot || onMaxWordsPerSentenceChange) && (
-        <LearningGoalAccordion
-          id="beginner-row-criteria"
-          title="Subtitle Row Criteria & Filters (Per Language)"
-          icon={<Filter className="h-3.5 w-3.5 text-primary" />}
-          badge={
-            <span className="text-primary font-mono text-[10px] font-bold bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
-              {maxWordsPerSentence ?? 10}w max
-            </span>
-          }
-          defaultOpen={false}
-          autoTimeout={false}
-        >
-          <div
-            id="beginner-row-criteria-section"
-            data-testid="beginner-row-criteria-section"
-            className="space-y-2"
-          >
-            <div
-              id="beginner-learning-goals-filters-container"
-              data-testid="beginner-learning-goals-filters-container"
-              className="space-y-2"
-            >
-              {learningGoalsFiltersSlot ?? (
-                <LearningGoalsFiltersPanel
-                  maxWords={maxWordsPerSentence ?? 10}
-                  onMaxWordsChange={onMaxWordsPerSentenceChange!}
-                  skipIncompleteSentences={skipIncompleteSentences ?? false}
-                  onSkipIncompleteSentencesChange={onSkipIncompleteSentencesChange ?? (() => {})}
-                  languageMaxWords={languageMaxWords}
-                  onLanguageMaxWordsChange={onLanguageMaxWordsChange}
-                  languageSkipIncomplete={languageSkipIncomplete}
-                  onLanguageSkipIncompleteChange={onLanguageSkipIncompleteChange}
-                  onResetAllLanguageCriteria={onResetAllLanguageCriteria}
-                  learningLanguages={learningLanguages}
-                />
-              )}
-            </div>
-          </div>
-        </LearningGoalAccordion>
-      )}
 
       {/* Navigation Footer */}
       {onContinueToNextTab && (

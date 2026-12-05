@@ -1,5 +1,42 @@
 # Done tasks
 
+### Task 473: Prompt 235 Chapter 3 — Focus Games on Listening Game; Move Other Games Under Experimental (Debug Mode Only) (`v2.1.143`)
+
+- **Prompt**:
+  ```
+  3. games - focus on the listening game. mv any other game under experimental (viewable only on debug mode)
+  ```
+- **Changes**:
+  - `src/components/WordBalloonLearningView.tsx`: Added `debugMode?: boolean` prop (default `false`); forced `effectiveGameMode` to `"listening_game"` and skipped the guided multi-game wizard (`effectiveWizardStage === "play"`) whenever `hasPlayableContent && !isExperimentalGamesEnabled`; gated `experimental-game-modes-bar`, `experimental-games-wizard-section`, `game-back-to-menu-btn`, `sentence_builder`, `word_match`, `missing_word`, `word_balloons`, `openrouter_sentences`, `balloon-play-canvas-game-btn`, `CanvasBalloonGame` overlay, and `ListeningGamePanel`'s `onCreateSentencesWithOpenRouter` callback under `isExperimentalGamesEnabled` (`data-control-category="experimental"`).
+  - `src/routes/index.tsx`: Passed `debugMode={debugMode}` into both Beginner and Advanced `<WordBalloonLearningView>` mounts, gated `launch-canvas-balloon-game-btn` (`data-control-category="experimental"`) and `<CanvasBalloonGame>` overlay behind `debugMode`, and added cleanup closing `showCanvasBalloonGame` when `debugMode` turns `false`.
+  - `src/components/WordBalloonLearningView.stories.tsx`, `scripts/verify-listening-words-tts-playback.ts`, `scripts/verify-openrouter-words-section-option.ts`, `scripts/verify-games-listening-focus-and-experimental-debug.ts`, `package.json`, `docs/files.md`: Updated Storybook stories, aligned OpenRouter/TTS scripts, created dedicated `test:games-listening-focus-and-experimental-debug` verification script, synced `package.json` & `android-shell/app/build.gradle.kts` to `v2.1.143` (`code 20243`), and registered Tasks 471–473 scripts in `docs/files.md`.
+- **Verification**: `npx tsc --noEmit`, changed-file ESLint (0 errors), `npm run test:games-listening-focus-and-experimental-debug` (static/parity + live Chromium E2E across Advanced & Beginner modes with Debug OFF vs ON), `npx tsx scripts/verify-openrouter-words-section-option.ts`, `npm run test:language-goals-importance-order`, `npm run test:row-criteria-moved-to-subtitles-table`, `npm run test:agents-all` (24/24), `npm run test:same-components-parity-policy`, `npm run test:no-duplicate-md` (69 files), `npm run test:lean-tokens`, `npm run check-version`, `compile_applet`, and `lint_applet` (full `lint_applet` retains pre-existing unrelated errors in untouched files). `git commit`/`git push` attempted and logged in `docs/git.md` (skipped: no `.git` directory).
+
+### Task 472: Prompt 235 Chapter 2 — Move Row Criteria Settings to Subtitles Table View
+
+- **Prompt**:
+  ```
+  2. mv raw criteria settings to the subtitles table view.
+  ```
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `#row-criteria` (`LearningGoalsFiltersPanel`) from Advanced Stage 1 Learning Goals (`#stage-2-learning-goals-card`) and removed `learningGoalsFiltersSlot` + duplicate row-criteria props passed to `<BeginnerFlowContainer>`, keeping `<SubtitlesTablePanel>` as the single authoritative host in both modes.
+  - `src/components/beginner/BeginnerFlowContainer.tsx` & `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`: Removed `learningGoalsFiltersSlot`, row-criteria pass-through props, and `#beginner-row-criteria` accordion so Learning Goals stays focused on language selection, blacklist, ratios, and TTS while Row Criteria lives directly inside Subtitles Table (`#subtitles-table-row-criteria-container` -> `<LearningGoalsFiltersPanel>`).
+  - `scripts/verify-row-criteria-moved-to-subtitles-table.ts`, `package.json`, `scripts/verify-same-components-parity-policy.ts`, `scripts/verify-learning-goals-folded-accordions.ts`, `scripts/verify-learning-goals-persistent-visibility.ts`, `scripts/verify-learning-goals-word-and-sentence-filters.ts`, `scripts/verify-learning-goals-criteria-statistics.ts`, `scripts/verify-learning-goals-remove-redundant-dropdowns.ts`, `scripts/verify-learning-goals-no-autoscroll.ts`: Added `test:row-criteria-moved-to-subtitles-table` and updated parity/legacy scripts to assert Subtitles Table ownership across both modes.
+- **Verification**: `npx tsc --noEmit`, `npm run test:row-criteria-moved-to-subtitles-table`, `npm run test:same-components-parity-policy`, `npx tsx scripts/verify-learning-goals-folded-accordions.ts`, `npx tsx scripts/verify-learning-goals-persistent-visibility.ts`, `npx tsx scripts/verify-learning-goals-word-and-sentence-filters.ts`, `npx tsx scripts/verify-learning-goals-criteria-statistics.ts`, `npx tsx scripts/verify-learning-goals-remove-redundant-dropdowns.ts`, and `npx tsx scripts/verify-row-criteria-outside-subtitles-table-scroll.ts` all **PASSED** (plus live Chromium Steps 2A/2B of `verify-learning-goals-no-autoscroll.ts`). `git commit`/`git push` attempted and logged in `docs/git.md` (skipped: no `.git` directory).
+
+### Task 471: Prompt 235 Chapter 1 — Order Language Goals by Importance (`Language Targets`, `Blacklisted Languages`, `Language Ratios`)
+
+- **Prompt**:
+  ```
+  1. language goals - order of importance: 
+  language targets, blacklisted languages, langauge ratios
+  ```
+- **Changes**:
+  - `src/routes/index.tsx`: Reordered Advanced Mode `#stage-2-learning-goals-card` accordions to (1) `approved-languages` (`1. Language Targets & Approved Languages`), (2) `narration-blacklist` (`2. Blacklisted Languages`, promoted top-level with `#stage-2-blacklisted-languages-container`), (3) `narration-ratios` (`3. Language Ratios & Narration` with sub-accordions `1. TTS Ratios` through `5. Volume per Translation`), followed by `default-source-lang` (`4. Default Source Language`). Passed `blacklist={ttsBlacklist}` & `onToggleBlacklist={handleToggleTtsBlacklist}` into `<PerLanguageTtsPreferences>` and `<BeginnerFlowContainer>`.
+  - `src/components/beginner/BeginnerFlowContainer.tsx` & `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`: Added `ttsBlacklist` / `onToggleTtsBlacklist` wiring and ordered Beginner Learning Goals accordions identically: (1) `beginner-favorite-languages` (`1. Language Targets & Favorites`), (2) `beginner-blacklisted-languages` (`2. Blacklisted Languages`), (3) `beginner-narration-ratios` (`3. Language Ratios & Narration`), followed by `beginner-default-language` (`4. Default Language (Translation Source)`).
+  - `scripts/verify-language-goals-importance-order.ts`, `package.json`, `scripts/verify-learning-goals-language-ratios.ts`, `scripts/verify-learning-goals-profile-name-on-top.ts`, `scripts/verify-learning-goals-folded-accordions.ts`: Added `test:language-goals-importance-order` and updated legacy order assertions to enforce the new priority sequence across both modes.
+- **Verification**: `npx tsc --noEmit`, `npm run test:language-goals-importance-order`, `npx tsx scripts/verify-learning-goals-language-ratios.ts`, `npx tsx scripts/verify-learning-goals-profile-name-on-top.ts`, `npx tsx scripts/verify-learning-goals-folded-accordions.ts`, and `npm run test:same-components-parity-policy` all **PASSED**. `git commit`/`git push` attempted and logged in `docs/git.md` (skipped: no `.git` directory).
+
 ### Task 469: Expose TTS3 Provider Resolution in the Activity & State Log (`v2.1.141`)
 
 - **Prompt**:

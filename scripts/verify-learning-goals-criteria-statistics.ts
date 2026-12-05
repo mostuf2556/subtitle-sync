@@ -140,10 +140,10 @@ function runVerifyCriteriaStatistics() {
   );
 
   const indexCode = readFileSync(resolve(process.cwd(), "src/routes/index.tsx"), "utf8");
-  const rowsPropMatches = indexCode.match(/<LearningGoalsFiltersPanel[\s\S]*?rows=\{rows\}/g) || [];
+  const tableRowsPropMatches = indexCode.match(/<SubtitlesTablePanel[\s\S]*?rows=\{rows\}/g) || [];
   assert(
-    rowsPropMatches.length >= 2,
-    `Expected both Beginner and Advanced LearningGoalsFiltersPanel instances in index.tsx to receive rows={rows}, found ${rowsPropMatches.length}`,
+    tableRowsPropMatches.length >= 2,
+    `Expected both Beginner and Advanced SubtitlesTablePanel instances in index.tsx to receive rows={rows}, found ${tableRowsPropMatches.length}`,
   );
 
   console.log("PASS: Unit math & edge cases verified.");

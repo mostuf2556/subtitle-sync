@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.142",
+  "version": "2.1.143",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -453,6 +453,9 @@
     "test:elevated-design": "tsx scripts/verify-elevated-frontend-design.ts",
     "test:error-report-diagnostics": "tsx scripts/verify-error-report-diagnostics-and-state-provider.ts",
     "test:android-localstorage-persistence": "tsx scripts/verify-android-localstorage-persistence.ts",
+    "test:language-goals-importance-order": "tsx scripts/verify-language-goals-importance-order.ts",
+    "test:row-criteria-moved-to-subtitles-table": "tsx scripts/verify-row-criteria-moved-to-subtitles-table.ts",
+    "test:games-listening-focus-and-experimental-debug": "tsx scripts/verify-games-listening-focus-and-experimental-debug.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {

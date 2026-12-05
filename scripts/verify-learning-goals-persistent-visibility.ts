@@ -143,15 +143,14 @@ async function main() {
     beginnerPrefContent.includes('id="beginner-learning-goals-ratios-container"'),
     "BeginnerPreferencesTab must contain #beginner-learning-goals-ratios-container",
   );
+  const subtitlesTablePath = path.join(root, "src/components/SubtitlesTablePanel.tsx");
+  const subtitlesTableContent = fs.readFileSync(subtitlesTablePath, "utf8");
   assert.ok(
-    beginnerPrefContent.includes('id="beginner-learning-goals-filters-container"'),
-    "BeginnerPreferencesTab must contain #beginner-learning-goals-filters-container",
+    subtitlesTableContent.includes('id="subtitles-table-row-criteria-container"') &&
+      subtitlesTableContent.includes("<LearningGoalsFiltersPanel"),
+    "SubtitlesTablePanel must render #subtitles-table-row-criteria-container with LearningGoalsFiltersPanel",
   );
-  assert.ok(
-    beginnerPrefContent.includes("<LearningGoalsFiltersPanel"),
-    "BeginnerPreferencesTab must render LearningGoalsFiltersPanel",
-  );
-  console.log("✅ PASS: Beginner Mode has 100% parity with learning goals ratios and filters.");
+  console.log("✅ PASS: Beginner Mode & SubtitlesTablePanel have 100% parity with learning goals ratios and table row criteria.");
 
   // Step 4: Verify persistence mechanisms
   console.log("--> [Step 4] Verifying preference and state persistence...");

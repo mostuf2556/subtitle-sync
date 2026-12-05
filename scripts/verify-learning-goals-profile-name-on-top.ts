@@ -134,12 +134,12 @@ async function runVerification() {
     "src/routes/index.tsx must contain data-testid='stage-2-profile-top-label'",
   );
 
-  // Verify that the top profile container is positioned BEFORE Default Source Language in Learning Goals card
+  // Verify that the top profile container is positioned BEFORE the first Learning Goals accordion in Learning Goals card
   const topProfileIndex = indexContent.indexOf('data-testid="stage-2-top-profile-container"');
-  const defaultSourceLangIndex = indexContent.indexOf('1. Default Source Language');
+  const firstAccordionIndex = indexContent.indexOf('id="approved-languages"');
   assert.ok(
-    topProfileIndex > 0 && topProfileIndex < defaultSourceLangIndex,
-    "Top profile container must be positioned on top before 1. Default Source Language",
+    topProfileIndex > 0 && topProfileIndex < firstAccordionIndex,
+    "Top profile container must be positioned on top before the first Learning Goals accordion (approved-languages)",
   );
   console.log("✅ Step 3: src/routes/index.tsx positions profile name prominently on top of Learning Goals card");
 

@@ -10,7 +10,9 @@ import {
 } from "../src/lib/alternative-tts";
 
 async function runUnitAndStaticChecks() {
-  console.log("=== Verifying Hotfix (Prompt 195) & Task 404: Game View Words TTS-Play & App Errors ===");
+  console.log(
+    "=== Verifying Hotfix (Prompt 195) & Task 404: Game View Words TTS-Play & App Errors ===",
+  );
 
   // 1. Verify playAlternativeTtsAudio returns boolean without throwing/rejecting
   let threw = false;
@@ -52,13 +54,32 @@ async function runUnitAndStaticChecks() {
       },
     },
   );
-  assert.equal(nativeCalled, true, "Fallback sequence must invoke native step when tts3 returns false");
-  assert.equal(outcomeRecovered, "native", "Fallback sequence must return 'native' when native succeeds");
+  assert.equal(
+    nativeCalled,
+    true,
+    "Fallback sequence must invoke native step when tts3 returns false",
+  );
+  assert.equal(
+    outcomeRecovered,
+    "native",
+    "Fallback sequence must return 'native' when native succeeds",
+  );
 
-  const outcomeNone = await executeTtsFallbackSequence("Hello", "en", 1.0, "tts3_native", undefined, {
-    onNativeSpeak: async () => false,
-  });
-  assert.equal(outcomeNone, "none", "Fallback sequence must return 'none' when both tts3 and native fail");
+  const outcomeNone = await executeTtsFallbackSequence(
+    "Hello",
+    "en",
+    1.0,
+    "tts3_native",
+    undefined,
+    {
+      onNativeSpeak: async () => false,
+    },
+  );
+  assert.equal(
+    outcomeNone,
+    "none",
+    "Fallback sequence must return 'none' when both tts3 and native fail",
+  );
   console.log("✔ Runtime TTS fallback contract verified (boolean resolution & fallthrough).");
 
   // 5. Verify static source guards across index.tsx, alternative-tts.ts, ListeningGamePanel.tsx, FloatingErrorButton.tsx, WordBalloonLearningView.tsx
@@ -68,7 +89,9 @@ async function runUnitAndStaticChecks() {
     "executeSingleSpeech must enable TTS3 fallback whenever fallbackOrder !== 'native_only'",
   );
   assert.ok(
-    indexSrc.includes("if (voices.length === 0 && canFallbackToTts3 && fallbackOrder === \"tts3_native\")"),
+    indexSrc.includes(
+      'if (voices.length === 0 && canFallbackToTts3 && fallbackOrder === "tts3_native")',
+    ),
     "executeSingleSpeech must skip guaranteed-failing Web Speech when 0 local voices exist under tts3_native",
   );
   assert.ok(
@@ -189,8 +212,10 @@ async function runBrowserCheckIfServerAvailable() {
       await loadFixtureBtn.click();
     }
 
-    await page.getByTestId("wizard-quick-start-btn").waitFor({ state: "visible", timeout: 10000 });
-    await page.getByTestId("wizard-quick-start-btn").click();
+    const quickStartBtn = page.getByTestId("wizard-quick-start-btn");
+    if (await quickStartBtn.isVisible().catch(() => false)) {
+      await quickStartBtn.click();
+    }
     await page.getByTestId("listening-words-section").waitFor({ state: "visible", timeout: 10000 });
 
     const ttsRequests: string[] = [];
@@ -264,7 +289,11 @@ async function runBrowserCheckIfServerAvailable() {
     }
 
     const finalErrorBtnCount = await page.getByTestId("floating-error-button").count();
-    assert.equal(finalErrorBtnCount, 0, "Zero floating errors allowed after Game Listening TTS flow");
+    assert.equal(
+      finalErrorBtnCount,
+      0,
+      "Zero floating errors allowed after Game Listening TTS flow",
+    );
     assert.deepEqual(pageErrors, [], `Unexpected pageerror events: ${pageErrors.join("; ")}`);
     const unexpectedConsoleErrors = consoleErrors.filter(
       (msg) => !msg.includes("WebSocket") && !msg.includes("ws://"),

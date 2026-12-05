@@ -54,26 +54,35 @@ console.log("Checking Advanced Mode Stage 2 in src/routes/index.tsx...");
 const indexPath = path.join(root, "src/routes/index.tsx");
 assert.ok(fs.existsSync(indexPath), "src/routes/index.tsx must exist");
 const indexContent = fs.readFileSync(indexPath, "utf-8");
+const subtitlesTableContent = fs.readFileSync(
+  path.join(root, "src/components/SubtitlesTablePanel.tsx"),
+  "utf-8",
+);
 
 assert.ok(
-  indexContent.includes('id="default-source-lang"') &&
-    indexContent.includes('title="1. Default Source Language"'),
-  "Default Source Language must be wrapped in LearningGoalAccordion",
+  indexContent.includes('id="approved-languages"') &&
+    indexContent.includes('title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}'),
+  "Language Targets must be wrapped in LearningGoalAccordion",
 );
 assert.ok(
-  indexContent.includes('id="approved-languages"') &&
-    indexContent.includes('title={`2. Approved Learning Languages (${targetLanguages.length})`}'),
-  "Approved Learning Languages must be wrapped in LearningGoalAccordion",
+  indexContent.includes('id="narration-blacklist"') &&
+    indexContent.includes('title={`2. Blacklisted Languages (${ttsBlacklist.length})`}'),
+  "Blacklisted Languages must be wrapped in LearningGoalAccordion",
 );
 assert.ok(
   indexContent.includes('id="narration-ratios"') &&
-    indexContent.includes('title="3. Narration & Ratios"'),
-  "Narration & Ratios must be wrapped in LearningGoalAccordion",
+    indexContent.includes('title="3. Language Ratios & Narration"'),
+  "Language Ratios & Narration must be wrapped in LearningGoalAccordion",
 );
 assert.ok(
-  indexContent.includes('id="row-criteria"') &&
-    indexContent.includes('title="4. Row Criteria & Filters (Per Language)"'),
-  "Row Criteria & Filters must be wrapped in LearningGoalAccordion",
+  indexContent.includes('id="default-source-lang"') &&
+    indexContent.includes('title="4. Default Source Language"'),
+  "Default Source Language must be wrapped in LearningGoalAccordion",
+);
+assert.ok(
+  !indexContent.includes('id="row-criteria"') &&
+    subtitlesTableContent.includes('id="subtitles-table-row-criteria-container"'),
+  "Row Criteria & Filters must be moved out of Learning Goals into SubtitlesTablePanel",
 );
 for (const subId of [
   "narration-order",
@@ -99,12 +108,12 @@ assert.ok(fs.existsSync(beginnerTabPath), "BeginnerPreferencesTab.tsx must exist
 const beginnerContent = fs.readFileSync(beginnerTabPath, "utf-8");
 
 for (const beginnerId of [
+  "beginner-favorite-languages",
+  "beginner-blacklisted-languages",
+  "beginner-narration-ratios",
   "beginner-default-language",
   "beginner-global-features",
   "beginner-tts-speed-voice",
-  "beginner-favorite-languages",
-  "beginner-narration-ratios",
-  "beginner-row-criteria",
 ]) {
   assert.ok(
     beginnerContent.includes(`id="${beginnerId}"`) &&
@@ -112,6 +121,10 @@ for (const beginnerId of [
     `Beginner section ${beginnerId} must be wrapped in LearningGoalAccordion`,
   );
 }
+assert.ok(
+  !beginnerContent.includes('id="beginner-row-criteria"'),
+  "BeginnerPreferencesTab must not duplicate beginner-row-criteria (moved to SubtitlesTablePanel)",
+);
 console.log("✓ Beginner Mode Learning Goals accordions verified.");
 
 console.log("All verifications for Task 429 Learning Goals accordions passed successfully!");
