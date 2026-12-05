@@ -106,6 +106,7 @@ export interface ListeningGamePanelProps {
   onWithTranslationsChange?: (withTranslations: boolean) => void;
   initialMinLetters?: number;
   initialMaxWords?: number;
+  initialListFilter?: "both" | "words" | "sentences";
   onCreateSentencesWithOpenRouter?: (words: string[]) => void;
   onPlaybackStateChange?: (state: ListeningGamePlaybackState) => void;
   onRegisterPlaybackControls?: (controls: ListeningGamePlaybackControls | null) => void;
@@ -128,6 +129,7 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
   onWithTranslationsChange,
   initialMinLetters = 4,
   initialMaxWords = 8,
+  initialListFilter = "words",
   onCreateSentencesWithOpenRouter,
   onPlaybackStateChange,
   onRegisterPlaybackControls,
@@ -136,7 +138,9 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
   const [withTranslations, setWithTranslations] = useState<boolean>(initialWithTranslations);
   const [minLetters, setMinLetters] = useState<number>(Math.max(1, initialMinLetters));
   const [maxWords, setMaxWords] = useState<number>(Math.max(1, initialMaxWords));
-  const [activeListFilter, setActiveListFilter] = useState<"both" | "words" | "sentences">("both");
+  const [activeListFilter, setActiveListFilter] = useState<"both" | "words" | "sentences">(
+    initialListFilter,
+  );
   const [wordSortBy, setWordSortBy] = useState<ListeningWordSortBy>(
     () => loadListeningWordSortConfig()?.sortBy ?? "default",
   );
@@ -1314,13 +1318,13 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
       onPlaybackStateChangeRef.current?.({
         isPlaying: false,
         list: null,
-        selectedList: "both",
+        selectedList: initialListFilter,
         current: null,
         total: null,
         hasItems: false,
       });
     };
-  }, []);
+  }, [initialListFilter]);
 
   return (
     <div data-testid="listening-game-panel" className={`space-y-4 ${className}`}>
@@ -1401,6 +1405,7 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
             <button
               type="button"
               data-testid="listening-list-words-tab"
+              aria-pressed={activeListFilter === "words"}
               onClick={() => setActiveListFilter("words")}
               className={`px-2 py-1 rounded font-semibold cursor-pointer ${
                 activeListFilter === "words"
@@ -1413,6 +1418,7 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
             <button
               type="button"
               data-testid="listening-list-sentences-tab"
+              aria-pressed={activeListFilter === "sentences"}
               onClick={() => setActiveListFilter("sentences")}
               className={`px-2 py-1 rounded font-semibold cursor-pointer ${
                 activeListFilter === "sentences"
