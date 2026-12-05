@@ -80,6 +80,10 @@ const StoryWrapper: React.FC<Partial<ListeningGamePanelProps>> = (props) => {
   );
 };
 
+export const WordsOnlyDefault: Story = {
+  render: () => <StoryWrapper initialWithTranslations={true} />,
+};
+
 export const WithTranslations: Story = {
   render: () => <StoryWrapper initialWithTranslations={true} />,
 };
@@ -88,4 +92,8 @@ export const WithoutTranslations: Story = {
   render: () => (
     <StoryWrapper initialWithTranslations={false} initialMinLetters={5} initialMaxWords={5} />
   ),
+};
+
+export const BothLists: Story = {
+  render: () => <StoryWrapper initialWithTranslations={true} initialListFilter="both" />,
 };

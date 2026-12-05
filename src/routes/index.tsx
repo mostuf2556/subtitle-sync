@@ -7438,7 +7438,9 @@ function Index() {
   const isListeningGameActiveInView =
     workflowMode === "beginner"
       ? Boolean(showWordBalloonLearningView && beginnerActiveTab === "video")
-      : Boolean(activeTopTab === "viewer" && (showWordBalloonLearningView || currentAccordionStage === 5));
+      : Boolean(
+          activeTopTab === "viewer" && (showWordBalloonLearningView || currentAccordionStage === 5),
+        );
 
   const handleRegisterListeningPlaybackControls = useCallback(
     (controls: ListeningGamePlaybackControls | null) => {
@@ -7491,12 +7493,7 @@ function Index() {
         listeningGamePlaybackControlsRef.current?.play();
       }, 30);
     }
-  }, [
-    isListeningGameActiveInView,
-    isVideoPlaying,
-    pauseBothVideoAndTts,
-    workflowMode,
-  ]);
+  }, [isListeningGameActiveInView, isVideoPlaying, pauseBothVideoAndTts, workflowMode]);
 
   const handleStopListeningGameFromFloating = useCallback(() => {
     pendingListeningPlayRef.current = false;

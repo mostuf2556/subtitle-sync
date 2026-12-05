@@ -1,5 +1,32 @@
 # Done tasks
 
+### Task 475: Prompt 236 Chapter 2 — Listening Game Default Option: Words Only (`v2.1.144`)
+
+- **Prompt**:
+  ```
+  2. listening game - by default use the option: words only
+  ```
+- **Changes**:
+  - `src/components/ListeningGamePanel.tsx`: Added `initialListFilter?: "both" | "words" | "sentences"` prop defaulting to `"words"`, initialized `activeListFilter` state and unmount cleanup `selectedList` to `initialListFilter`, and added `aria-pressed` attributes to `listening-list-words-tab` and `listening-list-sentences-tab` while keeping `2. Sentences` and `Both Lists` fully switchable.
+  - `src/components/ListeningGamePanel.stories.tsx`: Added `WordsOnlyDefault` and `BothLists` (`initialListFilter="both"`) Storybook stories.
+  - `src/routes/index.tsx`: Cleaned up Prettier formatting on Task 474 Listening Game callback lines (`7441`, `7494`).
+  - `scripts/verify-listening-game-words-only-default.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `docs/files.md`: Created & registered `test:listening-game-words-only-default` static/parity + live Chromium E2E suite, and bumped/synced app version to `2.1.144` (`code 20244`).
+- **Verification**: `npm run test:listening-game-words-only-default` (static/parity + live Chromium E2E across Advanced & Beginner modes, 0 page errors), `npx tsx scripts/verify-floating-button-listening-game-play-stop.ts` (live Chromium E2E across Advanced & Beginner modes), `npm run test:listening-play-selected-list`, `npm run test:same-components-parity-policy`, `npx tsc --noEmit`, changed-file ESLint (0 errors), `npm run check-version` (`2.1.144`, `code 20244`), `npm run test:agents-all` (24/24), `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `compile_applet` (succeeded), and `lint_applet` (Task 474/475 lines clean; 3 pre-existing unrelated errors/1 warning in untouched lines of `src/routes/index.tsx` remain). `git status` attempted and logged in `docs/git.md` (skipped: no `.git` repository).
+
+### Task 474: Prompt 236 Chapter 1 — Allow Play/Stop the Listening Game via the Floating Button
+
+- **Prompt**:
+  ```
+  1. allow play/stop the listening game via the floating button.
+  ```
+- **Changes**:
+  - `src/components/ListeningGamePanel.tsx`: Exported `ListeningGamePlaybackState` and `ListeningGamePlaybackControls`, added `onPlaybackStateChange` and `onRegisterPlaybackControls` props, and wired imperative `play`/`stop`/`toggle` handlers plus live playback progress reporting.
+  - `src/components/WordBalloonLearningView.tsx`: Forwarded `onListeningPlaybackStateChange` and `onRegisterListeningPlaybackControls` props to `<ListeningGamePanel>`.
+  - `src/components/FloatingDraggablePauseButton.tsx` & `src/components/FloatingDraggablePauseButton.stories.tsx`: Added `isListeningGameOpen`, `isListeningGamePlaying`, `listeningGameProgressLabel`, `onPlayListeningGame`, `onStopListeningGame`, and `onToggleListeningGame` props; wired main floating circular button to play/stop Listening Game when open without forcing exit to video, added `menu-option-listening-game` (`floating-listening-game-status-badge`) in the dropdown menu, and added `ListeningGameControl` Storybook story.
+  - `src/routes/index.tsx`: Wired `listeningGamePlaybackState`, `handleRegisterListeningPlaybackControls`, `handlePlayListeningGameFromFloating`, `handleStopListeningGameFromFloating`, and `handleToggleListeningGameFromFloating` across both Beginner and Advanced `<WordBalloonLearningView>` mounts and `<FloatingDraggablePauseButton>`.
+  - `scripts/verify-floating-button-listening-game-play-stop.ts`, `package.json`, `docs/files.md`: Added & registered `test:floating-button-listening-game-play-stop` verification script.
+- **Verification**: `npx tsx scripts/verify-floating-button-listening-game-play-stop.ts` (static/parity + live Chromium E2E across Advanced & Beginner modes), `npx tsc --noEmit`, changed-file ESLint (0 errors), `npm run test:same-components-parity-policy`, `npm run test:floating-menu-third-option-tts-play`, `npm run test:single-icon-floating-button`, `npm run test:listening-play-selected-list`, `npm run test:agents-all` (24/24), `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, and `npm run check-version` all **PASSED**. `git commit`/`git push` attempted and logged in `docs/git.md` (skipped: no `.git` directory).
+
 ### Task 473: Prompt 235 Chapter 3 — Focus Games on Listening Game; Move Other Games Under Experimental (Debug Mode Only) (`v2.1.143`)
 
 - **Prompt**:
