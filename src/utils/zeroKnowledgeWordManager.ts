@@ -160,3 +160,218 @@ export function clearWordTranslationCache(): void {
   wordTranslationCache.clear();
   inFlightWordTranslations.clear();
 }
+
+export type WordTranslationFn = (word: string, fromLang: string, toLang: string) => Promise<string>;
+
+export interface ResolveZeroKnowledgeWordTranslationOptions {
+  baseSentence: string;
+  targetSentence: string;
+  baseLang: string;
+  targetLang: string;
+  strategy?: PickWordStrategy;
+  /** Optional pre-picked base word so multiple word-mode languages on the same row share one word */
+  prepickedBaseWord?: string;
+  /** Optional translation callback (defaults to cached getWordTranslation) */
+  translateFn?: WordTranslationFn;
+}
+
+export interface ResolvedWordTranslationPair {
+  /** Base/source word to pronounce BEFORE its translation(s) */
+  sourceWord: string;
+  /** Language code for sourceWord */
+  sourceLang: string;
+  /** Translated word in the target language */
+  translatedWord: string;
+  /** Language code for translatedWord */
+  targetLang: string;
+  /** Whether sourceWord should be pronounced prior to translatedWord */
+  shouldSpeakSourceFirst: boolean;
+}
+
+export interface WordTranslationUtterance {
+  text: string;
+  lang: string;
+  role: "source_word" | "translation";
+}
+
+/**
+ * Resolves a source/base word and its target-language translation for Learning Goals
+ * Word mode (`zero_knowledge_in_lang = true`) so the original word is always
+ * pronounced BEFORE its translation(s).
+ */
+export async function resolveZeroKnowledgeWordTranslation(
+  options: ResolveZeroKnowledgeWordTranslationOptions,
+): Promise<ResolvedWordTranslationPair> {
+  const {
+    baseSentence,
+    targetSentence,
+    baseLang,
+    targetLang,
+    strategy = "longest",
+    prepickedBaseWord,
+    translateFn = getWordTranslation,
+  } = options;
+
+  const effectiveBaseLang = baseLang?.trim() || "en";
+  const effectiveTargetLang = targetLang?.trim() || effectiveBaseLang;
+  const normBase = normalizeLanguage(effectiveBaseLang);
+  const normTarget = normalizeLanguage(effectiveTargetLang);
+
+  if (normBase === normTarget) {
+    const sameWord = (
+      prepickedBaseWord?.trim() || pickWordFromSentence(baseSentence || targetSentence, strategy)
+    ).trim();
+    return {
+      sourceWord: sameWord,
+      sourceLang: effectiveBaseLang,
+      translatedWord: "",
+      targetLang: effectiveTargetLang,
+      shouldSpeakSourceFirst: Boolean(sameWord),
+    };
+  }
+
+  const baseWords = extractWordsFromSentence(baseSentence);
+  const targetWords = extractWordsFromSentence(targetSentence);
+
+  // Exact offline shortcut when both base and target rows are already single words
+  if (baseWords.length === 1 && targetWords.length === 1) {
+    return {
+      sourceWord: baseWords[0],
+      sourceLang: effectiveBaseLang,
+      translatedWord: targetWords[0],
+      targetLang: effectiveTargetLang,
+      shouldSpeakSourceFirst: true,
+    };
+  }
+
+  const safeTranslate = async (word: string, from: string, to: string): Promise<string> => {
+    try {
+      return ((await translateFn(word, from, to)) || "").trim();
+    } catch {
+      return "";
+    }
+  };
+
+  const pickedBase = (
+    prepickedBaseWord?.trim() ||
+    (baseSentence?.trim() ? pickWordFromSentence(baseSentence, strategy) : "")
+  ).trim();
+
+  if (pickedBase) {
+    const forwardTranslation = await safeTranslate(
+      pickedBase,
+      effectiveBaseLang,
+      effectiveTargetLang,
+    );
+    if (forwardTranslation) {
+      return {
+        sourceWord: pickedBase,
+        sourceLang: effectiveBaseLang,
+        translatedWord: forwardTranslation,
+        targetLang: effectiveTargetLang,
+        shouldSpeakSourceFirst: true,
+      };
+    }
+
+    // Forward translation unavailable: fall back to target word and attempt back-translation to base
+    const fallbackTarget = targetSentence?.trim()
+      ? pickWordFromSentence(targetSentence, strategy).trim()
+      : "";
+    if (fallbackTarget) {
+      const backBase = await safeTranslate(fallbackTarget, effectiveTargetLang, effectiveBaseLang);
+      return {
+        sourceWord: backBase || pickedBase,
+        sourceLang: effectiveBaseLang,
+        translatedWord: fallbackTarget,
+        targetLang: effectiveTargetLang,
+        shouldSpeakSourceFirst: true,
+      };
+    }
+
+    return {
+      sourceWord: pickedBase,
+      sourceLang: effectiveBaseLang,
+      translatedWord: "",
+      targetLang: effectiveTargetLang,
+      shouldSpeakSourceFirst: true,
+    };
+  }
+
+  // No base sentence text available: pick from target sentence and back-translate so base word speaks first
+  const fallbackTarget = targetSentence?.trim()
+    ? pickWordFromSentence(targetSentence, strategy).trim()
+    : "";
+  if (!fallbackTarget) {
+    return {
+      sourceWord: "",
+      sourceLang: effectiveBaseLang,
+      translatedWord: "",
+      targetLang: effectiveTargetLang,
+      shouldSpeakSourceFirst: false,
+    };
+  }
+
+  const backBase = await safeTranslate(fallbackTarget, effectiveTargetLang, effectiveBaseLang);
+  if (backBase) {
+    return {
+      sourceWord: backBase,
+      sourceLang: effectiveBaseLang,
+      translatedWord: fallbackTarget,
+      targetLang: effectiveTargetLang,
+      shouldSpeakSourceFirst: true,
+    };
+  }
+
+  return {
+    sourceWord: "",
+    sourceLang: effectiveBaseLang,
+    translatedWord: fallbackTarget,
+    targetLang: effectiveTargetLang,
+    shouldSpeakSourceFirst: false,
+  };
+}
+
+/**
+ * Builds the ordered TTS utterance list for a resolved word translation pair,
+ * ensuring the source/base word is spoken strictly BEFORE its translation(s) while
+ * skipping duplicate consecutive source-word announcements across multiple target
+ * languages translating the same word in a single row.
+ */
+export function buildWordTranslationUtterances(
+  pair: ResolvedWordTranslationPair,
+  lastSpokenSourceWord?: string | null,
+): { utterances: WordTranslationUtterance[]; nextLastSpokenSourceWord: string | null } {
+  const utterances: WordTranslationUtterance[] = [];
+  const src = pair.sourceWord.trim();
+  const tr = pair.translatedWord.trim();
+  const normalizedSrc = src.toLowerCase();
+  const normalizedPrev = (lastSpokenSourceWord ?? "").trim().toLowerCase();
+  const hasDistinctTranslation = Boolean(tr && (!src || tr.toLowerCase() !== normalizedSrc));
+
+  if (pair.shouldSpeakSourceFirst && src) {
+    if (normalizedSrc !== normalizedPrev) {
+      utterances.push({ text: src, lang: pair.sourceLang, role: "source_word" });
+    }
+    if (hasDistinctTranslation) {
+      utterances.push({ text: tr, lang: pair.targetLang, role: "translation" });
+    }
+    return { utterances, nextLastSpokenSourceWord: normalizedSrc };
+  }
+
+  if (tr) {
+    utterances.push({ text: tr, lang: pair.targetLang, role: "translation" });
+  }
+  return { utterances, nextLastSpokenSourceWord: null };
+}
+
+/**
+ * Formats a concise TTS play history display label matching spoken order: `sourceWord → translatedWord`.
+ */
+export function formatWordTranslationHistoryText(pair: ResolvedWordTranslationPair): string {
+  const src = pair.sourceWord.trim();
+  const tr = pair.translatedWord.trim();
+  if (src && tr && tr.toLowerCase() !== src.toLowerCase()) {
+    return `${src} → ${tr}`;
+  }
+  return src || tr;
+}

@@ -1,5 +1,18 @@
 # Done tasks
 
+### Task 476: Prompt 237 — Learning Goals Word Translation: Pronounce Word Before Translations (`v2.1.145`)
+
+- **Prompt**:
+  ```
+  learning goals - when translation is of a word (not sentence) - it should pronounce the word before pronouncing the translations
+  ```
+- **Changes**:
+  - `src/utils/zeroKnowledgeWordManager.ts`: Added `resolveZeroKnowledgeWordTranslation`, `buildWordTranslationUtterances`, and `formatWordTranslationHistoryText` so Learning Goals Word mode (`zero_knowledge_in_lang = true`) picks the source word from the base subtitle language (with offline single-word row shortcut, forward-miss back-translation fallback, and missing-base-sentence back-translation fallback) and always orders `source_word` strictly BEFORE `translation`, while deduplicating consecutive identical source words across multiple word-mode target languages on the same row.
+  - `src/routes/index.tsx`: Wired `handleSpeakCue` and `speakRow` (shared across Advanced & Beginner modes) to use the new helpers, sharing `rowPickedBaseWordsByStrategy` per row so multi-language word translations pronounce the base word once followed by each target-language translation (`sourceWord -> trans1 -> trans2`), resetting `lastSpokenWordSource = null` whenever a Sentence-mode language or audio track plays, keeping Sentence mode strictly translation-only, adding cancellation checks between word & translation utterances, recording `sourceWord → translatedWord` in play history, and updating the Settings Zero Knowledge description & Stage 1 Word-mode tooltip.
+  - `src/components/beginner/PerLanguageTtsPreferences.tsx`: Updated Beginner Mode zero-knowledge tooltip copy to match parity (`pronounces word before translation`).
+  - `scripts/verify-learning-goals-word-pronounce-before-translation.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `docs/files.md`: Added & registered `test:learning-goals-word-pronounce-before-translation` (8 unit scenarios + static parity + live Chromium E2E across Word & Sentence modes with `L2Ryrr6txwA` fixture) and bumped/synced app version to `2.1.145` (`code 20245`).
+- **Verification**: `npm run test:learning-goals-word-pronounce-before-translation` (unit + static parity + live Chromium E2E: Word mode `Привет (ru-RU) -> MOCK_ES_Привет (es-ES)` + history `Привет → MOCK_ES_Привет`, Sentence mode target-only `es-ES`), `npm run test:zero-knowledge-word-learning`, `npm run test:learning-goals-tts-order-and-video-bar`, `npm run test:exclude-default-subtitles-tts`, `npm run test:tts-playback-coordination`, `npm run test:tts-language-playback-order`, `npm run test:tts-play-history-stage`, `npm run test:same-components-parity-policy`, `npm run test:language-goals-importance-order`, `npm run test:learning-goals-profile-full-persistence` (live Chromium E2E), `npx tsc --noEmit` (0 errors), `npx eslint src/utils/zeroKnowledgeWordManager.ts` (0 errors), `npm run check-version` (`2.1.145`, `code 20245`), `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `compile_applet` (succeeded), and `lint_applet` (all Task 476 lines clean; only 2 pre-existing unrelated prettier errors + 1 warning in untouched lines `1546`, `7710`, `14510` of `src/routes/index.tsx` remain). `git add/commit/push` attempted and logged in `docs/git.md` (skipped: no `.git` repository).
+
 ### Task 475: Prompt 236 Chapter 2 — Listening Game Default Option: Words Only (`v2.1.144`)
 
 - **Prompt**:

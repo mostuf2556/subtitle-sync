@@ -2941,3 +2941,8 @@ language targets, blacklisted languages, langauge ratios
 2. listening game - by default use the option: words only
 ```
 
+
+### Prompt 237: Learning Goals Word Translation — Pronounce Word Before Translations
+```
+learning goals - when translation is of a word (not sentence) - it should pronounce the word before pronouncing the translations
+```

@@ -321,7 +321,7 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
                       }`}
                       title={
                         isZeroKnowledge
-                          ? `${language.name}: Zero knowledge enabled (pronounces picked word + translation)`
+                          ? `${language.name}: Zero knowledge enabled (pronounces word before translation)`
                           : `Enable Zero Knowledge word learning for ${language.name}`
                       }
                     >

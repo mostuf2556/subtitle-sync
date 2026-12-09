@@ -110,7 +110,6 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-1. allow play/stop the listening game via the floating button.
-2. listening game - by default use the option: words only
+learning goals - when translation is of a word (not sentence) - it should pronounce the word before pronouncing the translations
 ```
 

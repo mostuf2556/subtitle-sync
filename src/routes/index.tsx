@@ -445,7 +445,13 @@ import {
   type SubtitleRequestMode,
   type PickWordStrategy,
 } from "@/lib/playback-preferences";
-import { pickWordFromSentence, getWordTranslation } from "@/utils/zeroKnowledgeWordManager";
+import {
+  pickWordFromSentence,
+  getWordTranslation,
+  resolveZeroKnowledgeWordTranslation,
+  buildWordTranslationUtterances,
+  formatWordTranslationHistoryText,
+} from "@/utils/zeroKnowledgeWordManager";
 import {
   initBackgroundMediaManager,
   syncMediaMetadata,
@@ -2818,46 +2824,43 @@ function Index() {
       if (isZeroKnowledge) {
         void (async () => {
           const strategy = getPickWordStrategy(lang);
-          const pickedWord = pickWordFromSentence(text, strategy);
-          let wordTranslation = "";
-          try {
-            wordTranslation = await getWordTranslation(pickedWord, lang, baseLanguage || "en");
-          } catch {
-            // ignore
-          }
+          const effectiveBaseLang = ctx.baseLanguage || baseLanguage || "en";
+          const rowBaseSentence = rowObj?.texts?.[effectiveBaseLang] || "";
+          const resolvedPair = await resolveZeroKnowledgeWordTranslation({
+            baseSentence: rowBaseSentence,
+            targetSentence: text,
+            baseLang: effectiveBaseLang,
+            targetLang: lang,
+            strategy,
+            translateFn: getWordTranslation,
+          });
+          const { utterances } = buildWordTranslationUtterances(resolvedPair, null);
           recordTtsPlayHistory({
             videoId: ctx.videoId,
             videoTitle: ctx.videoTitle,
             videoTimeSec,
             rowIndex: effectiveRowIdx,
-            sentence: baseSentence,
-            playedText:
-              wordTranslation && wordTranslation.trim().length > 0
-                ? `${pickedWord} → ${wordTranslation}`
-                : pickedWord,
+            sentence: rowBaseSentence || baseSentence,
+            playedText: formatWordTranslationHistoryText(resolvedPair) || text,
             spokenLang: lang,
-            baseLang: ctx.baseLanguage,
-            translationText: wordTranslation || text,
+            baseLang: effectiveBaseLang,
+            translationText: resolvedPair.translatedWord || text,
             translationLang: lang,
             ttsProvider: getActiveTtsProviderLabel(),
             source: "zero_knowledge",
           });
-          const vol = getLanguageTtsVolume(ttsVolumes, lang);
-          await speak(pickedWord, lang, rate, voice, -1, () => {}, vol);
-          if (
-            wordTranslation &&
-            wordTranslation.trim().length > 0 &&
-            wordTranslation.trim().toLowerCase() !== pickedWord.trim().toLowerCase()
-          ) {
-            await new Promise<void>((r) => setTimeout(r, 250));
-            const baseTtsMeta = (isAndroid ? SUPPORTED_LANGUAGES_CATALOG : LANGS).find(
-              (x) => x.code === baseLanguage,
-            );
-            const baseTtsLang = baseTtsMeta?.tts || baseLanguage || "en";
-            const baseRate = rates[baseLanguage] ?? 0.8;
-            const baseVoice = voiceSelections[baseLanguage] ?? "";
-            const baseVol = getLanguageTtsVolume(ttsVolumes, baseLanguage);
-            await speak(wordTranslation, baseTtsLang, baseRate, baseVoice, -1, () => {}, baseVol);
+          const langCatalog = isAndroid ? SUPPORTED_LANGUAGES_CATALOG : LANGS;
+          for (let uIdx = 0; uIdx < utterances.length; uIdx += 1) {
+            const utterance = utterances[uIdx];
+            if (uIdx > 0) {
+              await new Promise<void>((r) => setTimeout(r, 250));
+            }
+            const uMeta = langCatalog.find((x) => x.code === utterance.lang);
+            const uTtsLang = uMeta?.tts || utterance.lang;
+            const uRate = rates[utterance.lang] ?? 0.8;
+            const uVoice = voiceSelections[utterance.lang] ?? "";
+            const uVol = getLanguageTtsVolume(ttsVolumes, utterance.lang);
+            await speak(utterance.text, uTtsLang, uRate, uVoice, -1, () => {}, uVol);
           }
         })();
       } else {
@@ -8342,6 +8345,8 @@ function Index() {
         useAltTts: typeof window !== "undefined" ? getUseAlternativeTts() : false,
       });
       try {
+        const rowPickedBaseWordsByStrategy = new Map<PickWordStrategy, string>();
+        let lastSpokenWordSource: string | null = null;
         for (const l of langs) {
           if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
           if (isLanguageTtsBlacklisted(l.code, currentTtsBlacklist)) {
@@ -8373,6 +8378,7 @@ function Index() {
           setSpeakingRow(rowIdx);
           try {
             if (isAudioTrackMode && p) {
+              lastSpokenWordSource = null;
               await executeMultiVideoSegmentSync({
                 registry: multiVideoPlayerRegistry,
                 primaryPlayer: p,
@@ -8394,24 +8400,44 @@ function Index() {
               const isZeroKnowledge = getZeroKnowledgeInLang(l.code);
               if (isZeroKnowledge) {
                 const strategy = getPickWordStrategy(l.code);
-                const pickedWord = pickWordFromSentence(rawText, strategy);
-                let wordTranslation = "";
-                try {
-                  wordTranslation = await getWordTranslation(
-                    pickedWord,
-                    l.code,
-                    currentBaseLanguage || "en",
-                  );
-                } catch (e) {
-                  console.warn(`[ZeroKnowledge] Word translation failed for ${pickedWord}:`, e);
+                const effectiveBaseLang = currentBaseLanguage || "en";
+                const baseSentenceText = rows[rowIdx]?.texts?.[effectiveBaseLang] ?? "";
+                let prepickedBaseWord = rowPickedBaseWordsByStrategy.get(strategy);
+                if (!prepickedBaseWord && baseSentenceText.trim().length > 0) {
+                  prepickedBaseWord = pickWordFromSentence(baseSentenceText, strategy);
+                  if (prepickedBaseWord) {
+                    rowPickedBaseWordsByStrategy.set(strategy, prepickedBaseWord);
+                  }
                 }
+                const resolvedPair = await resolveZeroKnowledgeWordTranslation({
+                  baseSentence: baseSentenceText,
+                  targetSentence: rawText,
+                  baseLang: effectiveBaseLang,
+                  targetLang: l.code,
+                  strategy,
+                  prepickedBaseWord,
+                  translateFn: getWordTranslation,
+                });
+                if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
+
+                const { utterances, nextLastSpokenSourceWord } = buildWordTranslationUtterances(
+                  resolvedPair,
+                  lastSpokenWordSource,
+                );
+                const sourceUtterance = utterances.find((u) => u.role === "source_word");
+                const translationUtterance = utterances.find((u) => u.role === "translation");
+                const pickedWord = resolvedPair.sourceWord || resolvedPair.translatedWord;
+                const wordTranslation = resolvedPair.translatedWord;
 
                 logStateMachineAction("ZERO_KNOWLEDGE_WORD_SPOKEN", {
                   videoId,
                   rowIndex: rowIdx,
                   langCode: l.code,
+                  sourceLang: resolvedPair.sourceLang,
+                  targetLang: resolvedPair.targetLang,
                   pickedWord,
                   translation: wordTranslation,
+                  pronouncedSourceWord: Boolean(sourceUtterance),
                   strategy,
                 });
 
@@ -8420,60 +8446,31 @@ function Index() {
                   videoTitle: historyContextRef.current.videoTitle,
                   videoTimeSec: p?.getCurrentTime?.() ?? (rows[rowIdx]?.start ?? 0) / 1000,
                   rowIndex: rowIdx,
-                  sentence: rows[rowIdx]?.texts?.[currentBaseLanguage] || rawText,
-                  playedText:
-                    wordTranslation && wordTranslation.trim().length > 0
-                      ? `${pickedWord} → ${wordTranslation}`
-                      : pickedWord,
+                  sentence: baseSentenceText || rawText,
+                  playedText: formatWordTranslationHistoryText(resolvedPair) || rawText,
                   spokenLang: l.code,
-                  baseLang: currentBaseLanguage,
+                  baseLang: effectiveBaseLang,
                   translationText: wordTranslation || rawText,
                   translationLang: l.code,
                   ttsProvider: getActiveTtsProviderLabel(),
                   source: "zero_knowledge",
                 });
 
-                // 1. Pronounce the picked word in the target language
-                const wordVol = getLanguageTtsVolume(st.current.ttsVolumes || ttsVolumes, l.code);
-                const speakWordPromise = speak(
-                  pickedWord,
-                  l.tts,
-                  rates[l.code] ?? 1.0,
-                  voiceSelections[l.code] ?? "",
-                  rowIdx,
-                  setSpeechProgress,
-                  wordVol,
-                );
-                const wordSpeed = Math.max(0.25, rates[l.code] ?? 1.0);
-                const wordWaitMs = Math.max(
-                  12000,
-                  (pickedWord.length / 3) * (1000 / wordSpeed) + 6000,
-                );
-                await Promise.race([
-                  speakWordPromise,
-                  new Promise<void>((resolve) => setTimeout(resolve, wordWaitMs)),
-                ]);
-
-                // 2. Pronounce the translation in base language
-                if (
-                  wordTranslation &&
-                  wordTranslation.trim().length > 0 &&
-                  wordTranslation.trim().toLowerCase() !== pickedWord.trim().toLowerCase()
-                ) {
-                  await new Promise<void>((resolve) => setTimeout(resolve, 250));
+                // 1. Pronounce the source/base word BEFORE pronouncing its translation(s)
+                if (sourceUtterance && busy.current && playbackSeekEpochRef.current === runEpoch) {
+                  setSpeakingLang(sourceUtterance.lang);
                   const baseTtsMeta = (isAndroid ? SUPPORTED_LANGUAGES_CATALOG : LANGS).find(
-                    (x) => x.code === currentBaseLanguage,
+                    (x) => x.code === sourceUtterance.lang,
                   );
-                  const baseTtsLang = baseTtsMeta?.tts || currentBaseLanguage || "en";
-                  const baseRate = rates[currentBaseLanguage] ?? 1.0;
-                  const baseVoice = voiceSelections[currentBaseLanguage] ?? "";
+                  const baseTtsLang = baseTtsMeta?.tts || sourceUtterance.lang || "en";
+                  const baseRate = rates[sourceUtterance.lang] ?? 1.0;
+                  const baseVoice = voiceSelections[sourceUtterance.lang] ?? "";
                   const baseVol = getLanguageTtsVolume(
                     st.current.ttsVolumes || ttsVolumes,
-                    currentBaseLanguage,
+                    sourceUtterance.lang,
                   );
-
-                  const speakTransPromise = speak(
-                    wordTranslation,
+                  const speakWordPromise = speak(
+                    sourceUtterance.text,
                     baseTtsLang,
                     baseRate,
                     baseVoice,
@@ -8481,17 +8478,58 @@ function Index() {
                     setSpeechProgress,
                     baseVol,
                   );
-                  const transSpeed = Math.max(0.25, baseRate || 1.0);
+                  const wordSpeed = Math.max(0.25, baseRate || 1.0);
+                  const wordWaitMs = Math.max(
+                    12000,
+                    (sourceUtterance.text.length / 3) * (1000 / wordSpeed) + 6000,
+                  );
+                  await Promise.race([
+                    speakWordPromise,
+                    new Promise<void>((resolve) => setTimeout(resolve, wordWaitMs)),
+                  ]);
+                }
+
+                // 2. Pronounce the translated word in the target language
+                if (
+                  translationUtterance &&
+                  busy.current &&
+                  playbackSeekEpochRef.current === runEpoch
+                ) {
+                  if (sourceUtterance) {
+                    await new Promise<void>((resolve) => setTimeout(resolve, 250));
+                    if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
+                  }
+                  setSpeakingLang(l.code);
+                  const transRate = rates[l.code] ?? 1.0;
+                  const transVol = getLanguageTtsVolume(
+                    st.current.ttsVolumes || ttsVolumes,
+                    l.code,
+                  );
+                  const speakTransPromise = speak(
+                    translationUtterance.text,
+                    l.tts,
+                    transRate,
+                    voiceSelections[l.code] ?? "",
+                    rowIdx,
+                    setSpeechProgress,
+                    transVol,
+                  );
+                  const transSpeed = Math.max(0.25, transRate || 1.0);
                   const transWaitMs = Math.max(
                     12000,
-                    (wordTranslation.length / 3) * (1000 / transSpeed) + 6000,
+                    (translationUtterance.text.length / 3) * (1000 / transSpeed) + 6000,
                   );
                   await Promise.race([
                     speakTransPromise,
                     new Promise<void>((resolve) => setTimeout(resolve, transWaitMs)),
                   ]);
                 }
+
+                if (busy.current && playbackSeekEpochRef.current === runEpoch) {
+                  lastSpokenWordSource = nextLastSpokenSourceWord;
+                }
               } else {
+                lastSpokenWordSource = null;
                 recordTtsPlayHistory({
                   videoId,
                   videoTitle: historyContextRef.current.videoTitle,
@@ -12795,8 +12833,8 @@ function Index() {
                                   <p className="text-[11px] text-muted-foreground">
                                     When you don&apos;t know a language at all, learning words
                                     rather than full sentences is most effective. For zero-knowledge
-                                    languages, the application pronounces the picked word and its
-                                    translation in your default language.
+                                    languages, the application pronounces the picked word in your
+                                    default language before pronouncing its translation(s).
                                   </p>
                                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-border/50">
                                     <div className="flex items-center gap-2">
@@ -15129,7 +15167,7 @@ function Index() {
                                                             aria-label={`Toggle sentence or word narration for ${meta?.name || langCode}`}
                                                             title={
                                                               isWordMode
-                                                                ? `${meta?.name || langCode}: Word mode`
+                                                                ? `${meta?.name || langCode}: Word mode (pronounces word before translation)`
                                                                 : `Sentence mode for ${meta?.name || langCode}`
                                                             }
                                                             onClick={() =>
