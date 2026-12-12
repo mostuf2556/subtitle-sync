@@ -110,6 +110,8 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-learning goals - when translation is of a word (not sentence) - it should pronounce the word before pronouncing the translations
+1. tts validation for selected languges - inhence implementation. allow to scan all langs in 1 click. trigger should be on the header menu using a button click. it should open a popup. the scan should result with clear result per each language and it should suggest how to fix it and open the relevant external app which is relevant for setup tts on android.
+
+2. on android not all elements are presented on the screen. some elements are viewable only when the screen is rotated
 ```
 

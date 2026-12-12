@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.145",
+  "version": "2.1.147",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -459,6 +459,8 @@
     "test:floating-button-listening-game-play-stop": "tsx scripts/verify-floating-button-listening-game-play-stop.ts",
     "test:listening-game-words-only-default": "tsx scripts/verify-listening-game-words-only-default.ts",
     "test:learning-goals-word-pronounce-before-translation": "tsx scripts/verify-learning-goals-word-pronounce-before-translation.ts",
+    "test:tts-languages-validation-popup": "tsx scripts/verify-tts-languages-validation-popup.ts",
+    "test:android-portrait-elements-visible": "tsx scripts/verify-android-portrait-elements-visible.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {

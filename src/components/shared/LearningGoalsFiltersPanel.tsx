@@ -219,7 +219,7 @@ export const LearningGoalsFiltersPanel: React.FC<LearningGoalsFiltersPanelProps>
           data-testid="learning-goals-max-words-section"
           className="space-y-2 bg-background/70 p-2.5 rounded-md border border-border/70"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <Sliders className="h-3.5 w-3.5 text-primary shrink-0" />
               <label
@@ -230,7 +230,7 @@ export const LearningGoalsFiltersPanel: React.FC<LearningGoalsFiltersPanelProps>
                 Max Words Per Subtitle Row:
               </label>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <div className="flex items-center gap-1.5 max-w-full shrink-0 flex-wrap">
               {/* Dropdown list for selecting max words */}
               <select
                 id="learning-goals-max-words-dropdown"
@@ -633,7 +633,7 @@ export const LearningGoalsFiltersPanel: React.FC<LearningGoalsFiltersPanelProps>
         <div
           id="learning-goals-complete-sentence-section"
           data-testid="learning-goals-complete-sentence-section"
-          className="flex items-center justify-between gap-3 p-2.5 rounded-md bg-background/70 border border-border/70"
+          className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-md bg-background/70 border border-border/70 min-w-0"
         >
           <div className="space-y-0.5 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">

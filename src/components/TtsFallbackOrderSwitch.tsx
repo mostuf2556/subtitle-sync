@@ -114,10 +114,10 @@ export const TtsFallbackOrderSwitch: React.FC<TtsFallbackOrderSwitchProps> = ({
       className={`rounded-lg border border-border/80 bg-card/90 text-card-foreground p-2 sm:p-2.5 text-xs shadow-2xs ${className}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full flex-1">
           <label
             htmlFor="tts-fallback-order-select"
-            className="text-foreground font-semibold flex items-center gap-1.5 text-xs"
+            className="text-foreground font-semibold flex items-center gap-1.5 text-xs shrink-0"
           >
             <Sparkles className="h-3.5 w-3.5 text-primary" />
             <span>TTS Fallback Order:</span>
@@ -127,7 +127,7 @@ export const TtsFallbackOrderSwitch: React.FC<TtsFallbackOrderSwitchProps> = ({
             data-testid="tts-fallback-order-select"
             value={internalOrder}
             onChange={(e) => handleSelectOrder(e.target.value as TtsFallbackOrder)}
-            className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground font-mono font-medium shadow-2xs transition-all focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer max-w-[280px] sm:max-w-none"
+            className="rounded-md border border-input bg-background px-2 py-1 text-xs text-foreground font-mono font-medium shadow-2xs transition-all focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer w-full sm:w-auto max-w-full"
           >
             {TTS_FALLBACK_ORDER_OPTIONS.map((opt) => (
               <option key={opt.id} value={opt.id}>

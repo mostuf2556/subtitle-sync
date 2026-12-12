@@ -967,7 +967,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
               </span>
             </div>
 
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span
                 data-testid="balloon-sentence-counter"
                 className="font-semibold text-foreground"
@@ -2081,7 +2081,7 @@ export const WordBalloonLearningView: React.FC<WordBalloonLearningViewProps> = (
 
       {/* 4. Footer Controls: Sentence Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-3 mt-2">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {onPrevSentence && (
             <Button
               type="button"

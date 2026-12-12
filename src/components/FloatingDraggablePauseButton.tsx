@@ -831,940 +831,977 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         )}
 
         {/* Dropdown Menu Popup */}
-        {isOpen && (
-          <div
-            data-testid="floating-menu-dropdown"
-            role="menu"
-            aria-label="Floating Options Menu"
-            style={{ touchAction: "auto" }}
-            className={`absolute w-80 max-w-[calc(100vw-2rem)] max-h-[80vh] overflow-y-auto rounded-xl border border-border/80 bg-popover/95 p-3.5 text-popover-foreground shadow-2xl backdrop-blur-md transition-all duration-150 ${
-              opensUpward ? "bottom-full mb-4" : "top-full mt-2"
-            } ${alignsRight ? "right-0" : "left-0"}`}
-            onMouseDown={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            onPointerMove={(e) => e.stopPropagation()}
-            onPointerUp={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            onTouchMove={(e) => e.stopPropagation()}
-            onTouchEnd={(e) => e.stopPropagation()}
-            onTouchCancel={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-2.5">
-              <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                <span>Floating Controls</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Close floating menu"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {/* Pause Reason Banner in Menu */}
-              {isEffectivelyPaused && pauseReason && (
-                <div
-                  data-testid="floating-menu-pause-reason"
-                  className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs"
-                >
-                  <div className="font-semibold text-rose-600 dark:text-rose-400 text-[11px] flex items-center gap-1 mb-0.5">
-                    <Pause className="h-3 w-3 fill-current" />
-                    <span>Pause Reason</span>
-                  </div>
-                  <div className="text-[11px] text-foreground font-medium">{pauseReason}</div>
-                </div>
-              )}
-
-              {/* Option 1: Pause for Setup */}
+        {isOpen &&
+          (() => {
+            const vw = typeof window !== "undefined" ? window.innerWidth : 800;
+            const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+            const dropdownWidth = Math.min(320, Math.max(220, vw - 16));
+            const btnWidth = containerRef.current?.offsetWidth || 48;
+            const preferredViewportLeft = alignsRight
+              ? position.x + btnWidth - dropdownWidth
+              : position.x;
+            const clampedViewportLeft = Math.max(
+              8,
+              Math.min(vw - dropdownWidth - 8, preferredViewportLeft),
+            );
+            const dropdownLeftOffset = clampedViewportLeft - position.x;
+            const availableVertical = opensUpward
+              ? Math.max(220, position.y - 24)
+              : Math.max(220, vh - position.y - 68);
+            const dropdownMaxHeight = Math.min(Math.round(vh * 0.8), availableVertical);
+            return (
               <div
-                data-testid="menu-option-setup-pause"
-                role="menuitem"
-                tabIndex={0}
-                style={{ touchAction: "manipulation" }}
-                className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                  isSetupPaused
-                    ? "border-rose-400/80 bg-rose-500/10 text-foreground"
-                    : "border-emerald-500/30 hover:border-emerald-500/60 hover:bg-emerald-500/5"
-                }`}
-                onClick={handleToggleSetupPauseOption}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleToggleSetupPauseOption(e);
-                  }
+                data-testid="floating-menu-dropdown"
+                role="menu"
+                aria-label="Floating Options Menu"
+                style={{
+                  touchAction: "auto",
+                  left: `${dropdownLeftOffset}px`,
+                  width: `${dropdownWidth}px`,
+                  maxHeight: `${dropdownMaxHeight}px`,
                 }}
+                className={`absolute overflow-y-auto rounded-xl border border-border/80 bg-popover/95 p-3.5 text-popover-foreground shadow-2xl backdrop-blur-md transition-all duration-150 ${
+                  opensUpward ? "bottom-full mb-4" : "top-full mt-2"
+                }`}
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onPointerMove={(e) => e.stopPropagation()}
+                onPointerUp={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onTouchMove={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.stopPropagation()}
+                onTouchCancel={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                        isSetupPaused ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"
-                      }`}
-                    >
-                      {isSetupPaused ? (
-                        <Pause className="h-3.5 w-3.5 fill-current" />
-                      ) : (
-                        <Play className="h-3.5 w-3.5 fill-current" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold leading-tight">Pause for Setup</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {isSetupPaused
-                          ? "Playback & scrolling frozen (OFF)"
-                          : "Normal playback active (ON)"}
-                      </div>
-                    </div>
+                {/* Header */}
+                <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-2.5">
+                  <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+                    <span>Floating Controls</span>
                   </div>
-
-                  <div className="flex items-center gap-1">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        isSetupPaused
-                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                          : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                      }`}
-                    >
-                      {isSetupPaused ? "Paused" : "Off"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveExplanation((prev) =>
-                          prev === "setup-pause" ? null : "setup-pause",
-                        );
-                      }}
-                      className="p-1 text-muted-foreground hover:text-foreground"
-                      title="Explain Pause for Setup"
-                      aria-label="Explain Pause for Setup"
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label="Close floating menu"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
 
-                {/* Explanation Text */}
-                {(activeExplanation === "setup-pause" || isSetupPaused) && (
-                  <div
-                    data-testid="explanation-setup-pause"
-                    className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-rose-500"
-                  >
-                    <p className="font-medium text-foreground mb-0.5">
-                      Pause for Setup Explanation:
-                    </p>
-                    Freezes video playback, text-to-speech voice synthesis, and automatic scrolling
-                    to allow configuring languages, parser criteria, and audio settings without
-                    interruption.
-                  </div>
-                )}
-              </div>
-
-              {/* Option 2: Auto Scroll */}
-              <div
-                data-testid="menu-option-auto-scroll"
-                role="menuitem"
-                tabIndex={0}
-                style={{ touchAction: "manipulation" }}
-                className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                  isAutoScrollEnabled
-                    ? "border-emerald-500/80 bg-emerald-500/10 text-foreground"
-                    : "border-rose-400/50 bg-rose-500/5 hover:border-rose-400 hover:bg-rose-500/10"
-                }`}
-                onClick={handleToggleAutoScrollOption}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleToggleAutoScrollOption(e);
-                  }
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-2.5">
+                  {/* Pause Reason Banner in Menu */}
+                  {isEffectivelyPaused && pauseReason && (
                     <div
-                      className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                        isAutoScrollEnabled ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
-                      }`}
+                      data-testid="floating-menu-pause-reason"
+                      className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-2 text-xs"
                     >
-                      <ScrollText className="h-3.5 w-3.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold leading-tight">
-                        Auto-Scroll Subtitles
+                      <div className="font-semibold text-rose-600 dark:text-rose-400 text-[11px] flex items-center gap-1 mb-0.5">
+                        <Pause className="h-3 w-3 fill-current" />
+                        <span>Pause Reason</span>
                       </div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {isAutoScrollEnabled
-                          ? "Auto-centering active row (ON)"
-                          : "Manual scrolling only (OFF)"}
-                      </div>
+                      <div className="text-[11px] text-foreground font-medium">{pauseReason}</div>
                     </div>
-                  </div>
+                  )}
 
-                  <div className="flex items-center gap-1">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        isAutoScrollEnabled
-                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                          : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                      }`}
-                    >
-                      {isAutoScrollEnabled ? "Enabled" : "Disabled"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveExplanation((prev) =>
-                          prev === "auto-scroll" ? null : "auto-scroll",
-                        );
-                      }}
-                      className="p-1 text-muted-foreground hover:text-foreground"
-                      title="Explain Auto-Scroll"
-                      aria-label="Explain Auto-Scroll"
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Explanation Text */}
-                {(activeExplanation === "auto-scroll" || isAutoScrollEnabled) && (
+                  {/* Option 1: Pause for Setup */}
                   <div
-                    data-testid="explanation-auto-scroll"
-                    className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-emerald-500"
+                    data-testid="menu-option-setup-pause"
+                    role="menuitem"
+                    tabIndex={0}
+                    style={{ touchAction: "manipulation" }}
+                    className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                      isSetupPaused
+                        ? "border-rose-400/80 bg-rose-500/10 text-foreground"
+                        : "border-emerald-500/30 hover:border-emerald-500/60 hover:bg-emerald-500/5"
+                    }`}
+                    onClick={handleToggleSetupPauseOption}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleToggleSetupPauseOption(e);
+                      }
+                    }}
                   >
-                    <p className="font-medium text-foreground mb-0.5">
-                      Auto-Scroll Subtitles Explanation:
-                    </p>
-                    Automatically centers and scrolls the parallel subtitles table to follow the
-                    active sentence and spoken dialogue during video playback. Automatically holds
-                    for 5 seconds whenever you touch or scroll the screen.
-                  </div>
-                )}
-              </div>
-
-              {/* Option 3: TTS-Play */}
-              <div
-                data-testid="menu-option-tts-play"
-                role="menuitem"
-                tabIndex={0}
-                style={{ touchAction: "manipulation" }}
-                className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                  isTtsPlayEnabled
-                    ? "border-emerald-500/80 bg-emerald-500/10 text-foreground"
-                    : "border-rose-400/50 bg-rose-500/5 hover:border-rose-400 hover:bg-rose-500/10"
-                }`}
-                onClick={handleToggleTtsPlayOption}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleToggleTtsPlayOption(e);
-                  }
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={`flex h-7 w-7 items-center justify-center rounded-md ${
-                        isTtsPlayEnabled ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"
-                      }`}
-                    >
-                      {isTtsPlayEnabled ? (
-                        <Volume2 className="h-3.5 w-3.5" />
-                      ) : (
-                        <VolumeX className="h-3.5 w-3.5" />
-                      )}
-                    </div>
-                    <div>
-                      <div className="text-xs font-semibold leading-tight">TTS-Play</div>
-                      <div className="text-[10px] text-muted-foreground">
-                        {isTtsPlayEnabled
-                          ? "Speak translated subtitles (ON)"
-                          : "Automatic TTS paused (OFF)"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        isTtsPlayEnabled
-                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                          : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                      }`}
-                    >
-                      {isTtsPlayEnabled ? "Enabled" : "Disabled"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveExplanation((prev) => (prev === "tts-play" ? null : "tts-play"));
-                      }}
-                      className="p-1 text-muted-foreground hover:text-foreground"
-                      title="Explain TTS-Play"
-                      aria-label="Explain TTS-Play"
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Explanation Text */}
-                {(activeExplanation === "tts-play" || !isTtsPlayEnabled) && (
-                  <div
-                    data-testid="explanation-tts-play"
-                    className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-emerald-500"
-                  >
-                    <p className="font-medium text-foreground mb-0.5">TTS-Play Explanation:</p>
-                    Automatically pauses the video between subtitle sections to speak enabled
-                    translations via text-to-speech, and resumes video playback once speech
-                    finishes.
-                  </div>
-                )}
-              </div>
-
-              {/* Listening Game Quick Play / Stop */}
-              {(onPlayListeningGame || onStopListeningGame || onToggleListeningGame) && (
-                <div
-                  data-testid="menu-option-listening-game"
-                  role="menuitem"
-                  tabIndex={0}
-                  style={{ touchAction: "manipulation" }}
-                  className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                    isListeningGamePlaying
-                      ? "border-rose-500/70 bg-rose-500/10 text-foreground"
-                      : "border-indigo-500/40 bg-indigo-500/5 hover:border-indigo-500/70 hover:bg-indigo-500/10"
-                  }`}
-                  onClick={handleToggleListeningGameOption}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleToggleListeningGameOption(e);
-                    }
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div
-                        className={`flex h-7 w-7 items-center justify-center rounded-md shrink-0 ${
-                          isListeningGamePlaying
-                            ? "bg-rose-600 text-white"
-                            : "bg-indigo-600 text-white"
-                        }`}
-                      >
-                        {isListeningGamePlaying ? (
-                          <Square className="h-3.5 w-3.5 fill-current" />
-                        ) : (
-                          <Headphones className="h-3.5 w-3.5" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight truncate">
-                          Listening Game
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                            isSetupPaused ? "bg-rose-600 text-white" : "bg-emerald-600 text-white"
+                          }`}
+                        >
+                          {isSetupPaused ? (
+                            <Pause className="h-3.5 w-3.5 fill-current" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 fill-current" />
+                          )}
                         </div>
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          {isListeningGamePlaying
-                            ? `Playing${listeningGameProgressLabel ? ` (${listeningGameProgressLabel})` : ""} — click to stop`
-                            : isListeningGameOpen
-                              ? "Ready — click to play"
-                              : "Open & play Listening Game"}
+                        <div>
+                          <div className="text-xs font-semibold leading-tight">Pause for Setup</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {isSetupPaused
+                              ? "Playback & scrolling frozen (OFF)"
+                              : "Normal playback active (ON)"}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <span
-                      data-testid="floating-listening-game-status-badge"
-                      className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ${
-                        isListeningGamePlaying
-                          ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                          : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
-                      }`}
-                    >
-                      {isListeningGamePlaying ? (
-                        <>
-                          <Square className="h-2.5 w-2.5 fill-current" />
-                          <span>Stop</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-2.5 w-2.5 fill-current" />
-                          <span>Play</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              {/* Option 4: Check Native TTS (Android & Web, No Fallbacks) */}
-              <div
-                data-testid="menu-option-check-native-tts"
-                role="menuitem"
-                tabIndex={0}
-                style={{ touchAction: "manipulation" }}
-                className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
-                  nativeCheckResult?.status === "passed"
-                    ? "border-emerald-500/70 bg-emerald-500/10 text-foreground"
-                    : nativeCheckResult?.status === "failed"
-                      ? "border-rose-500/70 bg-rose-500/10 text-foreground"
-                      : "border-sky-500/40 bg-sky-500/5 hover:border-sky-500/70 hover:bg-sky-500/10"
-                }`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  hasMovedRef.current = false;
-                  setShowNativeTtsChecker((prev) => !prev);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setShowNativeTtsChecker((prev) => !prev);
-                  }
-                }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-white shrink-0">
-                      {isCheckingNativeTts ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : isAndroidNativeTtsAvailable() ? (
-                        <Smartphone className="h-3.5 w-3.5" />
-                      ) : (
-                        <Globe className="h-3.5 w-3.5" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold leading-tight truncate">
-                        Check Native TTS (No Fallbacks)
-                      </div>
-                      <div className="text-[10px] text-muted-foreground truncate">
-                        Test Android &amp; Web native speech directly
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span
-                      data-testid="check-native-tts-status-badge"
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                        isCheckingNativeTts
-                          ? "bg-sky-500/20 text-sky-700 dark:text-sky-300"
-                          : nativeCheckResult?.status === "passed"
-                            ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                            : nativeCheckResult?.status === "failed"
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            isSetupPaused
                               ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
-                              : nativeCheckResult?.status === "unavailable"
-                                ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
-                                : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                      }`}
-                    >
-                      {isCheckingNativeTts
-                        ? "Testing..."
-                        : nativeCheckResult?.status === "passed"
-                          ? "Passed"
-                          : nativeCheckResult?.status === "failed"
-                            ? "Failed"
-                            : nativeCheckResult?.status === "unavailable"
-                              ? "Unavailable"
-                              : showNativeTtsChecker
-                                ? "Open"
-                                : "Check"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowNativeTtsExplanation((prev) => !prev);
-                      }}
-                      className="p-1 text-muted-foreground hover:text-foreground"
-                      title="Explain Check Native TTS"
-                      aria-label="Explain Check Native TTS"
-                    >
-                      <Info className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {showNativeTtsExplanation && (
-                  <div
-                    data-testid="explanation-check-native-tts"
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-sky-500"
-                  >
-                    <p className="font-medium text-foreground mb-0.5">
-                      Native TTS Check (No Fallbacks):
-                    </p>
-                    Directly runs Android TextToSpeech or browser Web Speech API without TTS3,
-                    Google Translate, or the 1800ms early-fallback cancel watchdog, and reports
-                    exact start latency.
-                  </div>
-                )}
-
-                {showNativeTtsChecker && (
-                  <div
-                    data-testid="native-tts-check-panel"
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-2 pt-2 border-t border-border/50 space-y-2 cursor-default"
-                  >
-                    <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                      <span>Language:</span>
-                      <select
-                        data-testid="native-tts-check-lang-select"
-                        aria-label="Native TTS check language"
-                        value={nativeCheckLang}
-                        disabled={isCheckingNativeTts}
-                        onChange={(e) => setNativeCheckLang(e.target.value)}
-                        className="rounded border border-input bg-background px-1.5 py-0.5 text-[11px] font-mono text-foreground"
-                      >
-                        {Array.from(
-                          new Set([
-                            nativeTtsLang || "en",
-                            "en",
-                            "he",
-                            "es",
-                            "it",
-                            "ar",
-                            "ru",
-                            "pt-BR",
-                            "fr",
-                            "de",
-                            "ja",
-                            "ko",
-                            "zh",
-                          ]),
-                        ).map((code) => (
-                          <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="btn-check-native-tts-android"
-                        disabled={isCheckingNativeTts}
-                        onClick={() => void handleRunNativeTtsCheck("android")}
-                        className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-sky-500/40 bg-sky-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
-                        title={
-                          isAndroidNativeTtsAvailable()
-                            ? "Test Android Native TextToSpeech without fallbacks"
-                            : "Check Android Native Shell bridge availability (no fallbacks)"
-                        }
-                      >
-                        {isCheckingNativeTts && activeNativeCheckPlatform === "android" ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Smartphone className="h-3 w-3" />
-                        )}
-                        <span>Android Native</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="btn-check-native-tts-web"
-                        disabled={isCheckingNativeTts}
-                        onClick={() => void handleRunNativeTtsCheck("web")}
-                        className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-indigo-500/40 bg-indigo-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                        title={
-                          isWebSpeechTtsAvailable()
-                            ? "Test Web Speech API (speechSynthesis) without fallbacks"
-                            : "Check Web Speech API availability (no fallbacks)"
-                        }
-                      >
-                        {isCheckingNativeTts && activeNativeCheckPlatform === "web" ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Globe className="h-3 w-3" />
-                        )}
-                        <span>Web Speech</span>
-                      </button>
-
-                      {isCheckingNativeTts && (
+                              : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                          }`}
+                        >
+                          {isSetupPaused ? "Paused" : "Off"}
+                        </span>
                         <button
                           type="button"
-                          data-testid="btn-stop-check-native-tts"
-                          onClick={handleStopNativeTtsCheck}
-                          className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveExplanation((prev) =>
+                              prev === "setup-pause" ? null : "setup-pause",
+                            );
+                          }}
+                          className="p-1 text-muted-foreground hover:text-foreground"
+                          title="Explain Pause for Setup"
+                          aria-label="Explain Pause for Setup"
                         >
-                          <Square className="h-2.5 w-2.5 fill-current" />
-                          <span>Stop</span>
+                          <Info className="h-3.5 w-3.5" />
                         </button>
-                      )}
+                      </div>
                     </div>
 
-                    {isCheckingNativeTts && nativeCheckPhase && (
+                    {/* Explanation Text */}
+                    {(activeExplanation === "setup-pause" || isSetupPaused) && (
                       <div
-                        data-testid="native-tts-check-phase"
-                        className="rounded bg-background/80 border border-border/60 px-2 py-1 text-[10px] font-mono text-muted-foreground"
+                        data-testid="explanation-setup-pause"
+                        className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-rose-500"
                       >
-                        {nativeCheckPhase}
+                        <p className="font-medium text-foreground mb-0.5">
+                          Pause for Setup Explanation:
+                        </p>
+                        Freezes video playback, text-to-speech voice synthesis, and automatic
+                        scrolling to allow configuring languages, parser criteria, and audio
+                        settings without interruption.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Option 2: Auto Scroll */}
+                  <div
+                    data-testid="menu-option-auto-scroll"
+                    role="menuitem"
+                    tabIndex={0}
+                    style={{ touchAction: "manipulation" }}
+                    className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                      isAutoScrollEnabled
+                        ? "border-emerald-500/80 bg-emerald-500/10 text-foreground"
+                        : "border-rose-400/50 bg-rose-500/5 hover:border-rose-400 hover:bg-rose-500/10"
+                    }`}
+                    onClick={handleToggleAutoScrollOption}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleToggleAutoScrollOption(e);
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                            isAutoScrollEnabled
+                              ? "bg-emerald-600 text-white"
+                              : "bg-rose-600 text-white"
+                          }`}
+                        >
+                          <ScrollText className="h-3.5 w-3.5" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold leading-tight">
+                            Auto-Scroll Subtitles
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {isAutoScrollEnabled
+                              ? "Auto-centering active row (ON)"
+                              : "Manual scrolling only (OFF)"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            isAutoScrollEnabled
+                              ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {isAutoScrollEnabled ? "Enabled" : "Disabled"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveExplanation((prev) =>
+                              prev === "auto-scroll" ? null : "auto-scroll",
+                            );
+                          }}
+                          className="p-1 text-muted-foreground hover:text-foreground"
+                          title="Explain Auto-Scroll"
+                          aria-label="Explain Auto-Scroll"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Explanation Text */}
+                    {(activeExplanation === "auto-scroll" || isAutoScrollEnabled) && (
+                      <div
+                        data-testid="explanation-auto-scroll"
+                        className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-emerald-500"
+                      >
+                        <p className="font-medium text-foreground mb-0.5">
+                          Auto-Scroll Subtitles Explanation:
+                        </p>
+                        Automatically centers and scrolls the parallel subtitles table to follow the
+                        active sentence and spoken dialogue during video playback. Automatically
+                        holds for 5 seconds whenever you touch or scroll the screen.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Option 3: TTS-Play */}
+                  <div
+                    data-testid="menu-option-tts-play"
+                    role="menuitem"
+                    tabIndex={0}
+                    style={{ touchAction: "manipulation" }}
+                    className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                      isTtsPlayEnabled
+                        ? "border-emerald-500/80 bg-emerald-500/10 text-foreground"
+                        : "border-rose-400/50 bg-rose-500/5 hover:border-rose-400 hover:bg-rose-500/10"
+                    }`}
+                    onClick={handleToggleTtsPlayOption}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleToggleTtsPlayOption(e);
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div
+                          className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                            isTtsPlayEnabled
+                              ? "bg-emerald-600 text-white"
+                              : "bg-rose-600 text-white"
+                          }`}
+                        >
+                          {isTtsPlayEnabled ? (
+                            <Volume2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <VolumeX className="h-3.5 w-3.5" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold leading-tight">TTS-Play</div>
+                          <div className="text-[10px] text-muted-foreground">
+                            {isTtsPlayEnabled
+                              ? "Speak translated subtitles (ON)"
+                              : "Automatic TTS paused (OFF)"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            isTtsPlayEnabled
+                              ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                          }`}
+                        >
+                          {isTtsPlayEnabled ? "Enabled" : "Disabled"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveExplanation((prev) =>
+                              prev === "tts-play" ? null : "tts-play",
+                            );
+                          }}
+                          className="p-1 text-muted-foreground hover:text-foreground"
+                          title="Explain TTS-Play"
+                          aria-label="Explain TTS-Play"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Explanation Text */}
+                    {(activeExplanation === "tts-play" || !isTtsPlayEnabled) && (
+                      <div
+                        data-testid="explanation-tts-play"
+                        className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-emerald-500"
+                      >
+                        <p className="font-medium text-foreground mb-0.5">TTS-Play Explanation:</p>
+                        Automatically pauses the video between subtitle sections to speak enabled
+                        translations via text-to-speech, and resumes video playback once speech
+                        finishes.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Listening Game Quick Play / Stop */}
+                  {(onPlayListeningGame || onStopListeningGame || onToggleListeningGame) && (
+                    <div
+                      data-testid="menu-option-listening-game"
+                      role="menuitem"
+                      tabIndex={0}
+                      style={{ touchAction: "manipulation" }}
+                      className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                        isListeningGamePlaying
+                          ? "border-rose-500/70 bg-rose-500/10 text-foreground"
+                          : "border-indigo-500/40 bg-indigo-500/5 hover:border-indigo-500/70 hover:bg-indigo-500/10"
+                      }`}
+                      onClick={handleToggleListeningGameOption}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          handleToggleListeningGameOption(e);
+                        }
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={`flex h-7 w-7 items-center justify-center rounded-md shrink-0 ${
+                              isListeningGamePlaying
+                                ? "bg-rose-600 text-white"
+                                : "bg-indigo-600 text-white"
+                            }`}
+                          >
+                            {isListeningGamePlaying ? (
+                              <Square className="h-3.5 w-3.5 fill-current" />
+                            ) : (
+                              <Headphones className="h-3.5 w-3.5" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold leading-tight truncate">
+                              Listening Game
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate">
+                              {isListeningGamePlaying
+                                ? `Playing${listeningGameProgressLabel ? ` (${listeningGameProgressLabel})` : ""} — click to stop`
+                                : isListeningGameOpen
+                                  ? "Ready — click to play"
+                                  : "Open & play Listening Game"}
+                            </div>
+                          </div>
+                        </div>
+
+                        <span
+                          data-testid="floating-listening-game-status-badge"
+                          className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ${
+                            isListeningGamePlaying
+                              ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                              : "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                          }`}
+                        >
+                          {isListeningGamePlaying ? (
+                            <>
+                              <Square className="h-2.5 w-2.5 fill-current" />
+                              <span>Stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="h-2.5 w-2.5 fill-current" />
+                              <span>Play</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Option 4: Check Native TTS (Android & Web, No Fallbacks) */}
+                  <div
+                    data-testid="menu-option-check-native-tts"
+                    role="menuitem"
+                    tabIndex={0}
+                    style={{ touchAction: "manipulation" }}
+                    className={`rounded-lg border p-2.5 transition-colors cursor-pointer ${
+                      nativeCheckResult?.status === "passed"
+                        ? "border-emerald-500/70 bg-emerald-500/10 text-foreground"
+                        : nativeCheckResult?.status === "failed"
+                          ? "border-rose-500/70 bg-rose-500/10 text-foreground"
+                          : "border-sky-500/40 bg-sky-500/5 hover:border-sky-500/70 hover:bg-sky-500/10"
+                    }`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      hasMovedRef.current = false;
+                      setShowNativeTtsChecker((prev) => !prev);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setShowNativeTtsChecker((prev) => !prev);
+                      }
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-white shrink-0">
+                          {isCheckingNativeTts ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : isAndroidNativeTtsAvailable() ? (
+                            <Smartphone className="h-3.5 w-3.5" />
+                          ) : (
+                            <Globe className="h-3.5 w-3.5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold leading-tight truncate">
+                            Check Native TTS (No Fallbacks)
+                          </div>
+                          <div className="text-[10px] text-muted-foreground truncate">
+                            Test Android &amp; Web native speech directly
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          data-testid="check-native-tts-status-badge"
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            isCheckingNativeTts
+                              ? "bg-sky-500/20 text-sky-700 dark:text-sky-300"
+                              : nativeCheckResult?.status === "passed"
+                                ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                                : nativeCheckResult?.status === "failed"
+                                  ? "bg-rose-500/20 text-rose-700 dark:text-rose-300"
+                                  : nativeCheckResult?.status === "unavailable"
+                                    ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                                    : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                          }`}
+                        >
+                          {isCheckingNativeTts
+                            ? "Testing..."
+                            : nativeCheckResult?.status === "passed"
+                              ? "Passed"
+                              : nativeCheckResult?.status === "failed"
+                                ? "Failed"
+                                : nativeCheckResult?.status === "unavailable"
+                                  ? "Unavailable"
+                                  : showNativeTtsChecker
+                                    ? "Open"
+                                    : "Check"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowNativeTtsExplanation((prev) => !prev);
+                          }}
+                          className="p-1 text-muted-foreground hover:text-foreground"
+                          title="Explain Check Native TTS"
+                          aria-label="Explain Check Native TTS"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {showNativeTtsExplanation && (
+                      <div
+                        data-testid="explanation-check-native-tts"
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-2 rounded bg-muted/60 p-2 text-[11px] leading-relaxed text-muted-foreground border-l-2 border-sky-500"
+                      >
+                        <p className="font-medium text-foreground mb-0.5">
+                          Native TTS Check (No Fallbacks):
+                        </p>
+                        Directly runs Android TextToSpeech or browser Web Speech API without TTS3,
+                        Google Translate, or the 1800ms early-fallback cancel watchdog, and reports
+                        exact start latency.
                       </div>
                     )}
 
-                    {nativeCheckResult && (
+                    {showNativeTtsChecker && (
                       <div
-                        data-testid="native-tts-check-result"
-                        data-status={nativeCheckResult.status}
-                        data-platform={nativeCheckResult.platform}
-                        className={`rounded border px-2 py-1.5 text-[10.5px] space-y-1 ${
-                          nativeCheckResult.status === "passed"
-                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-                            : nativeCheckResult.status === "unavailable"
-                              ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
-                              : "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200"
-                        }`}
+                        data-testid="native-tts-check-panel"
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-2 pt-2 border-t border-border/50 space-y-2 cursor-default"
                       >
-                        <div className="font-semibold flex items-center justify-between gap-1">
-                          <span>
-                            {nativeCheckResult.platform === "android"
-                              ? "Android Native TTS"
-                              : "Web Speech TTS"}{" "}
-                            · {nativeCheckResult.status.toUpperCase()}
-                          </span>
-                          <span className="font-mono text-[9.5px] opacity-80">Fallbacks: None</span>
-                        </div>
-                        <div className="leading-snug">{nativeCheckResult.summary}</div>
-                        <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[9.5px] opacity-85">
-                          <span>lang={nativeCheckResult.lang}</span>
-                          {nativeCheckResult.startLatencyMs !== null && (
-                            <span>start={nativeCheckResult.startLatencyMs}ms</span>
-                          )}
-                          <span>total={nativeCheckResult.totalDurationMs}ms</span>
-                          {nativeCheckResult.voicesCount !== null && (
-                            <span>voices={nativeCheckResult.voicesCount}</span>
-                          )}
-                          {nativeCheckResult.androidReadyAtCall !== null && (
-                            <span>readyAtCall={String(nativeCheckResult.androidReadyAtCall)}</span>
-                          )}
-                        </div>
-                        {nativeCheckResult.wouldTriggerEarlyFallback && (
-                          <div
-                            data-testid="native-tts-early-fallback-warning"
-                            className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-1 text-[10px] font-medium text-amber-900 dark:text-amber-200"
+                        <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                          <span>Language:</span>
+                          <select
+                            data-testid="native-tts-check-lang-select"
+                            aria-label="Native TTS check language"
+                            value={nativeCheckLang}
+                            disabled={isCheckingNativeTts}
+                            onChange={(e) => setNativeCheckLang(e.target.value)}
+                            className="rounded border border-input bg-background px-1.5 py-0.5 text-[11px] font-mono text-foreground"
                           >
-                            Early fallback warning: native start exceeded 1800ms (
-                            {nativeCheckResult.startLatencyMs}ms), so normal playback watchdog would
-                            have cancelled native speech early.
+                            {Array.from(
+                              new Set([
+                                nativeTtsLang || "en",
+                                "en",
+                                "he",
+                                "es",
+                                "it",
+                                "ar",
+                                "ru",
+                                "pt-BR",
+                                "fr",
+                                "de",
+                                "ja",
+                                "ko",
+                                "zh",
+                              ]),
+                            ).map((code) => (
+                              <option key={code} value={code}>
+                                {code}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="btn-check-native-tts-android"
+                            disabled={isCheckingNativeTts}
+                            onClick={() => void handleRunNativeTtsCheck("android")}
+                            className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-sky-500/40 bg-sky-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                            title={
+                              isAndroidNativeTtsAvailable()
+                                ? "Test Android Native TextToSpeech without fallbacks"
+                                : "Check Android Native Shell bridge availability (no fallbacks)"
+                            }
+                          >
+                            {isCheckingNativeTts && activeNativeCheckPlatform === "android" ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Smartphone className="h-3 w-3" />
+                            )}
+                            <span>Android Native</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="btn-check-native-tts-web"
+                            disabled={isCheckingNativeTts}
+                            onClick={() => void handleRunNativeTtsCheck("web")}
+                            className="flex-1 min-w-[115px] inline-flex items-center justify-center gap-1 rounded border border-indigo-500/40 bg-indigo-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                            title={
+                              isWebSpeechTtsAvailable()
+                                ? "Test Web Speech API (speechSynthesis) without fallbacks"
+                                : "Check Web Speech API availability (no fallbacks)"
+                            }
+                          >
+                            {isCheckingNativeTts && activeNativeCheckPlatform === "web" ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Globe className="h-3 w-3" />
+                            )}
+                            <span>Web Speech</span>
+                          </button>
+
+                          {isCheckingNativeTts && (
+                            <button
+                              type="button"
+                              data-testid="btn-stop-check-native-tts"
+                              onClick={handleStopNativeTtsCheck}
+                              className="inline-flex items-center gap-1 rounded border border-rose-500/40 bg-rose-600 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-rose-700 cursor-pointer"
+                            >
+                              <Square className="h-2.5 w-2.5 fill-current" />
+                              <span>Stop</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {isCheckingNativeTts && nativeCheckPhase && (
+                          <div
+                            data-testid="native-tts-check-phase"
+                            className="rounded bg-background/80 border border-border/60 px-2 py-1 text-[10px] font-mono text-muted-foreground"
+                          >
+                            {nativeCheckPhase}
+                          </div>
+                        )}
+
+                        {nativeCheckResult && (
+                          <div
+                            data-testid="native-tts-check-result"
+                            data-status={nativeCheckResult.status}
+                            data-platform={nativeCheckResult.platform}
+                            className={`rounded border px-2 py-1.5 text-[10.5px] space-y-1 ${
+                              nativeCheckResult.status === "passed"
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                                : nativeCheckResult.status === "unavailable"
+                                  ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                                  : "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200"
+                            }`}
+                          >
+                            <div className="font-semibold flex items-center justify-between gap-1">
+                              <span>
+                                {nativeCheckResult.platform === "android"
+                                  ? "Android Native TTS"
+                                  : "Web Speech TTS"}{" "}
+                                · {nativeCheckResult.status.toUpperCase()}
+                              </span>
+                              <span className="font-mono text-[9.5px] opacity-80">
+                                Fallbacks: None
+                              </span>
+                            </div>
+                            <div className="leading-snug">{nativeCheckResult.summary}</div>
+                            <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-mono text-[9.5px] opacity-85">
+                              <span>lang={nativeCheckResult.lang}</span>
+                              {nativeCheckResult.startLatencyMs !== null && (
+                                <span>start={nativeCheckResult.startLatencyMs}ms</span>
+                              )}
+                              <span>total={nativeCheckResult.totalDurationMs}ms</span>
+                              {nativeCheckResult.voicesCount !== null && (
+                                <span>voices={nativeCheckResult.voicesCount}</span>
+                              )}
+                              {nativeCheckResult.androidReadyAtCall !== null && (
+                                <span>
+                                  readyAtCall={String(nativeCheckResult.androidReadyAtCall)}
+                                </span>
+                              )}
+                            </div>
+                            {nativeCheckResult.wouldTriggerEarlyFallback && (
+                              <div
+                                data-testid="native-tts-early-fallback-warning"
+                                className="rounded bg-amber-500/20 border border-amber-500/40 px-1.5 py-1 text-[10px] font-medium text-amber-900 dark:text-amber-200"
+                              >
+                                Early fallback warning: native start exceeded 1800ms (
+                                {nativeCheckResult.startLatencyMs}ms), so normal playback watchdog
+                                would have cancelled native speech early.
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
 
-              {/* Option 5: API Keys & Tokens (OpenRouter API Key & TTS-Service Token) */}
-              <div
-                data-testid="floating-menu-credentials-section"
-                className="pt-1.5 border-t border-border/60 space-y-2"
-              >
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
-                  API Keys &amp; Tokens (Click to Update)
-                </div>
-
-                {/* OpenRouter API Key Row */}
-                <div
-                  data-testid="floating-menu-openrouter-item"
-                  className={`rounded-lg border p-2 transition-colors ${
-                    effectiveOpenRouterStatus === "valid"
-                      ? "border-emerald-500/40 bg-emerald-500/5"
-                      : effectiveOpenRouterStatus === "invalid"
-                        ? "border-rose-500/50 bg-rose-500/10"
-                        : "border-amber-500/40 bg-amber-500/5"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    data-testid="floating-menu-openrouter-toggle"
-                    onClick={() =>
-                      setActiveCredentialEditor((prev) =>
-                        prev === "openrouter" ? null : "openrouter",
-                      )
-                    }
-                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                  {/* Option 5: API Keys & Tokens (OpenRouter API Key & TTS-Service Token) */}
+                  <div
+                    data-testid="floating-menu-credentials-section"
+                    className="pt-1.5 border-t border-border/60 space-y-2"
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight truncate">
-                          OpenRouter API Key
-                        </div>
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          Click to update key
-                        </div>
-                      </div>
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-0.5">
+                      API Keys &amp; Tokens (Click to Update)
                     </div>
-                    <span
-                      data-testid="floating-menu-openrouter-badge"
-                      data-status={effectiveOpenRouterStatus}
-                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${getCredentialPillClasses(effectiveOpenRouterStatus)}`}
-                    >
-                      {effectiveOpenRouterStatus === "valid" ? (
-                        <CheckCircle2 className="h-2.5 w-2.5" />
-                      ) : (
-                        <AlertTriangle className="h-2.5 w-2.5" />
-                      )}
-                      <span>{getCredentialBadgeText(effectiveOpenRouterStatus)}</span>
-                    </span>
-                  </button>
 
-                  {activeCredentialEditor === "openrouter" && (
+                    {/* OpenRouter API Key Row */}
                     <div
-                      data-testid="floating-openrouter-editor"
-                      className="mt-2 pt-2 border-t border-border/50 space-y-1.5"
+                      data-testid="floating-menu-openrouter-item"
+                      className={`rounded-lg border p-2 transition-colors ${
+                        effectiveOpenRouterStatus === "valid"
+                          ? "border-emerald-500/40 bg-emerald-500/5"
+                          : effectiveOpenRouterStatus === "invalid"
+                            ? "border-rose-500/50 bg-rose-500/10"
+                            : "border-amber-500/40 bg-amber-500/5"
+                      }`}
                     >
-                      <div className="relative">
-                        <input
-                          type={showOpenRouterSecret ? "text" : "password"}
-                          data-testid="floating-openrouter-key-input"
-                          value={openRouterInput}
-                          onChange={(e) => {
-                            setOpenRouterInput(e.target.value);
-                            setOpenRouterFeedback(null);
-                          }}
-                          placeholder="sk-or-v1-..."
-                          aria-label="OpenRouter API Key"
-                          className="w-full rounded border border-input bg-background px-2 py-1 pr-7 text-[11px] font-mono text-foreground placeholder:text-muted-foreground/60"
-                        />
-                        <button
-                          type="button"
-                          data-testid="floating-openrouter-toggle-visibility"
-                          onClick={() => setShowOpenRouterSecret((s) => !s)}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                          aria-label={showOpenRouterSecret ? "Hide key" : "Show key"}
+                      <button
+                        type="button"
+                        data-testid="floating-menu-openrouter-toggle"
+                        onClick={() =>
+                          setActiveCredentialEditor((prev) =>
+                            prev === "openrouter" ? null : "openrouter",
+                          )
+                        }
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <KeyRound className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold leading-tight truncate">
+                              OpenRouter API Key
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate">
+                              Click to update key
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          data-testid="floating-menu-openrouter-badge"
+                          data-status={effectiveOpenRouterStatus}
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${getCredentialPillClasses(effectiveOpenRouterStatus)}`}
                         >
-                          {showOpenRouterSecret ? (
-                            <EyeOff className="h-3 w-3" />
+                          {effectiveOpenRouterStatus === "valid" ? (
+                            <CheckCircle2 className="h-2.5 w-2.5" />
                           ) : (
-                            <Eye className="h-3 w-3" />
+                            <AlertTriangle className="h-2.5 w-2.5" />
                           )}
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="floating-openrouter-save-btn"
-                          onClick={handleSaveOpenRouter}
-                          className="rounded bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="floating-openrouter-verify-btn"
-                          disabled={isVerifyingOpenRouter}
-                          onClick={handleVerifyOpenRouter}
-                          className="inline-flex items-center gap-1 rounded border border-input bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
-                        >
-                          {isVerifyingOpenRouter && (
-                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                          )}
-                          <span>Verify</span>
-                        </button>
-                        {openRouterInput && (
-                          <button
-                            type="button"
-                            data-testid="floating-openrouter-clear-btn"
-                            onClick={handleClearOpenRouter}
-                            className="rounded border border-input bg-background px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        )}
-                        {onOpenOpenRouterSettings && (
-                          <button
-                            type="button"
-                            data-testid="floating-openrouter-full-settings-btn"
-                            onClick={() => {
-                              setIsOpen(false);
-                              onOpenOpenRouterSettings();
-                            }}
-                            className="ml-auto inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline cursor-pointer"
-                          >
-                            <span>Full Settings</span>
-                            <ExternalLink className="h-2.5 w-2.5" />
-                          </button>
-                        )}
-                      </div>
-                      {(openRouterFeedback || credentialSnapshot.openRouter.lastError) && (
+                          <span>{getCredentialBadgeText(effectiveOpenRouterStatus)}</span>
+                        </span>
+                      </button>
+
+                      {activeCredentialEditor === "openrouter" && (
                         <div
-                          data-testid="floating-openrouter-feedback"
-                          className={`rounded px-2 py-1 text-[10px] ${
-                            openRouterFeedback?.ok
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                          }`}
+                          data-testid="floating-openrouter-editor"
+                          className="mt-2 pt-2 border-t border-border/50 space-y-1.5"
                         >
-                          {openRouterFeedback?.message || credentialSnapshot.openRouter.lastError}
+                          <div className="relative">
+                            <input
+                              type={showOpenRouterSecret ? "text" : "password"}
+                              data-testid="floating-openrouter-key-input"
+                              value={openRouterInput}
+                              onChange={(e) => {
+                                setOpenRouterInput(e.target.value);
+                                setOpenRouterFeedback(null);
+                              }}
+                              placeholder="sk-or-v1-..."
+                              aria-label="OpenRouter API Key"
+                              className="w-full rounded border border-input bg-background px-2 py-1 pr-7 text-[11px] font-mono text-foreground placeholder:text-muted-foreground/60"
+                            />
+                            <button
+                              type="button"
+                              data-testid="floating-openrouter-toggle-visibility"
+                              onClick={() => setShowOpenRouterSecret((s) => !s)}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                              aria-label={showOpenRouterSecret ? "Hide key" : "Show key"}
+                            >
+                              {showOpenRouterSecret ? (
+                                <EyeOff className="h-3 w-3" />
+                              ) : (
+                                <Eye className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid="floating-openrouter-save-btn"
+                              onClick={handleSaveOpenRouter}
+                              className="rounded bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="floating-openrouter-verify-btn"
+                              disabled={isVerifyingOpenRouter}
+                              onClick={handleVerifyOpenRouter}
+                              className="inline-flex items-center gap-1 rounded border border-input bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
+                            >
+                              {isVerifyingOpenRouter && (
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                              )}
+                              <span>Verify</span>
+                            </button>
+                            {openRouterInput && (
+                              <button
+                                type="button"
+                                data-testid="floating-openrouter-clear-btn"
+                                onClick={handleClearOpenRouter}
+                                className="rounded border border-input bg-background px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                            {onOpenOpenRouterSettings && (
+                              <button
+                                type="button"
+                                data-testid="floating-openrouter-full-settings-btn"
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  onOpenOpenRouterSettings();
+                                }}
+                                className="ml-auto inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline cursor-pointer"
+                              >
+                                <span>Full Settings</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </button>
+                            )}
+                          </div>
+                          {(openRouterFeedback || credentialSnapshot.openRouter.lastError) && (
+                            <div
+                              data-testid="floating-openrouter-feedback"
+                              className={`rounded px-2 py-1 text-[10px] ${
+                                openRouterFeedback?.ok
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                              }`}
+                            >
+                              {openRouterFeedback?.message ||
+                                credentialSnapshot.openRouter.lastError}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
+
+                    {/* TTS-Service Token Row */}
+                    <div
+                      data-testid="floating-menu-tts-token-item"
+                      className={`rounded-lg border p-2 transition-colors ${
+                        effectiveTtsTokenStatus === "valid"
+                          ? "border-emerald-500/40 bg-emerald-500/5"
+                          : effectiveTtsTokenStatus === "invalid"
+                            ? "border-rose-500/50 bg-rose-500/10"
+                            : "border-amber-500/40 bg-amber-500/5"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        data-testid="floating-menu-tts-token-toggle"
+                        onClick={() =>
+                          setActiveCredentialEditor((prev) =>
+                            prev === "tts-token" ? null : "tts-token",
+                          )
+                        }
+                        className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Volume2 className="h-3.5 w-3.5 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold leading-tight truncate">
+                              TTS-Service Token
+                            </div>
+                            <div className="text-[10px] text-muted-foreground truncate">
+                              Click to update token
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          data-testid="floating-menu-tts-token-badge"
+                          data-status={effectiveTtsTokenStatus}
+                          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${getCredentialPillClasses(effectiveTtsTokenStatus)}`}
+                        >
+                          {effectiveTtsTokenStatus === "valid" ? (
+                            <CheckCircle2 className="h-2.5 w-2.5" />
+                          ) : (
+                            <AlertTriangle className="h-2.5 w-2.5" />
+                          )}
+                          <span>{getCredentialBadgeText(effectiveTtsTokenStatus)}</span>
+                        </span>
+                      </button>
+
+                      {activeCredentialEditor === "tts-token" && (
+                        <div
+                          data-testid="floating-tts-token-editor"
+                          className="mt-2 pt-2 border-t border-border/50 space-y-1.5"
+                        >
+                          <div className="relative">
+                            <input
+                              type={showTtsTokenSecret ? "text" : "password"}
+                              data-testid="floating-tts-token-input"
+                              value={ttsTokenInput}
+                              onChange={(e) => {
+                                setTtsTokenInput(e.target.value);
+                                setTtsTokenFeedback(null);
+                              }}
+                              placeholder="spk_... or Bearer spk_..."
+                              aria-label="TTS-Service Token"
+                              className="w-full rounded border border-input bg-background px-2 py-1 pr-7 text-[11px] font-mono text-foreground placeholder:text-muted-foreground/60"
+                            />
+                            <button
+                              type="button"
+                              data-testid="floating-tts-token-toggle-visibility"
+                              onClick={() => setShowTtsTokenSecret((s) => !s)}
+                              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                              aria-label={showTtsTokenSecret ? "Hide token" : "Show token"}
+                            >
+                              {showTtsTokenSecret ? (
+                                <EyeOff className="h-3 w-3" />
+                              ) : (
+                                <Eye className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              data-testid="floating-tts-token-save-btn"
+                              onClick={handleSaveTtsToken}
+                              className="rounded bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="floating-tts-token-verify-btn"
+                              disabled={isVerifyingTtsToken}
+                              onClick={handleVerifyTtsToken}
+                              className="inline-flex items-center gap-1 rounded border border-input bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
+                            >
+                              {isVerifyingTtsToken && (
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                              )}
+                              <span>Verify</span>
+                            </button>
+                            {ttsTokenInput && (
+                              <button
+                                type="button"
+                                data-testid="floating-tts-token-clear-btn"
+                                onClick={handleClearTtsToken}
+                                className="rounded border border-input bg-background px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                            {onOpenTtsServiceSettings && (
+                              <button
+                                type="button"
+                                data-testid="floating-tts-token-full-settings-btn"
+                                onClick={() => {
+                                  setIsOpen(false);
+                                  onOpenTtsServiceSettings();
+                                }}
+                                className="ml-auto inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline cursor-pointer"
+                              >
+                                <span>Full Settings</span>
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </button>
+                            )}
+                          </div>
+                          {(ttsTokenFeedback || credentialSnapshot.ttsToken.lastError) && (
+                            <div
+                              data-testid="floating-tts-token-feedback"
+                              className={`rounded px-2 py-1 text-[10px] ${
+                                ttsTokenFeedback?.ok
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                              }`}
+                            >
+                              {ttsTokenFeedback?.message || credentialSnapshot.ttsToken.lastError}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                {/* TTS-Service Token Row */}
-                <div
-                  data-testid="floating-menu-tts-token-item"
-                  className={`rounded-lg border p-2 transition-colors ${
-                    effectiveTtsTokenStatus === "valid"
-                      ? "border-emerald-500/40 bg-emerald-500/5"
-                      : effectiveTtsTokenStatus === "invalid"
-                        ? "border-rose-500/50 bg-rose-500/10"
-                        : "border-amber-500/40 bg-amber-500/5"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    data-testid="floating-menu-tts-token-toggle"
-                    onClick={() =>
-                      setActiveCredentialEditor((prev) =>
-                        prev === "tts-token" ? null : "tts-token",
-                      )
-                    }
-                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Volume2 className="h-3.5 w-3.5 text-primary shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight truncate">
-                          TTS-Service Token
-                        </div>
-                        <div className="text-[10px] text-muted-foreground truncate">
-                          Click to update token
-                        </div>
-                      </div>
-                    </div>
-                    <span
-                      data-testid="floating-menu-tts-token-badge"
-                      data-status={effectiveTtsTokenStatus}
-                      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-bold shrink-0 ${getCredentialPillClasses(effectiveTtsTokenStatus)}`}
-                    >
-                      {effectiveTtsTokenStatus === "valid" ? (
-                        <CheckCircle2 className="h-2.5 w-2.5" />
-                      ) : (
-                        <AlertTriangle className="h-2.5 w-2.5" />
-                      )}
-                      <span>{getCredentialBadgeText(effectiveTtsTokenStatus)}</span>
-                    </span>
-                  </button>
-
-                  {activeCredentialEditor === "tts-token" && (
-                    <div
-                      data-testid="floating-tts-token-editor"
-                      className="mt-2 pt-2 border-t border-border/50 space-y-1.5"
-                    >
-                      <div className="relative">
-                        <input
-                          type={showTtsTokenSecret ? "text" : "password"}
-                          data-testid="floating-tts-token-input"
-                          value={ttsTokenInput}
-                          onChange={(e) => {
-                            setTtsTokenInput(e.target.value);
-                            setTtsTokenFeedback(null);
-                          }}
-                          placeholder="spk_... or Bearer spk_..."
-                          aria-label="TTS-Service Token"
-                          className="w-full rounded border border-input bg-background px-2 py-1 pr-7 text-[11px] font-mono text-foreground placeholder:text-muted-foreground/60"
-                        />
-                        <button
-                          type="button"
-                          data-testid="floating-tts-token-toggle-visibility"
-                          onClick={() => setShowTtsTokenSecret((s) => !s)}
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                          aria-label={showTtsTokenSecret ? "Hide token" : "Show token"}
-                        >
-                          {showTtsTokenSecret ? (
-                            <EyeOff className="h-3 w-3" />
-                          ) : (
-                            <Eye className="h-3 w-3" />
-                          )}
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="floating-tts-token-save-btn"
-                          onClick={handleSaveTtsToken}
-                          className="rounded bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="floating-tts-token-verify-btn"
-                          disabled={isVerifyingTtsToken}
-                          onClick={handleVerifyTtsToken}
-                          className="inline-flex items-center gap-1 rounded border border-input bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
-                        >
-                          {isVerifyingTtsToken && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
-                          <span>Verify</span>
-                        </button>
-                        {ttsTokenInput && (
-                          <button
-                            type="button"
-                            data-testid="floating-tts-token-clear-btn"
-                            onClick={handleClearTtsToken}
-                            className="rounded border border-input bg-background px-2 py-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer"
-                          >
-                            Clear
-                          </button>
-                        )}
-                        {onOpenTtsServiceSettings && (
-                          <button
-                            type="button"
-                            data-testid="floating-tts-token-full-settings-btn"
-                            onClick={() => {
-                              setIsOpen(false);
-                              onOpenTtsServiceSettings();
-                            }}
-                            className="ml-auto inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline cursor-pointer"
-                          >
-                            <span>Full Settings</span>
-                            <ExternalLink className="h-2.5 w-2.5" />
-                          </button>
-                        )}
-                      </div>
-                      {(ttsTokenFeedback || credentialSnapshot.ttsToken.lastError) && (
-                        <div
-                          data-testid="floating-tts-token-feedback"
-                          className={`rounded px-2 py-1 text-[10px] ${
-                            ttsTokenFeedback?.ok
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                          }`}
-                        >
-                          {ttsTokenFeedback?.message || credentialSnapshot.ttsToken.lastError}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                {/* Footer Guidance */}
+                <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>Drag handle to reposition anywhere</span>
+                  <span className="flex items-center gap-1 font-medium">
+                    {activeOptionsCount > 0 ? (
+                      <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+                    ) : (
+                      <XCircle className="h-3 w-3 text-muted-foreground" />
+                    )}
+                    {activeOptionsCount > 0 ? `${activeOptionsCount} Active` : "Inactive"}
+                  </span>
                 </div>
               </div>
-            </div>
-
-            {/* Footer Guidance */}
-            <div className="mt-2.5 pt-2 border-t border-border/50 flex items-center justify-between text-[10px] text-muted-foreground">
-              <span>Drag handle to reposition anywhere</span>
-              <span className="flex items-center gap-1 font-medium">
-                {activeOptionsCount > 0 ? (
-                  <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                ) : (
-                  <XCircle className="h-3 w-3 text-muted-foreground" />
-                )}
-                {activeOptionsCount > 0 ? `${activeOptionsCount} Active` : "Inactive"}
-              </span>
-            </div>
-          </div>
-        )}
+            );
+          })()}
       </div>
     );
   },

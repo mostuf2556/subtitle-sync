@@ -1,5 +1,18 @@
 # Done tasks
 
+### Task 478: Prompt 238 Chapter 2 — Fix Android Portrait Viewport Clipping & Ensure All Elements Visible Without Rotation (`v2.1.147`)
+
+- **Prompt**:
+  ```
+  2. on android not all elements are presented on the screen. some elements are viewable only when the screen is rotated
+  ```
+- **Root Causes Diagnosed & Fixed**:
+  - `src/routes/index.tsx`: Header Action Toolbar Cluster (`554px`), Header Title / `h1`, `#top-tabs-nav`, Theme Switcher, Stage 2 `#stage-2-table-navigation`, Stage 3 `video-display-controls` (`justify-end` without `flex-wrap` shoving `video-fullscreen-toggle-btn` and `toggle-alternative-player-view-btn` to `-219px` left), `#stage-3-navigation-bar`, Android video form, and `SwitchableDefaultSubtitlesBar` `min-w-[260px]` caused portrait horizontal overflow & clipped buttons until rotating to landscape. Updated containers with `flex-wrap`, `min-w-0`, `w-full sm:w-auto`, and `justify-start sm:justify-end`.
+  - `src/components/AccentPaletteSelector.tsx`, `src/components/shared/LearningGoalsFiltersPanel.tsx`, `src/components/TtsFallbackOrderSwitch.tsx`, `src/components/WordBalloonLearningView.tsx`: Added `flex-wrap` / `min-w-0` / `max-w-full` / `w-full sm:w-auto` so palette swatches, `#learning-goals-max-words-section` (`10 words` badge), `#tts-fallback-order-select`, and `balloon-next-sentence-btn` stay completely visible on portrait screens.
+  - `src/components/FloatingDraggablePauseButton.tsx`: Computed viewport-clamped `left` offset and dynamic `maxHeight` on `floating-menu-dropdown` so opening Floating Controls from any portrait horizontal/vertical position stays strictly inside `[8px, viewportWidth - 8px]` and never overflows off screen.
+  - `scripts/verify-android-portrait-elements-visible.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `docs/files.md`: Added & registered `test:android-portrait-elements-visible`, bumped & synced `v2.1.147` (`code 20247`).
+- **Verification**: `npm run test:android-portrait-elements-visible` (portrait `360x800` & `390x844` Stages 1–5 + Floating Menu + Validation Modal + landscape rotation + desktop `1280x800` Playwright E2E), `npm run test:tts-languages-validation-popup`, `npm run test:android-menus-responsiveness`, `npm run test:same-components-parity-policy`, `npm run test:agents-all` (24/24), `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `npm run check-version` (`2.1.147`, `code 20247`), `npx tsc --noEmit` (0 errors), changed-file ESLint (0 errors), `compile_applet`, and `lint_applet`. `git` attempted and logged in `docs/git.md` (skipped: no `.git` repository).
+
 ### Task 476: Prompt 237 — Learning Goals Word Translation: Pronounce Word Before Translations (`v2.1.145`)
 
 - **Prompt**:
@@ -12523,6 +12536,18 @@
   - Changed-file ESLint (`src/utils/nativeTtsDiagnostic.ts`, `src/components/FloatingDraggablePauseButton.tsx`, `src/components/FloatingDraggablePauseButton.stories.tsx`, `scripts/verify-native-tts-menu-check.ts`) — PASS (0 errors; 1 pre-existing `react-refresh/only-export-components` warning)
   - `compile_applet` (`npm run build`) — PASS
   - `lint_applet` (`npm run lint`) — fails only on pre-existing untouched `src/routes/index.tsx:1537` (`prettier/prettier`) and line `7608` (`react-hooks/exhaustive-deps`).
+
+### Task 477 (Prompt 238 Ch. 1): Enhanced 1-Click Selected Languages TTS Validation Popup & Android External App Launcher (`v2.1.146`)
+- **Changes**:
+  - Extended `AndroidNativeBridge` in `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt` with `checkTtsLanguagesAvailability(langsJson)`, `openTtsSettings()` (`com.android.settings.TTS_SETTINGS` with fallbacks), and `openExternalTtsApp(packageName)` (`ACTION_INSTALL_TTS_DATA`, active engine / `com.google.android.tts`, Play Store fallback); added `<queries>` declarations in `AndroidManifest.xml` and interface types in `src/types.ts`.
+  - Created `src/utils/selectedLanguageTtsValidator.ts` collecting selected base, primary, target, and spoken languages, running 1-click Android/Web voice & engine checks (`scanSelectedLanguagesTts`), returning clear per-language pass/warning/missing-data/unsupported/error diagnostics + tailored fix instructions + Android external app launch helpers (`launchAndroidTtsSettings`, `launchAndroidExternalTtsApp`), while keeping `src/utils/nativeTtsDiagnostic.ts` free of fallback URLs.
+  - Created `src/components/TtsLanguageValidationModal.tsx` and Storybook story `src/components/TtsLanguageValidationModal.stories.tsx`, wired `#header-tts-validation-button` (`TTS Check`) and `<TtsLanguageValidationModal>` (with optional-chained `getLastObservedTimedTextUrl?.()` hardening and Android back-button dismissal) in `src/routes/index.tsx`.
+  - Bumped & synced `v2.1.146` (`code 20246`), added `scripts/verify-tts-languages-validation-popup.ts` (`test:tts-languages-validation-popup`), and inventoried files in `docs/files.md`.
+- **Verification**:
+  - `npm run test:tts-languages-validation-popup` — PASS (source/Kotlin/manifest contracts, Android & Web unit scans + external launchers, and live Chromium E2E header trigger -> 1-click scan -> per-language missing/ready cards & fixes -> Android external TTS app/settings launcher)
+  - `npm run test:native-tts-menu-check`, `npm run test:mainactivity-scope`, `npm run test:android-menus-responsiveness`, `npm run test:same-components-parity-policy` — PASS
+  - `npx tsc --noEmit`, changed-file ESLint (`selectedLanguageTtsValidator.ts`, `TtsLanguageValidationModal.tsx`, `TtsLanguageValidationModal.stories.tsx`, `verify-tts-languages-validation-popup.ts`) — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
 
 
 

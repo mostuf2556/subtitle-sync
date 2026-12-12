@@ -183,6 +183,8 @@ import {
 import { ShareStateModal } from "@/components/ShareStateModal";
 import { VideoMetadataModal } from "@/components/VideoMetadataModal";
 import { SettingsBackupModal } from "@/components/SettingsBackupModal";
+import { TtsLanguageValidationModal } from "@/components/TtsLanguageValidationModal";
+import type { TtsLanguageScanReport } from "@/utils/selectedLanguageTtsValidator";
 import {
   translateSentencesAhead,
   getStoredOnDemandTranslation,
@@ -1543,8 +1545,7 @@ function executeSingleSpeech(
         const armStartWatchdog = (overrideMs?: number) => {
           clearStartWatchdog();
           if (!canFallbackToTts3) return;
-          const watchdogMs =
-            overrideMs ?? (fallbackOrder === "tts3_native" ? 1200 : 1800);
+          const watchdogMs = overrideMs ?? (fallbackOrder === "tts3_native" ? 1200 : 1800);
           startWatchdogTimer = setTimeout(() => {
             if (typeof window !== "undefined" && "speechSynthesis" in window) {
               if (window.speechSynthesis?.speaking) {
@@ -3049,6 +3050,8 @@ function Index() {
   const [actionLogsOpen, setActionLogsOpen] = useState(false);
   const [apkModalOpen, setApkModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [ttsValidationModalOpen, setTtsValidationModalOpen] = useState(false);
+  const [ttsScanReport, setTtsScanReport] = useState<TtsLanguageScanReport | null>(null);
   const [isSettingsBackupModalOpen, setIsSettingsBackupModalOpen] = useState(false);
   const [settingsBackupModalTab, setSettingsBackupModalTab] = useState<"export" | "import">(
     "export",
@@ -4986,7 +4989,7 @@ function Index() {
 
     setOpenPanels((prev) => (prev.subtitles ? prev : { ...prev, subtitles: true }));
     const shell = nativeShell();
-    const captured = shell?.getLastObservedTimedTextUrl();
+    const captured = shell?.getLastObservedTimedTextUrl?.();
     if (!captured || (tracks && Object.keys(tracks).length > 0)) return;
 
     setObservedUrl(captured);
@@ -5028,7 +5031,7 @@ function Index() {
   const handleRecheckCaptions = useCallback(() => {
     logInterception("User clicked Re-check Captions from Critical Alert", { videoId });
     const shell = nativeShell();
-    const captured = shell?.getLastObservedTimedTextUrl();
+    const captured = shell?.getLastObservedTimedTextUrl?.();
     if (captured && (!videoId || timedTextVideoId(captured) === videoId)) {
       setObservedUrl(captured);
       setDefaultCaptionsLoaded(true);
@@ -6183,6 +6186,10 @@ function Index() {
         setShareModalOpen(false);
         return true;
       }
+      if (ttsValidationModalOpen) {
+        setTtsValidationModalOpen(false);
+        return true;
+      }
       return false;
     };
 
@@ -6202,6 +6209,10 @@ function Index() {
       }
       if (shareModalOpen) {
         setShareModalOpen(false);
+        return;
+      }
+      if (ttsValidationModalOpen) {
+        setTtsValidationModalOpen(false);
         return;
       }
 
@@ -6249,7 +6260,7 @@ function Index() {
       delete (window as Window & { __handleAndroidBack?: () => boolean }).__handleAndroidBack;
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [networkInspectorOpen, actionLogsOpen, apkModalOpen, shareModalOpen]);
+  }, [networkInspectorOpen, actionLogsOpen, apkModalOpen, shareModalOpen, ttsValidationModalOpen]);
 
   // Two-way synchronization: App State -> Route URL
   useEffect(() => {
@@ -6277,7 +6288,7 @@ function Index() {
       "Waiting for YouTube captions. Play the video and enable captions if necessary.",
     );
     const shell = nativeShell();
-    const captured = shell?.getLastObservedTimedTextUrl();
+    const captured = shell?.getLastObservedTimedTextUrl?.();
     if (captured && (!videoId || timedTextVideoId(captured) === videoId)) {
       setObservedUrl(captured);
       setDefaultCaptionsLoaded(true);
@@ -10029,14 +10040,14 @@ function Index() {
         className="sticky top-0 z-40 flex flex-wrap items-center gap-3 sm:gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 py-3 sm:px-6 shadow-2xs transition-colors"
         data-app-hydrated={isHydrated ? "true" : undefined}
       >
-        <div className="mr-auto flex flex-col gap-1 max-w-3xl">
+        <div className="mr-auto flex flex-col gap-1 min-w-0 max-w-full sm:max-w-3xl">
           <div className="flex items-baseline gap-2.5 flex-wrap">
             <span className="text-xs font-semibold uppercase tracking-wider text-primary/80">
               Parallel Subtitles
             </span>
             <span className="text-muted-foreground/40 text-xs">·</span>
             <h1
-              className="font-display text-lg sm:text-xl font-bold tracking-tight text-foreground truncate max-w-xl"
+              className="font-display text-lg sm:text-xl font-bold tracking-tight text-foreground truncate max-w-full sm:max-w-xl"
               data-testid="top-screen-video-title"
               title={topScreenTitle}
             >
@@ -10205,7 +10216,7 @@ function Index() {
           <div
             id="top-tabs-nav"
             data-testid="top-tabs-nav"
-            className="flex items-center rounded-lg border border-border bg-card p-1 shadow-sm"
+            className="flex flex-wrap max-w-full items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
             role="tablist"
             aria-label="App Navigation Tabs"
           >
@@ -10285,7 +10296,7 @@ function Index() {
 
         {/* Theme Selector Segmented Control with Icons */}
         <div
-          className="flex items-center gap-0.5 rounded-lg border border-border bg-card p-1 shadow-2xs"
+          className="flex flex-wrap max-w-full items-center gap-0.5 rounded-lg border border-border bg-card p-1 shadow-2xs"
           aria-label="Color theme"
         >
           {(
@@ -10328,7 +10339,7 @@ function Index() {
         />
 
         {/* Action Toolbar Cluster */}
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs">
+        <div className="flex flex-wrap max-w-full items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs">
           {isDeveloperMode && debugMode && !isAndroid && (
             <Button
               id="open-network-inspector-button"
@@ -10489,6 +10500,25 @@ function Index() {
           >
             <Settings className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Settings</span>
+          </Button>
+          <Button
+            id="header-tts-validation-button"
+            data-testid="header-tts-validation-button"
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => setTtsValidationModalOpen(true)}
+            className="h-7 px-2 sm:px-2.5 text-xs gap-1.5 border border-sky-500/30 hover:bg-sky-500/10 text-sky-700 dark:text-sky-300 font-medium"
+            data-control-category="daily-usage"
+            title="Scan all selected languages in 1 click for TTS voice readiness and Android setup fixes"
+          >
+            <Volume2 className="h-3.5 w-3.5 text-sky-500" />
+            <span>TTS Check</span>
+            {ttsScanReport && ttsScanReport.summary.needsAttention > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.2 text-[10px] font-mono font-bold text-amber-600 dark:text-amber-300">
+                {ttsScanReport.summary.needsAttention}
+              </span>
+            )}
           </Button>
           <Button
             id="open-share-modal-button"
@@ -10763,7 +10793,7 @@ function Index() {
                       onRefreshApiTracks={handleRefreshYouTubeApiTracks}
                       isRefreshingApiTracks={isRefreshingApiTracks}
                       switchingApiTrackId={switchingApiTrackId}
-                      className="flex-1 min-w-[260px]"
+                      className="flex-1 min-w-0 w-full sm:min-w-[260px]"
                     />
                     <LanguageRatioCompositionSelector
                       activeCompositionId={activeRatioCompositionId}
@@ -11590,7 +11620,7 @@ function Index() {
                             >
                               {isAndroid && (
                                 <form
-                                  className="flex gap-2 p-3"
+                                  className="flex flex-wrap gap-2 p-3"
                                   onSubmit={(event) => {
                                     event.preventDefault();
                                     const id = parseVideoId(videoInput);
@@ -11890,7 +11920,7 @@ function Index() {
                                   onRefreshApiTracks={handleRefreshYouTubeApiTracks}
                                   isRefreshingApiTracks={isRefreshingApiTracks}
                                   switchingApiTrackId={switchingApiTrackId}
-                                  className="flex-1 min-w-[260px]"
+                                  className="flex-1 min-w-0 w-full sm:min-w-[260px]"
                                 />
                                 <LanguageRatioCompositionSelector
                                   activeCompositionId={activeRatioCompositionId}
@@ -11903,7 +11933,7 @@ function Index() {
                               </div>
                               <div
                                 data-testid="video-display-controls"
-                                className="flex justify-end gap-2 border-t border-border bg-card/80 px-3 py-2"
+                                className="flex flex-wrap justify-start sm:justify-end gap-2 border-t border-border bg-card/80 px-3 py-2"
                               >
                                 <Button
                                   type="button"
@@ -12238,7 +12268,7 @@ function Index() {
                                 <div
                                   id="stage-3-navigation-bar"
                                   data-testid="stage-3-navigation-bar"
-                                  className="mx-3 my-2 pt-2 border-t border-border flex items-center justify-between gap-2.5"
+                                  className="mx-3 my-2 pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2.5"
                                 >
                                   <Button
                                     id="stage-3-back-to-subtitles-btn"
@@ -14507,7 +14537,8 @@ function Index() {
                                                 : "hidden"
                                             }
                                           >
-                                            {(stage2AddFavoriteFilter.trim() || showStage2AddList) && (
+                                            {(stage2AddFavoriteFilter.trim() ||
+                                              showStage2AddList) && (
                                               <>
                                                 {stage2FilteredAddCatalog.length === 0 ? (
                                                   <span className="text-[11px] text-muted-foreground px-2 py-1 italic">
@@ -16707,7 +16738,7 @@ function Index() {
                               <div
                                 id="stage-2-table-navigation"
                                 data-testid="stage-2-table-navigation"
-                                className="flex items-center justify-between pt-2 border-t border-border mt-3"
+                                className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border mt-3"
                               >
                                 <Button
                                   type="button"
@@ -16858,6 +16889,23 @@ function Index() {
           openRouterApiKey={getOpenRouterApiKeySetting()}
           ttsProvider={lovableTtsProviderState}
           isAndroid={isAndroid}
+        />
+      )}
+      {ttsValidationModalOpen && (
+        <TtsLanguageValidationModal
+          open={ttsValidationModalOpen}
+          onOpenChange={setTtsValidationModalOpen}
+          baseLanguage={baseLanguage || "en"}
+          primaryTtsLang={primaryTtsLang}
+          targetLanguages={targetLanguages}
+          spokenLanguages={spoken}
+          rates={rates}
+          voiceSelections={voiceSelections}
+          blacklistedLanguages={ttsBlacklist}
+          isAndroid={isAndroid}
+          useAlternativeTts={useAlternativeTtsState}
+          alternativeTtsMode={alternativeTtsModeState}
+          onReportUpdated={setTtsScanReport}
         />
       )}
       {isSettingsBackupModalOpen && (

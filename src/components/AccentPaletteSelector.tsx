@@ -1,14 +1,7 @@
 import React from "react";
 
 export type AccentPaletteId =
-  | "default"
-  | "rainbow"
-  | "duolingo"
-  | "ocean"
-  | "emerald"
-  | "sunset"
-  | "violet"
-  | "rose";
+  "default" | "rainbow" | "duolingo" | "ocean" | "emerald" | "sunset" | "violet" | "rose";
 
 export interface AccentPaletteOption {
   id: AccentPaletteId;
@@ -118,11 +111,11 @@ export const AccentPaletteSelector: React.FC<AccentPaletteSelectorProps> = ({
   return (
     <div
       data-testid="accent-palette-selector"
-      className="flex items-center gap-1.5 rounded-lg p-[1.5px] bg-gradient-to-r from-red-500/80 via-amber-400/80 via-emerald-400/80 via-sky-500/80 to-violet-500/80 shadow-2xs"
+      className="flex max-w-full items-center gap-1.5 rounded-lg p-[1.5px] bg-gradient-to-r from-red-500/80 via-amber-400/80 via-emerald-400/80 via-sky-500/80 to-violet-500/80 shadow-2xs"
       aria-label="Accent color palette"
     >
-      <div className="flex items-center gap-1.5 rounded-[7px] bg-card/95 px-1.5 py-1">
-        <div className="flex items-center gap-1">
+      <div className="flex flex-wrap max-w-full items-center gap-1.5 rounded-[7px] bg-card/95 px-1.5 py-1">
+        <div className="flex flex-wrap items-center gap-1">
           {ACCENT_PALETTE_OPTIONS.map((opt) => {
             const isSelected = accent === opt.id;
             return (

@@ -158,6 +158,9 @@ declare global {
       speak?: (text: string, lang: string, rate: number, utteranceId: string) => boolean;
       stopSpeaking?: () => void;
       isSpeaking?: () => boolean;
+      checkTtsLanguagesAvailability?: (langsJson: string) => string;
+      openTtsSettings?: () => boolean;
+      openExternalTtsApp?: (packageName?: string) => boolean;
       getLastObservedTimedTextUrl?: () => string;
       setLastObservedTimedTextUrl?: (url: string) => void;
       fetchTranslatedCaptions?: (targetLang: string, format: string) => string;

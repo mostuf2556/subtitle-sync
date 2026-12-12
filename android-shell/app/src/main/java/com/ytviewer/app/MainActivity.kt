@@ -1288,6 +1288,258 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             return textToSpeech?.isSpeaking ?: false
         }
 
+        private fun normalizeTtsLanguageKey(code: String): String {
+            val clean = code.trim().replace("_", "-").lowercase()
+            val base = clean.split("-")[0]
+            return when (base) {
+                "iw" -> "he"
+                "in" -> "id"
+                "ji" -> "yi"
+                else -> base
+            }
+        }
+
+        @JavascriptInterface
+        fun checkTtsLanguagesAvailability(langsJson: String): String {
+            val out = org.json.JSONObject()
+            val languagesObj = org.json.JSONObject()
+            val enginesArr = org.json.JSONArray()
+            val tts = textToSpeech
+            val ready = isTtsReady && tts != null
+            out.put("ready", ready)
+
+            val defaultEnginePkg = try {
+                tts?.defaultEngine ?: "com.google.android.tts"
+            } catch (ignored: Exception) {
+                "com.google.android.tts"
+            }
+            out.put("defaultEngine", defaultEnginePkg)
+
+            var defaultEngineLabel = defaultEnginePkg
+            try {
+                val engineList = tts?.engines
+                if (engineList != null) {
+                    for (engine in engineList) {
+                        val eObj = org.json.JSONObject()
+                        eObj.put("name", engine.name ?: "")
+                        eObj.put("label", engine.label ?: engine.name ?: "")
+                        enginesArr.put(eObj)
+                        if (engine.name == defaultEnginePkg && !engine.label.isNullOrBlank()) {
+                            defaultEngineLabel = engine.label
+                        }
+                    }
+                }
+            } catch (ignored: Exception) {}
+            out.put("defaultEngineLabel", defaultEngineLabel)
+            out.put("engines", enginesArr)
+
+            val parsedLangs = mutableListOf<String>()
+            try {
+                val trimmed = langsJson.trim()
+                if (trimmed.startsWith("[")) {
+                    val arr = org.json.JSONArray(trimmed)
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optString(i).trim()
+                        if (item.isNotEmpty() && !parsedLangs.contains(item)) {
+                            parsedLangs.add(item)
+                        }
+                    }
+                } else if (trimmed.isNotEmpty()) {
+                    trimmed.split(",").forEach { part ->
+                        val item = part.trim()
+                        if (item.isNotEmpty() && !parsedLangs.contains(item)) {
+                            parsedLangs.add(item)
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed parsing langsJson for TTS availability check: ${e.message}")
+            }
+
+            val allVoices = try {
+                tts?.voices?.toList() ?: emptyList()
+            } catch (ignored: Exception) {
+                emptyList()
+            }
+
+            for (rawCode in parsedLangs) {
+                val langObj = org.json.JSONObject()
+                langObj.put("code", rawCode)
+                if (!ready || tts == null) {
+                    langObj.put("status", "not_ready")
+                    langObj.put("availabilityCode", -99)
+                    langObj.put("localeTag", resolveTtsLocale(rawCode).toLanguageTag())
+                    langObj.put("hasVoice", false)
+                    langObj.put("voicesCount", 0)
+                    langObj.put("localVoicesCount", 0)
+                    langObj.put("networkVoicesCount", 0)
+                    langObj.put("voiceNames", org.json.JSONArray())
+                    languagesObj.put(rawCode, langObj)
+                    continue
+                }
+
+                val cleanLang = rawCode.trim().replace("_", "-")
+                val candidateLocales = mutableListOf<Locale>()
+                candidateLocales.add(resolveTtsLocale(rawCode))
+                if (cleanLang.lowercase().startsWith("he") || cleanLang.lowercase().startsWith("iw")) {
+                    candidateLocales.add(Locale("iw", "IL"))
+                    candidateLocales.add(Locale("he", "IL"))
+                    candidateLocales.add(Locale("he"))
+                } else if (cleanLang.lowercase().startsWith("id") || cleanLang.lowercase().startsWith("in")) {
+                    candidateLocales.add(Locale("in", "ID"))
+                    candidateLocales.add(Locale("id", "ID"))
+                } else if (cleanLang.contains("-")) {
+                    candidateLocales.add(Locale(cleanLang.split("-")[0]))
+                }
+
+                var bestAvailability = TextToSpeech.LANG_NOT_SUPPORTED
+                var bestLocale = candidateLocales.first()
+                for (loc in candidateLocales) {
+                    val codeRes = try {
+                        tts.isLanguageAvailable(loc)
+                    } catch (ignored: Exception) {
+                        TextToSpeech.LANG_NOT_SUPPORTED
+                    }
+                    if (codeRes > bestAvailability) {
+                        bestAvailability = codeRes
+                        bestLocale = loc
+                    }
+                    if (codeRes >= TextToSpeech.LANG_COUNTRY_AVAILABLE) {
+                        break
+                    }
+                }
+
+                val targetKey = normalizeTtsLanguageKey(rawCode)
+                val matchingVoices = allVoices.filter { v ->
+                    val vLang = v.locale?.language ?: ""
+                    normalizeTtsLanguageKey(vLang) == targetKey
+                }
+                val voiceNamesArr = org.json.JSONArray()
+                var localCount = 0
+                var networkCount = 0
+                for (v in matchingVoices) {
+                    voiceNamesArr.put(v.name ?: v.locale?.displayName ?: "voice")
+                    if (v.isNetworkConnectionRequired) {
+                        networkCount += 1
+                    } else {
+                        localCount += 1
+                    }
+                }
+
+                val statusStr = when {
+                    bestAvailability >= TextToSpeech.LANG_AVAILABLE -> "available"
+                    bestAvailability == TextToSpeech.LANG_MISSING_DATA -> "missing_data"
+                    else -> "not_supported"
+                }
+                langObj.put("status", statusStr)
+                langObj.put("availabilityCode", bestAvailability)
+                langObj.put("localeTag", bestLocale.toLanguageTag())
+                langObj.put("hasVoice", matchingVoices.isNotEmpty() || bestAvailability >= TextToSpeech.LANG_AVAILABLE)
+                langObj.put("voicesCount", matchingVoices.size)
+                langObj.put("localVoicesCount", localCount)
+                langObj.put("networkVoicesCount", networkCount)
+                langObj.put("voiceNames", voiceNamesArr)
+                languagesObj.put(rawCode, langObj)
+            }
+
+            out.put("languages", languagesObj)
+            return out.toString()
+        }
+
+        @JavascriptInterface
+        fun openTtsSettings(): Boolean {
+            val candidates = listOf(
+                Intent("com.android.settings.TTS_SETTINGS"),
+                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                Intent(android.provider.Settings.ACTION_SETTINGS)
+            )
+            for (intent in candidates) {
+                try {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(intent)
+                    return true
+                } catch (e: Exception) {
+                    Log.w(TAG, "Unable to open TTS settings candidate ${intent.action}: ${e.message}")
+                }
+            }
+            return false
+        }
+
+        @JavascriptInterface
+        fun openExternalTtsApp(packageName: String = ""): Boolean {
+            val requestedPkg = packageName.trim()
+            val defaultEnginePkg = try {
+                textToSpeech?.defaultEngine?.takeIf { it.isNotBlank() } ?: "com.google.android.tts"
+            } catch (ignored: Exception) {
+                "com.google.android.tts"
+            }
+            val targetPkg = if (requestedPkg.isNotEmpty() && requestedPkg != "install_tts_data") {
+                requestedPkg
+            } else {
+                defaultEnginePkg
+            }
+
+            val installPackageIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
+                setPackage(targetPkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val installGenericIntent = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val launchEngineIntent = try {
+                context.packageManager.getLaunchIntentForPackage(targetPkg)?.apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } catch (ignored: Exception) {
+                null
+            }
+            val settingsFallbackIntent = Intent("com.android.settings.TTS_SETTINGS").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val marketIntent = Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.parse("market://details?id=$targetPkg")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val playWebIntent = Intent(
+                Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://play.google.com/store/apps/details?id=$targetPkg")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+
+            val orderedIntents = if (requestedPkg == "install_tts_data") {
+                listOfNotNull(
+                    installPackageIntent,
+                    installGenericIntent,
+                    settingsFallbackIntent,
+                    launchEngineIntent,
+                    marketIntent,
+                    playWebIntent
+                )
+            } else {
+                listOfNotNull(
+                    launchEngineIntent,
+                    installPackageIntent,
+                    settingsFallbackIntent,
+                    marketIntent,
+                    playWebIntent
+                )
+            }
+
+            for (intent in orderedIntents) {
+                try {
+                    context.startActivity(intent)
+                    Log.i(TAG, "Opened external TTS setup target via ${intent.action ?: intent.component} (pkg=$targetPkg)")
+                    return true
+                } catch (e: Exception) {
+                    Log.w(TAG, "Candidate TTS launch failed (${intent.action}): ${e.message}")
+                }
+            }
+            return false
+        }
+
         @JavascriptInterface
         fun getLastObservedTimedTextUrl(): String {
             return lastObservedTimedTextUrl ?: ""
