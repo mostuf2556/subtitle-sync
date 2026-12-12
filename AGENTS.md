@@ -110,6 +110,6 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-the word translation language is currently default to the subtitles source language. allow to override it
+go on
 ```
 

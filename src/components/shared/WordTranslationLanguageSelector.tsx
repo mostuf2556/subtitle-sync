@@ -98,9 +98,7 @@ export const WordTranslationLanguageSelector: React.FC<WordTranslationLanguageSe
     <div
       data-testid={`${testIdPrefix}-container`}
       className={`flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs ${
-        isOverridden
-          ? "border-amber-500/50 bg-amber-500/10"
-          : "border-border/70 bg-background/80"
+        isOverridden ? "border-amber-500/50 bg-amber-500/10" : "border-border/70 bg-background/80"
       } ${className}`}
     >
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">

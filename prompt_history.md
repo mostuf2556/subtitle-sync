@@ -2958,3 +2958,8 @@ learning goals - when translation is of a word (not sentence) - it should pronou
 ```
 the word translation language is currently default to the subtitles source language. allow to override it
 ```
+
+### Prompt 240: Resume & Finalize Task 479
+```
+go on
+```

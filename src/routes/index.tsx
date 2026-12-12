@@ -8488,7 +8488,10 @@ function Index() {
                   fallbackSourceSentenceText.trim().length > 0 &&
                   subtitlesSourceLang.toLowerCase() !== effectiveBaseLang.toLowerCase()
                 ) {
-                  prepickedFallbackWord = pickWordFromSentence(fallbackSourceSentenceText, strategy);
+                  prepickedFallbackWord = pickWordFromSentence(
+                    fallbackSourceSentenceText,
+                    strategy,
+                  );
                   if (prepickedFallbackWord) {
                     rowPickedFallbackWordsByStrategy.set(strategy, prepickedFallbackWord);
                   }
