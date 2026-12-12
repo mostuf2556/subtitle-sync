@@ -110,8 +110,6 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-1. tts validation for selected languges - inhence implementation. allow to scan all langs in 1 click. trigger should be on the header menu using a button click. it should open a popup. the scan should result with clear result per each language and it should suggest how to fix it and open the relevant external app which is relevant for setup tts on android.
-
-2. on android not all elements are presented on the screen. some elements are viewable only when the screen is rotated
+the word translation language is currently default to the subtitles source language. allow to override it
 ```
 

@@ -171,6 +171,12 @@ export interface ResolveZeroKnowledgeWordTranslationOptions {
   strategy?: PickWordStrategy;
   /** Optional pre-picked base word so multiple word-mode languages on the same row share one word */
   prepickedBaseWord?: string;
+  /** Optional fallback subtitle sentence (e.g. subtitles source track) when the overridden baseLang track is absent */
+  fallbackBaseSentence?: string;
+  /** Language code of fallbackBaseSentence */
+  fallbackBaseLang?: string;
+  /** Optional pre-picked word from fallbackBaseSentence so multiple targets share the same source concept */
+  prepickedFallbackWord?: string;
   /** Optional translation callback (defaults to cached getWordTranslation) */
   translateFn?: WordTranslationFn;
 }
@@ -209,6 +215,9 @@ export async function resolveZeroKnowledgeWordTranslation(
     targetLang,
     strategy = "longest",
     prepickedBaseWord,
+    fallbackBaseSentence,
+    fallbackBaseLang,
+    prepickedFallbackWord,
     translateFn = getWordTranslation,
   } = options;
 
@@ -295,6 +304,50 @@ export async function resolveZeroKnowledgeWordTranslation(
       targetLang: effectiveTargetLang,
       shouldSpeakSourceFirst: true,
     };
+  }
+
+  // No direct base sentence text in overridden baseLang: try resolving from fallbackBaseSentence (subtitles source track)
+  const cleanFallbackSentence = (fallbackBaseSentence || "").trim();
+  const effectiveFallbackLang = fallbackBaseLang?.trim() || "";
+  const normFallback = effectiveFallbackLang ? normalizeLanguage(effectiveFallbackLang) : "";
+  if (cleanFallbackSentence && effectiveFallbackLang && normFallback !== normBase) {
+    const pickedFallback = (
+      prepickedFallbackWord?.trim() || pickWordFromSentence(cleanFallbackSentence, strategy)
+    ).trim();
+    if (pickedFallback) {
+      const translatedBaseFromFallback = await safeTranslate(
+        pickedFallback,
+        effectiveFallbackLang,
+        effectiveBaseLang,
+      );
+      if (translatedBaseFromFallback) {
+        if (normTarget === normFallback) {
+          return {
+            sourceWord: translatedBaseFromFallback,
+            sourceLang: effectiveBaseLang,
+            translatedWord: pickedFallback,
+            targetLang: effectiveTargetLang,
+            shouldSpeakSourceFirst: true,
+          };
+        }
+        const targetFromTranslatedBase = await safeTranslate(
+          translatedBaseFromFallback,
+          effectiveBaseLang,
+          effectiveTargetLang,
+        );
+        const targetWord =
+          targetFromTranslatedBase ||
+          (await safeTranslate(pickedFallback, effectiveFallbackLang, effectiveTargetLang)) ||
+          (targetSentence?.trim() ? pickWordFromSentence(targetSentence, strategy).trim() : "");
+        return {
+          sourceWord: translatedBaseFromFallback,
+          sourceLang: effectiveBaseLang,
+          translatedWord: targetWord,
+          targetLang: effectiveTargetLang,
+          shouldSpeakSourceFirst: true,
+        };
+      }
+    }
   }
 
   // No base sentence text available: pick from target sentence and back-translate so base word speaks first

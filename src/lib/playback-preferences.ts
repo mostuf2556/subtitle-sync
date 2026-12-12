@@ -71,6 +71,7 @@ const KEYS = {
   languageOrder: "yt_language_order_v1",
   shownLanguages: "yt_shown_languages_v1",
   spokenLanguages: "yt_spoken_languages_v1",
+  wordTranslationLanguage: "yt_word_translation_language_v1",
 } as const;
 
 const memoryStorage = new Map<string, string>();
@@ -1518,3 +1519,77 @@ export function setCriteriaMatchActionPreference(action: CriteriaMatchAction): v
     // ignore
   }
 }
+
+export const WORD_TRANSLATION_LANGUAGE_EVENT = "yt_word_translation_language_changed";
+
+/**
+ * Returns the user's overridden word translation language code, or "" when defaulting
+ * to the subtitles source language.
+ */
+export function getWordTranslationLanguagePreference(): string {
+  const s = getStorage();
+  try {
+    const raw = s.getItem(KEYS.wordTranslationLanguage);
+    if (!raw) return "";
+    const trimmed = extractLanguageCodeString(raw);
+    if (!trimmed || trimmed.toLowerCase() === "auto" || trimmed.toLowerCase() === "default") {
+      return "";
+    }
+    return trimmed;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Sets or resets the word translation language override.
+ * Pass empty string, null, undefined, or "auto" to reset back to the subtitles source default.
+ */
+export function setWordTranslationLanguagePreference(langCode?: unknown): void {
+  const s = getStorage();
+  const rawCode = extractLanguageCodeString(langCode);
+  const cleaned =
+    !rawCode || rawCode.toLowerCase() === "auto" || rawCode.toLowerCase() === "default"
+      ? ""
+      : rawCode;
+  try {
+    if (!cleaned) {
+      s.removeItem?.(KEYS.wordTranslationLanguage);
+      if (typeof s.removeItem !== "function") {
+        s.setItem(KEYS.wordTranslationLanguage, "");
+      }
+    } else {
+      s.setItem(KEYS.wordTranslationLanguage, cleaned);
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(WORD_TRANSLATION_LANGUAGE_EVENT, {
+          detail: { langCode: cleaned },
+        }),
+      );
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Resolves the active word translation language, defaulting to the subtitles source language
+ * when no explicit override is set.
+ */
+export function resolveEffectiveWordTranslationLanguage(
+  subtitlesSourceLang?: string | null,
+  overrideLang?: string | null,
+): string {
+  const cleanOverride = extractLanguageCodeString(overrideLang ?? getWordTranslationLanguagePreference());
+  if (
+    cleanOverride &&
+    cleanOverride.toLowerCase() !== "auto" &&
+    cleanOverride.toLowerCase() !== "default"
+  ) {
+    return cleanOverride;
+  }
+  const cleanSource = extractLanguageCodeString(subtitlesSourceLang);
+  return cleanSource || "en";
+}
+

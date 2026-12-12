@@ -336,6 +336,7 @@ import {
   DEFAULT_SIMPLE_PARSER_CONFIG,
 } from "@/utils/newSubtitlesParser";
 import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceModeSettingsPanel";
+import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
 import { PerformanceLevelGraphWidget } from "@/components/PerformanceLevelGraphWidget";
 import { applySavedVisualPerfFlags } from "@/utils/performanceTelemetry";
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
@@ -425,8 +426,12 @@ import {
   setPickWordStrategy,
   getAllPerLanguagePickWordStrategies,
   setAllPerLanguagePickWordStrategies,
+  getWordTranslationLanguagePreference,
+  setWordTranslationLanguagePreference,
+  resolveEffectiveWordTranslationLanguage,
   ZERO_KNOWLEDGE_EVENT,
   PICK_WORD_STRATEGY_EVENT,
+  WORD_TRANSLATION_LANGUAGE_EVENT,
   getSectionOrderPreference,
   saveSectionOrderPreference,
   saveTtsLanguageOrdersPreference,
@@ -2757,6 +2762,9 @@ function Index() {
   const [pickWordStrategyState, setPickWordStrategyState] = useState<PickWordStrategy>(() =>
     typeof window !== "undefined" ? getPickWordStrategy() : "longest",
   );
+  const [wordTranslationLang, setWordTranslationLang] = useState<string>(() =>
+    typeof window !== "undefined" ? getWordTranslationLanguagePreference() : "",
+  );
 
   useEffect(() => {
     const handleZkUpdate = () => {
@@ -2765,11 +2773,18 @@ function Index() {
     const handleStrategyUpdate = () => {
       setPickWordStrategyState(getPickWordStrategy());
     };
+    const handleWordLangUpdate = () => {
+      setWordTranslationLang(getWordTranslationLanguagePreference());
+    };
     window.addEventListener(ZERO_KNOWLEDGE_EVENT, handleZkUpdate);
     window.addEventListener(PICK_WORD_STRATEGY_EVENT, handleStrategyUpdate);
+    window.addEventListener(WORD_TRANSLATION_LANGUAGE_EVENT, handleWordLangUpdate);
+    window.addEventListener("yt:settings-imported", handleWordLangUpdate);
     return () => {
       window.removeEventListener(ZERO_KNOWLEDGE_EVENT, handleZkUpdate);
       window.removeEventListener(PICK_WORD_STRATEGY_EVENT, handleStrategyUpdate);
+      window.removeEventListener(WORD_TRANSLATION_LANGUAGE_EVENT, handleWordLangUpdate);
+      window.removeEventListener("yt:settings-imported", handleWordLangUpdate);
     };
   }, []);
 
@@ -2784,11 +2799,21 @@ function Index() {
     setPickWordStrategyState(strategy);
   }, []);
 
+  const handleSetWordTranslationLang = useCallback((langCode: string) => {
+    setWordTranslationLanguagePreference(langCode);
+    const resolved = getWordTranslationLanguagePreference();
+    setWordTranslationLang(resolved);
+    logStateMachineAction("WORD_TRANSLATION_LANGUAGE_CHANGED", {
+      wordTranslationLanguage: resolved || "auto",
+    });
+  }, []);
+
   const historyContextRef = useRef<{
     videoId: string;
     videoTitle: string;
     videoTimeSec: number;
     baseLanguage: string;
+    wordTranslationLanguage: string;
     activeRow: number;
     rows: Row[];
   }>({
@@ -2796,6 +2821,7 @@ function Index() {
     videoTitle: videoId || "",
     videoTimeSec: 0,
     baseLanguage: baseLanguage || "en",
+    wordTranslationLanguage: wordTranslationLang || "",
     activeRow: -1,
     rows: [],
   });
@@ -2825,14 +2851,21 @@ function Index() {
       if (isZeroKnowledge) {
         void (async () => {
           const strategy = getPickWordStrategy(lang);
-          const effectiveBaseLang = ctx.baseLanguage || baseLanguage || "en";
+          const subtitlesSourceLang = ctx.baseLanguage || baseLanguage || "en";
+          const effectiveBaseLang = resolveEffectiveWordTranslationLanguage(
+            subtitlesSourceLang,
+            ctx.wordTranslationLanguage ?? wordTranslationLang,
+          );
           const rowBaseSentence = rowObj?.texts?.[effectiveBaseLang] || "";
+          const fallbackSourceSentence = rowObj?.texts?.[subtitlesSourceLang] || "";
           const resolvedPair = await resolveZeroKnowledgeWordTranslation({
             baseSentence: rowBaseSentence,
             targetSentence: text,
             baseLang: effectiveBaseLang,
             targetLang: lang,
             strategy,
+            fallbackBaseSentence: fallbackSourceSentence,
+            fallbackBaseLang: subtitlesSourceLang,
             translateFn: getWordTranslation,
           });
           const { utterances } = buildWordTranslationUtterances(resolvedPair, null);
@@ -2841,7 +2874,7 @@ function Index() {
             videoTitle: ctx.videoTitle,
             videoTimeSec,
             rowIndex: effectiveRowIdx,
-            sentence: rowBaseSentence || baseSentence,
+            sentence: rowBaseSentence || fallbackSourceSentence || baseSentence,
             playedText: formatWordTranslationHistoryText(resolvedPair) || text,
             spokenLang: lang,
             baseLang: effectiveBaseLang,
@@ -2883,7 +2916,7 @@ function Index() {
         void speak(text, lang, rate, voice, -1, () => {}, vol);
       }
     },
-    [rates, voiceSelections, baseLanguage, isAndroid, ttsVolumes],
+    [rates, voiceSelections, baseLanguage, wordTranslationLang, isAndroid, ttsVolumes],
   );
 
   const applyCriteriaNow = useCallback(
@@ -3875,6 +3908,11 @@ function Index() {
         setAllPerLanguagePickWordStrategies(comp.perLanguagePickWordStrategies);
       }
 
+      if (comp.wordTranslationLanguage !== undefined) {
+        setWordTranslationLanguagePreference(comp.wordTranslationLanguage);
+        setWordTranslationLang(getWordTranslationLanguagePreference());
+      }
+
       if (videoId) {
         saveVideoSettings(
           videoId,
@@ -3929,6 +3967,7 @@ function Index() {
           languageSkipIncomplete,
           shown,
           spoken,
+          wordTranslationLanguage: wordTranslationLang,
         });
         saveLanguageOrderPreference(languageOrder);
         saveShownLanguagesPreference(shown);
@@ -3964,6 +4003,7 @@ function Index() {
       languageSkipIncomplete,
       shown,
       spoken,
+      wordTranslationLang,
     ],
   );
 
@@ -4005,6 +4045,10 @@ function Index() {
           languageSkipIncomplete: updates.languageSkipIncomplete ?? languageSkipIncomplete,
           shown: updates.shown ?? shown,
           spoken: updates.spoken ?? spoken,
+          wordTranslationLanguage:
+            updates.wordTranslationLanguage !== undefined
+              ? updates.wordTranslationLanguage
+              : wordTranslationLang,
         };
         const updated = updateRatioComposition(id, payload);
         if (updated) {
@@ -4040,6 +4084,7 @@ function Index() {
       languageSkipIncomplete,
       shown,
       spoken,
+      wordTranslationLang,
     ],
   );
 
@@ -7066,6 +7111,11 @@ function Index() {
         zeroKnowledgeLanguages: Object.entries(zeroKnowledgeMap || {})
           .filter(([, v]) => v)
           .map(([k]) => k),
+        wordTranslationLanguage: wordTranslationLang || "",
+        effectiveWordTranslationLanguage: resolveEffectiveWordTranslationLanguage(
+          baseLanguage,
+          wordTranslationLang,
+        ),
         isAudioTrackMode: audioTrackMode,
         ttsConfig: {
           isTtsPlayEnabled,
@@ -7106,6 +7156,7 @@ function Index() {
     speakingRow,
     speakingLang,
     zeroKnowledgeMap,
+    wordTranslationLang,
     audioTrackMode,
     isTtsPlayEnabled,
     pauseMode,
@@ -7178,6 +7229,7 @@ function Index() {
     isSetupPaused,
     isTtsPlayEnabled,
     baseLanguage,
+    wordTranslationLanguage: wordTranslationLang,
     ttsBlacklist,
     ttsVolumes,
   });
@@ -7196,6 +7248,7 @@ function Index() {
     isSetupPaused,
     isTtsPlayEnabled,
     baseLanguage,
+    wordTranslationLanguage: wordTranslationLang,
     ttsBlacklist,
     ttsVolumes,
   };
@@ -7429,6 +7482,7 @@ function Index() {
     videoTitle: topScreenTitle || videoId || "",
     videoTimeSec: playbackCurrentTime || 0,
     baseLanguage: baseLanguage || "en",
+    wordTranslationLanguage: wordTranslationLang || "",
     activeRow: active,
     rows,
   };
@@ -8329,6 +8383,7 @@ function Index() {
         voiceSelections,
         audioTrackMode: isAudioTrackMode,
         baseLanguage: currentBaseLanguage,
+        wordTranslationLanguage: currentWordTranslationLanguage,
         ttsBlacklist: currentTtsBlacklist,
       } = st.current;
       const effectivePrimary = currentPrimaryTtsLang || spoken[0] || "";
@@ -8357,6 +8412,7 @@ function Index() {
       });
       try {
         const rowPickedBaseWordsByStrategy = new Map<PickWordStrategy, string>();
+        const rowPickedFallbackWordsByStrategy = new Map<PickWordStrategy, string>();
         let lastSpokenWordSource: string | null = null;
         for (const l of langs) {
           if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
@@ -8411,13 +8467,30 @@ function Index() {
               const isZeroKnowledge = getZeroKnowledgeInLang(l.code);
               if (isZeroKnowledge) {
                 const strategy = getPickWordStrategy(l.code);
-                const effectiveBaseLang = currentBaseLanguage || "en";
+                const subtitlesSourceLang = currentBaseLanguage || "en";
+                const effectiveBaseLang = resolveEffectiveWordTranslationLanguage(
+                  subtitlesSourceLang,
+                  currentWordTranslationLanguage,
+                );
                 const baseSentenceText = rows[rowIdx]?.texts?.[effectiveBaseLang] ?? "";
+                const fallbackSourceSentenceText = rows[rowIdx]?.texts?.[subtitlesSourceLang] ?? "";
                 let prepickedBaseWord = rowPickedBaseWordsByStrategy.get(strategy);
                 if (!prepickedBaseWord && baseSentenceText.trim().length > 0) {
                   prepickedBaseWord = pickWordFromSentence(baseSentenceText, strategy);
                   if (prepickedBaseWord) {
                     rowPickedBaseWordsByStrategy.set(strategy, prepickedBaseWord);
+                  }
+                }
+                let prepickedFallbackWord = rowPickedFallbackWordsByStrategy.get(strategy);
+                if (
+                  !prepickedBaseWord &&
+                  !prepickedFallbackWord &&
+                  fallbackSourceSentenceText.trim().length > 0 &&
+                  subtitlesSourceLang.toLowerCase() !== effectiveBaseLang.toLowerCase()
+                ) {
+                  prepickedFallbackWord = pickWordFromSentence(fallbackSourceSentenceText, strategy);
+                  if (prepickedFallbackWord) {
+                    rowPickedFallbackWordsByStrategy.set(strategy, prepickedFallbackWord);
                   }
                 }
                 const resolvedPair = await resolveZeroKnowledgeWordTranslation({
@@ -8427,6 +8500,9 @@ function Index() {
                   targetLang: l.code,
                   strategy,
                   prepickedBaseWord,
+                  fallbackBaseSentence: fallbackSourceSentenceText,
+                  fallbackBaseLang: subtitlesSourceLang,
+                  prepickedFallbackWord,
                   translateFn: getWordTranslation,
                 });
                 if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
@@ -8457,7 +8533,7 @@ function Index() {
                   videoTitle: historyContextRef.current.videoTitle,
                   videoTimeSec: p?.getCurrentTime?.() ?? (rows[rowIdx]?.start ?? 0) / 1000,
                   rowIndex: rowIdx,
-                  sentence: baseSentenceText || rawText,
+                  sentence: baseSentenceText || fallbackSourceSentenceText || rawText,
                   playedText: formatWordTranslationHistoryText(resolvedPair) || rawText,
                   spokenLang: l.code,
                   baseLang: effectiveBaseLang,
@@ -10977,6 +11053,10 @@ function Index() {
                 onOrderChange={handleTtsLanguageOrderChange}
                 onDefaultOrderChange={handleSectionOrderChange}
                 onMoveLanguage={moveLanguage}
+                subtitlesBaseLang={baseLanguage}
+                subtitlesBaseLangName={baseLanguageName}
+                wordTranslationLanguage={wordTranslationLang}
+                onWordTranslationLanguageChange={handleSetWordTranslationLang}
               />
             }
             onSwitchToAdvanced={() => handleWorkflowModeChange("expert")}
@@ -12867,7 +12947,7 @@ function Index() {
                                     default language before pronouncing its translation(s).
                                   </p>
                                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-border/50">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                       <span className="text-xs font-medium text-foreground">
                                         Pick Word Strategy:
                                       </span>
@@ -12888,6 +12968,28 @@ function Index() {
                                         <option value="random">Random word</option>
                                       </select>
                                     </div>
+                                    <WordTranslationLanguageSelector
+                                      value={wordTranslationLang}
+                                      subtitlesBaseLang={baseLanguage}
+                                      subtitlesBaseLangName={baseLanguageName}
+                                      prioritizedLanguages={Array.from(
+                                        new Set(
+                                          [baseLanguage, primaryTtsLang, ...targetLanguages].filter(
+                                            (code): code is string => Boolean(code),
+                                          ),
+                                        ),
+                                      ).map((code) => ({
+                                        code,
+                                        name:
+                                          LANGS.find((l) => l.code === code)?.name ||
+                                          SUPPORTED_LANGUAGES_CATALOG.find((l) => l.code === code)
+                                            ?.name ||
+                                          code.toUpperCase(),
+                                      }))}
+                                      onChange={handleSetWordTranslationLang}
+                                      testIdPrefix="settings-word-translation-lang"
+                                      className="w-full"
+                                    />
                                   </div>
                                   <div className="pt-1 space-y-1.5">
                                     <span className="text-[11px] font-medium text-muted-foreground block">
@@ -15115,6 +15217,24 @@ function Index() {
                                                 data-testid="stage-2-ingredient-sentence-word-section"
                                                 className="space-y-1.5"
                                               >
+                                                <WordTranslationLanguageSelector
+                                                  value={wordTranslationLang}
+                                                  subtitlesBaseLang={baseLanguage}
+                                                  subtitlesBaseLangName={baseLanguageName}
+                                                  prioritizedLanguages={orderedLearningCodes.map(
+                                                    (code) => ({
+                                                      code,
+                                                      name:
+                                                        LANGS.find((l) => l.code === code)?.name ||
+                                                        SUPPORTED_LANGUAGES_CATALOG.find(
+                                                          (l) => l.code === code,
+                                                        )?.name ||
+                                                        code.toUpperCase(),
+                                                    }),
+                                                  )}
+                                                  onChange={handleSetWordTranslationLang}
+                                                  testIdPrefix="word-translation-lang"
+                                                />
                                                 <div className="flex flex-col space-y-1">
                                                   {orderedLearningCodes.map((langCode, idx) => {
                                                     const meta =

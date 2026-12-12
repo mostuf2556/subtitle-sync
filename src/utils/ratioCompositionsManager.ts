@@ -27,6 +27,7 @@ export interface LearningProfileConfig {
   languageSkipIncomplete?: Record<string, boolean>;
   shown?: string[];
   spoken?: string[];
+  wordTranslationLanguage?: string;
 }
 
 export interface LanguageRatioComposition {
@@ -55,6 +56,7 @@ export interface LanguageRatioComposition {
   languageSkipIncomplete?: Record<string, boolean>;
   shown?: string[];
   spoken?: string[];
+  wordTranslationLanguage?: string;
 }
 
 export const RATIO_COMPOSITIONS_STORAGE_KEY = "yt_language_ratio_compositions_v1";
@@ -183,6 +185,7 @@ export function saveRatioComposition(
       : undefined,
     shown: dedupeStringList(profileConfig?.shown),
     spoken: dedupeStringList(profileConfig?.spoken),
+    wordTranslationLanguage: profileConfig?.wordTranslationLanguage,
   };
 
   const s = getCompositionsStorage();
@@ -280,6 +283,10 @@ export function updateRatioComposition(
           : existing.languageSkipIncomplete,
       shown: updates.shown !== undefined ? dedupeStringList(updates.shown) : existing.shown,
       spoken: updates.spoken !== undefined ? dedupeStringList(updates.spoken) : existing.spoken,
+      wordTranslationLanguage:
+        updates.wordTranslationLanguage !== undefined
+          ? updates.wordTranslationLanguage
+          : existing.wordTranslationLanguage,
     };
 
     list[index] = updated;

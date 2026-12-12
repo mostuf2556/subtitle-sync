@@ -9,10 +9,15 @@ import {
   toggleZeroKnowledgeInLang,
   getPickWordStrategy,
   setPickWordStrategy,
+  getBaseLanguagePreference,
+  getWordTranslationLanguagePreference,
+  setWordTranslationLanguagePreference,
   ZERO_KNOWLEDGE_EVENT,
   PICK_WORD_STRATEGY_EVENT,
+  WORD_TRANSLATION_LANGUAGE_EVENT,
   type PickWordStrategy,
 } from "@/lib/playback-preferences";
+import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
 import {
   VideoPlaybackPrecedenceBar,
   getVideoBarIndex,
@@ -45,6 +50,10 @@ interface PerLanguageTtsPreferencesProps {
   onDefaultOrderChange?: (order: SectionOrder) => void;
   onVoiceChange: (languageCode: string, voiceURI: string) => void;
   onMoveLanguage?: (languageCode: string, direction: -1 | 1) => void;
+  subtitlesBaseLang?: string;
+  subtitlesBaseLangName?: string;
+  wordTranslationLanguage?: string;
+  onWordTranslationLanguageChange?: (languageCode: string) => void;
 }
 
 const ratioPresets = [1, 2, 3, 4, 5, 7, 10, 15, 20];
@@ -67,6 +76,10 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
   onDefaultOrderChange,
   onVoiceChange,
   onMoveLanguage,
+  subtitlesBaseLang,
+  subtitlesBaseLangName,
+  wordTranslationLanguage,
+  onWordTranslationLanguageChange,
 }) => {
   const effectivePrimary = primaryLang || languages[0]?.code || "";
   const primaryLangObj = languages.find((l) => l.code === effectivePrimary);
@@ -82,15 +95,41 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
   };
 
   const [, setZkTick] = React.useState(0);
+  const [localWordTranslationLang, setLocalWordTranslationLang] = React.useState<string>(() =>
+    typeof window !== "undefined" ? getWordTranslationLanguagePreference() : "",
+  );
   React.useEffect(() => {
     const handler = () => setZkTick((t) => t + 1);
+    const wordLangHandler = () => {
+      setLocalWordTranslationLang(getWordTranslationLanguagePreference());
+      setZkTick((t) => t + 1);
+    };
     window.addEventListener(ZERO_KNOWLEDGE_EVENT, handler);
     window.addEventListener(PICK_WORD_STRATEGY_EVENT, handler);
+    window.addEventListener(WORD_TRANSLATION_LANGUAGE_EVENT, wordLangHandler);
+    window.addEventListener("yt:settings-imported", wordLangHandler);
     return () => {
       window.removeEventListener(ZERO_KNOWLEDGE_EVENT, handler);
       window.removeEventListener(PICK_WORD_STRATEGY_EVENT, handler);
+      window.removeEventListener(WORD_TRANSLATION_LANGUAGE_EVENT, wordLangHandler);
+      window.removeEventListener("yt:settings-imported", wordLangHandler);
     };
   }, []);
+
+  const effectiveWordTranslationValue =
+    wordTranslationLanguage !== undefined ? wordTranslationLanguage : localWordTranslationLang;
+  const effectiveSubtitlesBaseLang =
+    subtitlesBaseLang ||
+    (typeof window !== "undefined" ? getBaseLanguagePreference() : "") ||
+    "en";
+  const handleWordTranslationLangChange = (nextLang: string) => {
+    if (onWordTranslationLanguageChange) {
+      onWordTranslationLanguageChange(nextLang);
+    } else {
+      setWordTranslationLanguagePreference(nextLang);
+      setLocalWordTranslationLang(getWordTranslationLanguagePreference());
+    }
+  };
 
   return (
     <section
@@ -121,6 +160,15 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
         Choose narration frequency, speed, and device voice. Secondary languages are activated
         relative to the primary language.
       </p>
+
+      <WordTranslationLanguageSelector
+        value={effectiveWordTranslationValue}
+        subtitlesBaseLang={effectiveSubtitlesBaseLang}
+        subtitlesBaseLangName={subtitlesBaseLangName}
+        prioritizedLanguages={languages.map((l) => ({ code: l.code, name: l.name }))}
+        onChange={handleWordTranslationLangChange}
+        testIdPrefix="beginner-word-translation-lang"
+      />
 
       {languages.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border p-3 text-xs text-muted-foreground">

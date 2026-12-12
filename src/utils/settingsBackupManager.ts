@@ -36,6 +36,8 @@ import {
   setAllZeroKnowledgeInLang,
   getPickWordStrategy,
   setPickWordStrategy,
+  getWordTranslationLanguagePreference,
+  setWordTranslationLanguagePreference,
   PickWordStrategy,
 } from "../lib/playback-preferences";
 import {
@@ -88,6 +90,7 @@ export interface ApplicationSettingsBackup {
     ttsAlternativeService?: string;
     ttsCustomEndpoint?: string;
     appSettings?: AppSettings;
+    wordTranslationLanguage?: string;
     [key: string]: unknown;
   };
   rawLocalStorage?: Record<string, string>;
@@ -141,6 +144,7 @@ export function createApplicationSettingsBackup(): ApplicationSettingsBackup {
     ttsCustomEndpoint: getTtsCustomEndpointPreference() ?? undefined,
     zeroKnowledgeInLang: getAllZeroKnowledgeInLang(),
     pickWordStrategy: getPickWordStrategy(),
+    wordTranslationLanguage: getWordTranslationLanguagePreference(),
     speakApiToken: getSpeakApiToken(),
     providerApiKey: getProviderApiKey(),
     useAlternativeTts: getUseAlternativeTts(),
@@ -389,6 +393,10 @@ export function importApplicationSettings(jsonOrObj: string | unknown): ImportSe
         (prefs.pickWordStrategy === "longest" || prefs.pickWordStrategy === "random")
       ) {
         setPickWordStrategy(prefs.pickWordStrategy as PickWordStrategy);
+        count++;
+      }
+      if (typeof prefs.wordTranslationLanguage === "string") {
+        setWordTranslationLanguagePreference(prefs.wordTranslationLanguage);
         count++;
       }
       if (prefs.appSettings && typeof prefs.appSettings === "object") {

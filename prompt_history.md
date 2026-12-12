@@ -2953,3 +2953,8 @@ learning goals - when translation is of a word (not sentence) - it should pronou
 
 2. on android not all elements are presented on the screen. some elements are viewable only when the screen is rotated
 ```
+
+### Prompt 239: Allow Overriding Word Translation Language
+```
+the word translation language is currently default to the subtitles source language. allow to override it
+```

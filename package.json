@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.147",
+  "version": "2.1.148",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -461,6 +461,7 @@
     "test:learning-goals-word-pronounce-before-translation": "tsx scripts/verify-learning-goals-word-pronounce-before-translation.ts",
     "test:tts-languages-validation-popup": "tsx scripts/verify-tts-languages-validation-popup.ts",
     "test:android-portrait-elements-visible": "tsx scripts/verify-android-portrait-elements-visible.ts",
+    "test:word-translation-language-override": "tsx scripts/verify-word-translation-language-override.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {
