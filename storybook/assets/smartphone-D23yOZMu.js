@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./jsx-runtime-DBFkGT4C.js";import{n}from"./rolldown-runtime-DkW27tQK.js";var r,i;function a(){return(a=n((()=>{t(),r=[[`rect`,{width:`14`,height:`20`,x:`5`,y:`2`,rx:`2`,ry:`2`,key:`1yt0o3`}],[`path`,{d:`M12 18h.01`,key:`mhygvu`}]],i=e(`smartphone`,r)})))()}export{a as n,i as t};
