@@ -1581,7 +1581,9 @@ export function resolveEffectiveWordTranslationLanguage(
   subtitlesSourceLang?: string | null,
   overrideLang?: string | null,
 ): string {
-  const cleanOverride = extractLanguageCodeString(overrideLang ?? getWordTranslationLanguagePreference());
+  const cleanOverride = extractLanguageCodeString(
+    overrideLang ?? getWordTranslationLanguagePreference(),
+  );
   if (
     cleanOverride &&
     cleanOverride.toLowerCase() !== "auto" &&
@@ -1592,4 +1594,3 @@ export function resolveEffectiveWordTranslationLanguage(
   const cleanSource = extractLanguageCodeString(subtitlesSourceLang);
   return cleanSource || "en";
 }
-

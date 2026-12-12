@@ -12549,5 +12549,46 @@
   - `npx tsc --noEmit`, changed-file ESLint (`selectedLanguageTtsValidator.ts`, `TtsLanguageValidationModal.tsx`, `TtsLanguageValidationModal.stories.tsx`, `verify-tts-languages-validation-popup.ts`) — PASS (0 errors)
   - `compile_applet` (`npm run build`) — PASS
 
+### Task 479 (Prompt 239): Allow Overriding Word Translation Language (`v2.1.148`)
+- **Changes**:
+  - Added persisted `wordTranslationLanguage` preference (`yt_word_translation_language_v1`), `WORD_TRANSLATION_LANGUAGE_EVENT`, `getWordTranslationLanguagePreference`, `setWordTranslationLanguagePreference`, and `resolveEffectiveWordTranslationLanguage` in `src/lib/playback-preferences.ts`, defaulting to the subtitles source language when unset/auto.
+  - Added `wordTranslationLanguage` round-trip support to Learning Profiles (`src/utils/ratioCompositionsManager.ts`) and Settings Backup export/import (`src/utils/settingsBackupManager.ts`).
+  - Enhanced `resolveZeroKnowledgeWordTranslation` in `src/utils/zeroKnowledgeWordManager.ts` with `fallbackBaseSentence` / `fallbackBaseLang` / `prepickedFallbackWord` so overriding the word translation language works even when no subtitle track for the overridden language is fetched (including Word mode on the subtitles source language itself).
+  - Created shared `src/components/shared/WordTranslationLanguageSelector.tsx` and Storybook story `src/components/shared/WordTranslationLanguageSelector.stories.tsx` with `Auto (Subtitles source)` default, prioritized + full language catalog options, override/default status badge, and 1-click Reset.
+  - Wired `WordTranslationLanguageSelector`, `wordTranslationLang` state/sync, profile persistence, `speakRow`, and `handleSpeakCue` across Advanced Mode (`3. Sentence or Word` & Settings `Zero Knowledge`) in `src/routes/index.tsx` and Beginner Mode (`Per-language TTS settings`) in `src/components/beginner/PerLanguageTtsPreferences.tsx`.
+  - Bumped & synced `v2.1.148` (`code 20248`), registered files in `docs/files.md`, and finalized `scripts/verify-word-translation-language-override.ts` (`test:word-translation-language-override`).
+- **Verification**:
+  - `npm run test:word-translation-language-override` — PASS (unit tests for preference/reset/profile/backup/resolver, static parity & Storybook checks, and live Chromium E2E across Advanced `stage-step-1` / `stage-step-4` / `stage-step-2` & Beginner `?mode=beginner` with mocked TTS utterance order + 1-click Reset & reload persistence)
+  - `npm run test:learning-goals-word-pronounce-before-translation` — PASS
+  - `npm run test:zero-knowledge-word-learning` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:learning-goals-profile-full-persistence` — PASS
+  - `npm run test:settings-export-import-stage` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`2.1.148`, code `20248`)
+  - `npx tsc --noEmit` — PASS
+  - Changed-file ESLint (`verify-word-translation-language-override.ts`, `PerLanguageTtsPreferences.tsx`, `WordTranslationLanguageSelector.tsx`, `WordTranslationLanguageSelector.stories.tsx`, `playback-preferences.ts`, `ratioCompositionsManager.ts`, `zeroKnowledgeWordManager.ts`) — PASS (0 errors)
+  - `compile_applet` (`npm run build`) & `lint_applet` (`npm run lint`) — verified on final check.
+
+### Task 480 (Prompt 242): Allow Choosing Target Language When Sharing a Link (`v2.1.149`)
+- **Changes**:
+  - Updated `src/utils/urlStateManager.ts`: exported `extractTargetLanguagesFromParams` resolving against both `LANGS` and `SUPPORTED_LANGUAGES_CATALOG`, and updated `createShareableLink` so minimal mode faithfully encodes both single (`target_lang=es`) and multi-language (`target_lang=he,es`) choices while respecting explicit `targetLang` overrides without silent fallback.
+  - Updated `src/routes/index.tsx`: replaced single-code `target_lang` reads across `getInitialFavoriteLanguages`, `getInitialTargetLanguages`, `loadVideoSettings` fallback, `openLink`, and `handlePopState` with `extractTargetLanguagesFromParams`, and passed `favoriteLanguages={favoriteLanguages}` to `<ShareStateModal>`.
+  - Enhanced `src/components/ShareStateModal.tsx`: expanded language selection from 7 `LANGS` entries to the full deduplicated `LANGS` + `SUPPORTED_LANGUAGES_CATALOG` list grouped into `Active & Favorite Languages` and `All Languages`, fixed `All (N)` silently overriding dropdown changes, added quick-pick language chips with `+`/`×` multi-target controls, `All active (N)` toggle, live `Sharing: ...` summary, `wasOpenRef` open-transition sync, and `max-h-[90vh] overflow-y-auto` portrait scrollability.
+  - Created Storybook story `src/components/ShareStateModal.stories.tsx` and verification suite `scripts/verify-share-link-target-lang.ts` (`test:share-link-target-lang`), registered files in `docs/files.md`, and bumped/synced `v2.1.149` (`code 20249`).
+- **Verification**:
+  - `npm run test:share-link-target-lang` — PASS (unit serialization/parsing tests, static modal/Storybook/index wiring checks, and live Chromium E2E in `390x844` portrait viewport covering single dropdown selection, multi-target `+`/`All active` controls, minimal/full toggle, omission, and recipient URL hydration)
+  - `npm run test:minimal-share-url` — PASS
+  - `npm run test:shared-language-tagging` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`2.1.149`, code `20249`)
+  - `npx tsc --noEmit` — PASS
+  - Changed-file ESLint (`ShareStateModal.tsx`, `ShareStateModal.stories.tsx`, `verify-share-link-target-lang.ts`) — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 1 pre-existing warning at `src/routes/index.tsx:7790`).
 
 

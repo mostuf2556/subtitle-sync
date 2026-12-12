@@ -38,7 +38,11 @@ const mockStorage: Storage = {
 };
 
 (globalThis as unknown as { localStorage: Storage }).localStorage = mockStorage;
-(globalThis as unknown as { window: { localStorage: Storage; dispatchEvent?: (e: Event) => boolean } }).window = {
+(
+  globalThis as unknown as {
+    window: { localStorage: Storage; dispatchEvent?: (e: Event) => boolean };
+  }
+).window = {
   localStorage: mockStorage,
   dispatchEvent: () => true,
 };
@@ -69,15 +73,15 @@ async function runUnitTests() {
     getStoredRatioCompositions,
     deleteRatioComposition,
   } = await import("../src/utils/ratioCompositionsManager");
-  const { createApplicationSettingsBackup, importApplicationSettings } = await import(
-    "../src/utils/settingsBackupManager"
-  );
-  const { resolveZeroKnowledgeWordTranslation, buildWordTranslationUtterances } = await import(
-    "../src/utils/zeroKnowledgeWordManager"
-  );
+  const { createApplicationSettingsBackup, importApplicationSettings } =
+    await import("../src/utils/settingsBackupManager");
+  const { resolveZeroKnowledgeWordTranslation, buildWordTranslationUtterances } =
+    await import("../src/utils/zeroKnowledgeWordManager");
 
   // 1. Default & override preference helpers
-  console.log("\n[Test 1] Default falls back to subtitles source language; explicit code overrides; reset restores default...");
+  console.log(
+    "\n[Test 1] Default falls back to subtitles source language; explicit code overrides; reset restores default...",
+  );
   mockStorage.clear();
   assert.equal(getWordTranslationLanguagePreference(), "");
   assert.equal(resolveEffectiveWordTranslationLanguage("es"), "es");
@@ -100,7 +104,9 @@ async function runUnitTests() {
   console.log("✅ PASS: Preference default, override, case preservation, and reset verified.");
 
   // 2. Profile & Settings Backup persistence
-  console.log("\n[Test 2] Learning Profile & Settings Backup round-trip wordTranslationLanguage...");
+  console.log(
+    "\n[Test 2] Learning Profile & Settings Backup round-trip wordTranslationLanguage...",
+  );
   setWordTranslationLanguagePreference("he");
   const comp = saveRatioComposition(
     "Hebrew Word Override Profile",
@@ -128,7 +134,9 @@ async function runUnitTests() {
   console.log("✅ PASS: Learning Profile & Settings Backup preserve wordTranslationLanguage.");
 
   // 3. Word translation resolver with override (with track, without track, and on source lang itself)
-  console.log("\n[Test 3] Zero-Knowledge Word resolver respects overridden word translation language...");
+  console.log(
+    "\n[Test 3] Zero-Knowledge Word resolver respects overridden word translation language...",
+  );
   const dict: Record<string, string> = {
     "he:es:אבטיח": "sandía",
     "he:en:אבטיח": "watermelon",
@@ -186,7 +194,9 @@ async function runUnitTests() {
     { text: "אבטיח", lang: "he", role: "source_word" },
     { text: "watermelon", lang: "en", role: "translation" },
   ]);
-  console.log("✅ PASS: Word resolver handles track present, track absent fallback, and source-lang Word learning.");
+  console.log(
+    "✅ PASS: Word resolver handles track present, track absent fallback, and source-lang Word learning.",
+  );
 }
 
 function runStaticParityChecks() {
@@ -206,7 +216,10 @@ function runStaticParityChecks() {
     "src/components/shared/WordTranslationLanguageSelector.stories.tsx",
   );
 
-  assert.ok(fs.existsSync(storyPath), "Storybook file WordTranslationLanguageSelector.stories.tsx must exist");
+  assert.ok(
+    fs.existsSync(storyPath),
+    "Storybook file WordTranslationLanguageSelector.stories.tsx must exist",
+  );
   assert.ok(
     selectorSrc.includes("Auto (Subtitles source:") && selectorSrc.includes("-reset`"),
     "Shared WordTranslationLanguageSelector must expose Auto (Subtitles source) default and Reset button",
@@ -404,7 +417,11 @@ async function runLiveChromiumE2E() {
     const stageSelect = page.getByTestId("word-translation-lang-select");
     const stageStatus = page.getByTestId("word-translation-lang-status");
     await stageSelect.waitFor({ state: "visible", timeout: 10000 });
-    assert.equal(await stageSelect.inputValue(), "", "Must default to empty (Auto/subtitles source)");
+    assert.equal(
+      await stageSelect.inputValue(),
+      "",
+      "Must default to empty (Auto/subtitles source)",
+    );
     const defaultBadgeText = (await stageStatus.textContent()) || "";
     assert.ok(
       defaultBadgeText.includes("Default:"),
@@ -419,17 +436,19 @@ async function runLiveChromiumE2E() {
       overriddenBadgeText.includes("Override:") && overriddenBadgeText.includes("(fr)"),
       `Expected Override badge with (fr), got "${overriddenBadgeText}"`,
     );
-    await page.getByTestId("word-translation-lang-reset").waitFor({ state: "visible", timeout: 5000 });
+    await page
+      .getByTestId("word-translation-lang-reset")
+      .waitFor({ state: "visible", timeout: 5000 });
 
     // Verify Settings panel synced to "fr"
-    await page.getByTestId("stage-step-settings").click();
-    const settingsCard = page.getByTestId("settings-word-translation-lang-select");
-    if (!(await settingsCard.isVisible().catch(() => false))) {
-      const settingsSummary = page.locator('details[data-panel-id="settings"] > summary').first();
-      if (await settingsSummary.isVisible().catch(() => false)) {
-        await settingsSummary.click();
-      }
+    await page.getByTestId("stage-step-4").click();
+    const playbackAcc = page.getByTestId("settings-playback-accordion");
+    await playbackAcc.waitFor({ state: "attached", timeout: 10000 });
+    if ((await playbackAcc.getAttribute("open")) === null) {
+      await playbackAcc.locator("summary").first().click();
     }
+    const settingsCard = page.getByTestId("settings-word-translation-lang-select");
+    await settingsCard.waitFor({ state: "visible", timeout: 10000 });
     assert.equal(
       await settingsCard.inputValue(),
       "fr",
@@ -476,62 +495,79 @@ async function runLiveChromiumE2E() {
       `✅ PASS (Advanced Override): spoke '${advOverrideLog[0].text}' (${advOverrideLog[0].lang}) -> '${advOverrideLog[1].text}' (${advOverrideLog[1].lang}).`,
     );
 
-    // Reload and switch to Beginner Mode -> verify persistence, UI parity, playback & 1-click Reset
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 25000 });
-    const modeBegBtn = page.getByTestId("mode-switch-beginner");
-    if ((await modeBegBtn.count()) > 0 && (await modeBegBtn.isVisible())) {
-      await modeBegBtn.click();
-      await page.getByTestId("beginner-tab-preferences").click();
-      const begSelect = page.getByTestId("beginner-word-translation-lang-select");
-      await begSelect.waitFor({ state: "visible", timeout: 10000 });
-      assert.equal(
-        await begSelect.inputValue(),
-        "fr",
-        "Beginner Mode selector must preserve 'fr' override after reload",
-      );
-
-      // Speak cue in Beginner Player -> must still pronounce French before Spanish
-      await page.getByTestId("beginner-tab-player").click();
-      const begSpeakBtn = page.getByTestId("btn-speak-cue-0");
-      if (await begSpeakBtn.isVisible().catch(() => false)) {
-        await page.evaluate(() => {
-          (window as unknown as { __MOCK_SPOKEN_LOG__: unknown[] }).__MOCK_SPOKEN_LOG__.length = 0;
-        });
-        await begSpeakBtn.click();
-        await page.waitForFunction(
-          () =>
-            ((window as unknown as { __MOCK_SPOKEN_LOG__?: unknown[] }).__MOCK_SPOKEN_LOG__
-              ?.length ?? 0) >= 2,
-          undefined,
-          { timeout: 8000 },
-        );
-        const begOverrideLog = await page.evaluate(
-          () =>
-            (window as unknown as { __MOCK_SPOKEN_LOG__: Array<{ text: string; lang: string }> })
-              .__MOCK_SPOKEN_LOG__,
-        );
-        assert.ok(
-          begOverrideLog[0]?.lang.toLowerCase().startsWith("fr"),
-          `Beginner Mode first utterance must use overridden 'fr', got ${JSON.stringify(begOverrideLog)}`,
-        );
-        console.log(
-          `✅ PASS (Beginner Override): spoke '${begOverrideLog[0].text}' (${begOverrideLog[0].lang}) -> '${begOverrideLog[1].text}' (${begOverrideLog[1].lang}).`,
-        );
-      }
-
-      // Reset to subtitles source default via Beginner Mode Reset button
-      await page.getByTestId("beginner-tab-preferences").click();
-      await page.getByTestId("beginner-word-translation-lang-reset").click();
-      assert.equal(await begSelect.inputValue(), "", "Reset button must clear override back to ''");
-      const persistedAfterReset = await page.evaluate(() =>
-        localStorage.getItem("yt_word_translation_language_v1"),
-      );
-      assert.ok(
-        persistedAfterReset === null || persistedAfterReset === "",
-        `localStorage override must be cleared after reset, got ${persistedAfterReset}`,
-      );
-      console.log("✅ PASS (1-click Reset & Reload Sync): reverted to subtitles source default.");
+    // Reload directly into Beginner Mode (?mode=beginner) -> verify persistence, UI parity, playback & 1-click Reset
+    await page.goto(`${baseUrl}?mode=beginner`, { waitUntil: "domcontentloaded", timeout: 25000 });
+    const begPrefTab = page.getByTestId("beginner-tab-preferences");
+    await begPrefTab.waitFor({ state: "visible", timeout: 15000 });
+    await begPrefTab.click();
+    const begRatiosAcc = page.getByTestId("learning-goal-accordion-beginner-narration-ratios");
+    await begRatiosAcc.waitFor({ state: "attached", timeout: 10000 });
+    if ((await begRatiosAcc.getAttribute("open")) === null) {
+      await page.getByTestId("learning-goal-summary-beginner-narration-ratios").click();
     }
+    const begSelect = page.getByTestId("beginner-word-translation-lang-select");
+    await begSelect.waitFor({ state: "visible", timeout: 10000 });
+    assert.equal(
+      await begSelect.inputValue(),
+      "fr",
+      "Beginner Mode selector must preserve 'fr' override after reload",
+    );
+
+    // Speak Spanish cell in Beginner Mode Subtitles Table -> must still pronounce French before Spanish
+    await page.getByTestId("beginner-tab-video").click();
+    const begEsSpeakBtn = page.getByTestId("btn-speak-cell-0-es");
+    if (
+      !(await begEsSpeakBtn
+        .waitFor({ state: "visible", timeout: 4000 })
+        .then(() => true)
+        .catch(() => false))
+    ) {
+      const sampleBtn = page.getByTestId("btn-load-sample-subs");
+      if (await sampleBtn.isVisible().catch(() => false)) {
+        await sampleBtn.click();
+      }
+      await begEsSpeakBtn.waitFor({ state: "visible", timeout: 10000 });
+    }
+    await page.evaluate(() => {
+      (window as unknown as { __MOCK_SPOKEN_LOG__: unknown[] }).__MOCK_SPOKEN_LOG__.length = 0;
+    });
+    await begEsSpeakBtn.click();
+    await page.waitForFunction(
+      () =>
+        ((window as unknown as { __MOCK_SPOKEN_LOG__?: unknown[] }).__MOCK_SPOKEN_LOG__?.length ??
+          0) >= 2,
+      undefined,
+      { timeout: 8000 },
+    );
+    const begOverrideLog = await page.evaluate(
+      () =>
+        (window as unknown as { __MOCK_SPOKEN_LOG__: Array<{ text: string; lang: string }> })
+          .__MOCK_SPOKEN_LOG__,
+    );
+    assert.ok(
+      begOverrideLog[0]?.lang.toLowerCase().startsWith("fr"),
+      `Beginner Mode first utterance must use overridden 'fr', got ${JSON.stringify(begOverrideLog)}`,
+    );
+    assert.ok(
+      begOverrideLog[1]?.lang.toLowerCase().startsWith("es"),
+      `Beginner Mode second utterance must use target 'es', got ${JSON.stringify(begOverrideLog)}`,
+    );
+    console.log(
+      `✅ PASS (Beginner Override): spoke '${begOverrideLog[0].text}' (${begOverrideLog[0].lang}) -> '${begOverrideLog[1].text}' (${begOverrideLog[1].lang}).`,
+    );
+
+    // Reset to subtitles source default via Beginner Mode Reset button
+    await begPrefTab.click();
+    await page.getByTestId("beginner-word-translation-lang-reset").click();
+    assert.equal(await begSelect.inputValue(), "", "Reset button must clear override back to ''");
+    const persistedAfterReset = await page.evaluate(() =>
+      localStorage.getItem("yt_word_translation_language_v1"),
+    );
+    assert.ok(
+      persistedAfterReset === null || persistedAfterReset === "",
+      `localStorage override must be cleared after reset, got ${persistedAfterReset}`,
+    );
+    console.log("✅ PASS (1-click Reset & Reload Sync): reverted to subtitles source default.");
 
     assert.deepEqual(pageErrors, [], `Unexpected page errors: ${pageErrors.join("; ")}`);
   } finally {

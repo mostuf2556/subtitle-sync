@@ -1,6 +1,10 @@
 import React from "react";
 import { Gauge, Languages, Film, Volume2, VolumeX, ChevronUp, ChevronDown } from "lucide-react";
-import { getLanguageVoices, getUniqueVoiceKey, type SpeechVoiceLike } from "@/utils/speechVoiceUtils";
+import {
+  getLanguageVoices,
+  getUniqueVoiceKey,
+  type SpeechVoiceLike,
+} from "@/utils/speechVoiceUtils";
 import {
   getLanguageTtsRatio,
   getDefaultLanguageTtsRate,
@@ -119,9 +123,7 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
   const effectiveWordTranslationValue =
     wordTranslationLanguage !== undefined ? wordTranslationLanguage : localWordTranslationLang;
   const effectiveSubtitlesBaseLang =
-    subtitlesBaseLang ||
-    (typeof window !== "undefined" ? getBaseLanguagePreference() : "") ||
-    "en";
+    subtitlesBaseLang || (typeof window !== "undefined" ? getBaseLanguagePreference() : "") || "en";
   const handleWordTranslationLangChange = (nextLang: string) => {
     if (onWordTranslationLanguageChange) {
       onWordTranslationLanguageChange(nextLang);
