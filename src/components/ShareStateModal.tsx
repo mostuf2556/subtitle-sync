@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createShareableLink, DEMO_SITE_BASE_URL } from "@/utils/urlStateManager";
 import { LANGS, type Json3 } from "@/lib/subtitles";
+import { SUPPORTED_LANGUAGES_CATALOG } from "@/utils/appSettings";
 import {
   Share2,
   Copy,
@@ -22,6 +23,8 @@ import {
   Volume2,
   Globe,
   Smartphone,
+  Plus,
+  X,
 } from "lucide-react";
 
 export interface ShareStateModalProps {
@@ -29,6 +32,7 @@ export interface ShareStateModalProps {
   onOpenChange: (open: boolean) => void;
   videoId: string;
   targetLanguages: string[];
+  favoriteLanguages?: string[];
   baseLanguage: string;
   observedUrl?: string;
   rawJson3Track?: Json3 | null;
@@ -42,16 +46,21 @@ export function ShareStateModal({
   onOpenChange,
   videoId,
   targetLanguages,
+  favoriteLanguages = [],
   baseLanguage,
   observedUrl,
-  rawJson3Track,
   openRouterApiKey,
   ttsProvider = "lovable",
   isAndroid = false,
 }: ShareStateModalProps) {
   const [minimalMode, setMinimalMode] = useState<boolean>(true);
-  const [selectedTargetLang, setSelectedTargetLang] = useState<string>(
-    () => targetLanguages[0] || "he",
+  const initialDefaultTarget =
+    targetLanguages[0] ||
+    favoriteLanguages.find((l) => l.toLowerCase() !== (baseLanguage || "en").toLowerCase()) ||
+    "he";
+  const [selectedTargetLang, setSelectedTargetLang] = useState<string>(initialDefaultTarget);
+  const [selectedTargetLangs, setSelectedTargetLangs] = useState<string[]>(() =>
+    targetLanguages.length > 0 ? [...targetLanguages] : [initialDefaultTarget],
   );
   const [includeTargetLang, setIncludeTargetLang] = useState<boolean>(true);
   const [includeAllTargetLangs, setIncludeAllTargetLangs] = useState<boolean>(
@@ -66,6 +75,7 @@ export function ShareStateModal({
   const [useDemoBase, setUseDemoBase] = useState<boolean>(isGithubPages);
   const [copied, setCopied] = useState<boolean>(false);
   const [shared, setShared] = useState<boolean>(false);
+  const wasOpenRef = useRef<boolean>(false);
 
   const isNativeAndroid = useMemo(() => {
     if (isAndroid) return true;
@@ -86,7 +96,9 @@ export function ShareStateModal({
         if (captured && captured.trim()) {
           return captured.trim();
         }
-      } catch {}
+      } catch {
+        // ignore native shell lookup failure
+      }
     }
     if (videoId === "L2Ryrr6txwA") {
       return `https://mostuf2556.github.io/subtitle-sync/fixtures/L2Ryrr6txwA/${baseLanguage || "en"}.json`;
@@ -96,23 +108,127 @@ export function ShareStateModal({
 
   const [subUrlInput, setSubUrlInput] = useState<string>(detectedSubUrl);
 
-  // Synchronize subtitle URL whenever modal opens or observedUrl / targetLanguages change
+  // Synchronize subtitle URL and initial target languages whenever modal opens
   useEffect(() => {
     if (open) {
       const activeCandidate = (observedUrl || detectedSubUrl || "").trim();
       setSubUrlInput(activeCandidate);
-      if (targetLanguages.length > 0) {
-        setSelectedTargetLang(targetLanguages[0]);
+      if (!wasOpenRef.current) {
+        wasOpenRef.current = true;
+        const fallbackLang =
+          targetLanguages[0] ||
+          favoriteLanguages.find((l) => l.toLowerCase() !== (baseLanguage || "en").toLowerCase()) ||
+          "he";
+        setSelectedTargetLang(fallbackLang);
         setIncludeAllTargetLangs(targetLanguages.length > 1);
+        setSelectedTargetLangs(targetLanguages.length > 0 ? [...targetLanguages] : [fallbackLang]);
       }
+    } else {
+      wasOpenRef.current = false;
     }
-  }, [open, observedUrl, detectedSubUrl, targetLanguages]);
+  }, [open, observedUrl, detectedSubUrl, targetLanguages, favoriteLanguages, baseLanguage]);
 
   useEffect(() => {
     if (observedUrl && observedUrl.trim()) {
       setSubUrlInput(observedUrl.trim());
     }
   }, [observedUrl]);
+
+  // Full deduplicated catalog combining LANGS and SUPPORTED_LANGUAGES_CATALOG
+  const allCatalogLangs = useMemo(() => {
+    const seen = new Set<string>();
+    const list: { code: string; name: string }[] = [];
+    for (const item of [...LANGS, ...SUPPORTED_LANGUAGES_CATALOG]) {
+      const lower = item.code.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      list.push({ code: item.code, name: item.name });
+    }
+    return list;
+  }, []);
+
+  // Prioritized languages (active target + favorites) vs remaining catalog without duplicates
+  const { prioritizedLangs, remainingLangs, quickPickLangs } = useMemo(() => {
+    const priorityOrder: string[] = [];
+    const seen = new Set<string>();
+    const addCode = (code: string) => {
+      const lower = (code || "").trim().toLowerCase();
+      if (!lower || seen.has(lower)) return;
+      const meta = allCatalogLangs.find((l) => l.code.toLowerCase() === lower);
+      if (meta) {
+        seen.add(lower);
+        priorityOrder.push(meta.code);
+      }
+    };
+
+    selectedTargetLangs.forEach(addCode);
+    targetLanguages.forEach(addCode);
+    favoriteLanguages.forEach(addCode);
+
+    const prioritized = priorityOrder
+      .map((code) => allCatalogLangs.find((l) => l.code === code)!)
+      .filter(Boolean);
+    const remaining = allCatalogLangs.filter((l) => !seen.has(l.code.toLowerCase()));
+
+    const baseLower = (baseLanguage || "en").toLowerCase();
+    const quick = prioritized
+      .filter(
+        (l) =>
+          l.code.toLowerCase() !== baseLower ||
+          selectedTargetLangs.some((s) => s.toLowerCase() === l.code.toLowerCase()),
+      )
+      .slice(0, 8);
+
+    return { prioritizedLangs: prioritized, remainingLangs: remaining, quickPickLangs: quick };
+  }, [allCatalogLangs, selectedTargetLangs, targetLanguages, favoriteLanguages, baseLanguage]);
+
+  const selectSingleTargetLang = useCallback((langCode: string) => {
+    const clean = langCode.trim();
+    if (!clean) return;
+    setIncludeTargetLang(true);
+    setSelectedTargetLang(clean);
+    setIncludeAllTargetLangs(false);
+    setSelectedTargetLangs([clean]);
+  }, []);
+
+  const addTargetLangToSelection = useCallback((langCode: string) => {
+    const clean = langCode.trim();
+    if (!clean) return;
+    setIncludeTargetLang(true);
+    setIncludeAllTargetLangs(false);
+    setSelectedTargetLangs((prev) => {
+      if (prev.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, clean];
+    });
+  }, []);
+
+  const removeTargetLangFromSelection = useCallback((langCode: string) => {
+    setIncludeAllTargetLangs(false);
+    setSelectedTargetLangs((prev) => {
+      const next = prev.filter((c) => c.toLowerCase() !== langCode.toLowerCase());
+      if (next.length === 0) return prev;
+      setSelectedTargetLang(next[0]);
+      return next;
+    });
+  }, []);
+
+  const handleToggleAllActiveTargetLangs = useCallback(
+    (checked: boolean) => {
+      setIncludeTargetLang(true);
+      setIncludeAllTargetLangs(checked);
+      if (checked && targetLanguages.length > 0) {
+        setSelectedTargetLangs([...targetLanguages]);
+        setSelectedTargetLang(targetLanguages[0]);
+      } else {
+        const single = selectedTargetLang || targetLanguages[0] || "he";
+        setSelectedTargetLang(single);
+        setSelectedTargetLangs([single]);
+      }
+    },
+    [targetLanguages, selectedTargetLang],
+  );
 
   // Compute the subtitle URL or serialized data to share
   const subUrlToShare = useMemo(() => {
@@ -125,11 +241,12 @@ export function ShareStateModal({
 
   // Compute the shareable URL with encoded parameters
   const shareableUrl = useMemo(() => {
-    const activeTargetLangs = includeTargetLang
-      ? includeAllTargetLangs && targetLanguages.length > 0
-        ? targetLanguages
-        : [selectedTargetLang]
-      : undefined;
+    const cleanChosen = Array.from(
+      new Set(selectedTargetLangs.map((l) => l.trim()).filter(Boolean)),
+    );
+    const activeTargetLang =
+      includeTargetLang && cleanChosen.length === 1 ? cleanChosen[0] : undefined;
+    const activeTargetLangs = includeTargetLang && cleanChosen.length > 1 ? cleanChosen : undefined;
 
     return createShareableLink({
       baseUrl: useDemoBase ? DEMO_SITE_BASE_URL : undefined,
@@ -138,7 +255,7 @@ export function ShareStateModal({
       videoId,
       sourceLangCode: baseLanguage || "en",
       subLang: baseLanguage || "en",
-      targetLang: includeTargetLang ? selectedTargetLang : undefined,
+      targetLang: activeTargetLang,
       targetLangs: activeTargetLangs,
       subUrl: subUrlToShare,
       subtitlesUrl: subUrlToShare,
@@ -151,9 +268,7 @@ export function ShareStateModal({
     videoId,
     baseLanguage,
     includeTargetLang,
-    includeAllTargetLangs,
-    targetLanguages,
-    selectedTargetLang,
+    selectedTargetLangs,
     subUrlToShare,
     includeTtsProvider,
     selectedTtsProvider,
@@ -221,12 +336,15 @@ export function ShareStateModal({
     }
   }, [shareableUrl, videoId, handleCopy]);
 
+  const getLangName = (code: string) =>
+    allCatalogLangs.find((l) => l.code.toLowerCase() === code.toLowerCase())?.name || code;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         id="share-state-dialog"
         data-testid="share-state-dialog"
-        className="max-w-lg space-y-4"
+        className="max-w-lg max-h-[90vh] overflow-y-auto space-y-4"
       >
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -261,7 +379,7 @@ export function ShareStateModal({
                 <span>Use Demo Site Base URL (Recommended)</span>
               </span>
             </label>
-            <p className="text-[11px] text-muted-foreground pl-5.5 font-mono text-[10px]">
+            <p className="text-[11px] text-muted-foreground pl-5.5 font-mono text-[10px] break-all">
               {useDemoBase
                 ? DEMO_SITE_BASE_URL
                 : typeof window !== "undefined" && window.location
@@ -291,9 +409,9 @@ export function ShareStateModal({
             </p>
           </div>
 
-          {/* Target Language Toggle */}
+          {/* Target Language Selection */}
           <div className="flex flex-col gap-2 pb-2.5 border-b border-border/60">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 font-medium cursor-pointer">
                 <input
                   type="checkbox"
@@ -307,38 +425,135 @@ export function ShareStateModal({
                   Target Translation Language(s)
                 </span>
               </label>
-              {includeTargetLang && (
-                <div className="flex items-center gap-1.5">
-                  {targetLanguages.length > 1 && (
-                    <label className="flex items-center gap-1 text-[11px] text-muted-foreground cursor-pointer mr-1">
-                      <input
-                        type="checkbox"
-                        checked={includeAllTargetLangs}
-                        onChange={(e) => setIncludeAllTargetLangs(e.target.checked)}
-                        className="rounded border-input h-3 w-3"
-                      />
-                      <span>All ({targetLanguages.length})</span>
-                    </label>
-                  )}
-                  <select
-                    data-testid="share-target-lang-select"
-                    value={selectedTargetLang}
-                    onChange={(e) => setSelectedTargetLang(e.target.value)}
-                    className="rounded border border-input bg-background px-2 py-0.5 text-xs font-medium"
-                  >
-                    {LANGS.map((l) => (
-                      <option key={l.code} value={l.code}>
-                        {l.name} ({l.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {includeTargetLang && targetLanguages.length > 1 && (
+                <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="share-all-target-langs-toggle"
+                    checked={
+                      includeAllTargetLangs &&
+                      selectedTargetLangs.length === targetLanguages.length &&
+                      targetLanguages.every((code) =>
+                        selectedTargetLangs.some((s) => s.toLowerCase() === code.toLowerCase()),
+                      )
+                    }
+                    onChange={(e) => handleToggleAllActiveTargetLangs(e.target.checked)}
+                    className="rounded border-input h-3 w-3 cursor-pointer"
+                  />
+                  <span>All active ({targetLanguages.length})</span>
+                </label>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground pl-5.5">
-              The recipient will automatically have these target languages configured and
-              translated.
-            </p>
+
+            {includeTargetLang ? (
+              <div className="pl-5.5 space-y-2">
+                {/* Language Dropdown */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                  <label
+                    htmlFor="share-target-lang-select"
+                    className="text-[11px] text-muted-foreground shrink-0"
+                  >
+                    Choose language:
+                  </label>
+                  <select
+                    id="share-target-lang-select"
+                    data-testid="share-target-lang-select"
+                    value={
+                      selectedTargetLangs.length === 1 ? selectedTargetLangs[0] : selectedTargetLang
+                    }
+                    onChange={(e) => selectSingleTargetLang(e.target.value)}
+                    className="w-full sm:flex-1 rounded border border-input bg-background px-2 py-1 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                  >
+                    {prioritizedLangs.length > 0 && (
+                      <optgroup label="Active & Favorite Languages">
+                        {prioritizedLangs.map((l) => (
+                          <option key={l.code} value={l.code}>
+                            {l.name} ({l.code})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <optgroup label={prioritizedLangs.length > 0 ? "All Languages" : "Languages"}>
+                      {remainingLangs.map((l) => (
+                        <option key={l.code} value={l.code}>
+                          {l.name} ({l.code})
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </div>
+
+                {/* Quick-pick Active / Favorite Chips + Multi-Add */}
+                {quickPickLangs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {quickPickLangs.map((l) => {
+                      const isSelected = selectedTargetLangs.some(
+                        (s) => s.toLowerCase() === l.code.toLowerCase(),
+                      );
+                      return (
+                        <div
+                          key={l.code}
+                          className={`inline-flex items-center rounded border text-[11px] transition-colors ${
+                            isSelected
+                              ? "border-primary bg-primary/15 text-primary font-semibold"
+                              : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`share-target-lang-chip-${l.code}`}
+                            onClick={() => selectSingleTargetLang(l.code)}
+                            className="px-2 py-0.5 cursor-pointer"
+                            title={`Share link with ${l.name} (${l.code}) as target language`}
+                          >
+                            {l.name} ({l.code})
+                          </button>
+                          {!isSelected ? (
+                            <button
+                              type="button"
+                              data-testid={`share-add-target-lang-${l.code}`}
+                              onClick={() => addTargetLangToSelection(l.code)}
+                              className="pr-1.5 pl-0.5 py-0.5 border-l border-border/60 hover:text-primary cursor-pointer"
+                              title={`Also include ${l.name} (${l.code}) in shared link`}
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          ) : (
+                            selectedTargetLangs.length > 1 && (
+                              <button
+                                type="button"
+                                data-testid={`share-remove-target-lang-${l.code}`}
+                                onClick={() => removeTargetLangFromSelection(l.code)}
+                                className="pr-1.5 pl-0.5 py-0.5 border-l border-primary/30 hover:text-destructive cursor-pointer"
+                                title={`Remove ${l.name} (${l.code}) from shared link`}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            )
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Active target selection summary */}
+                <p
+                  data-testid="share-target-lang-summary"
+                  className="text-[11px] text-muted-foreground"
+                >
+                  Sharing:{" "}
+                  <span className="font-medium text-foreground">
+                    {selectedTargetLangs.map((c) => `${getLangName(c)} (${c})`).join(", ")}
+                  </span>
+                  . Recipient opens with these target languages enabled.
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground pl-5.5">
+                Target language omitted; recipient keeps their own default target language.
+              </p>
+            )}
           </div>
 
           {/* Subtitles Stream Toggle */}
@@ -375,7 +590,9 @@ export function ShareStateModal({
                             if (cap && cap.trim()) {
                               setSubUrlInput(cap.trim());
                             }
-                          } catch {}
+                          } catch {
+                            // ignore native shell lookup failure
+                          }
                         }}
                         className="text-primary hover:underline font-medium cursor-pointer"
                         title="Use the authentic subtitles URL captured by Android Native Shell"

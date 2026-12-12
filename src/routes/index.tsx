@@ -175,6 +175,7 @@ import {
   syncAppStateToUrl,
   extractVideoIdFromSubtitlesUrl,
   extractLanguageFromSubtitlesUrl,
+  extractTargetLanguagesFromParams,
 } from "@/utils/urlStateManager";
 import {
   recordSharedLanguageForVideo,
@@ -2034,11 +2035,18 @@ function Index() {
     if (typeof window !== "undefined") {
       let favs = getFavoriteLanguages() || [];
       const urlParams = new URLSearchParams(window.location.search);
-      const urlTarget = urlParams.get("target_lang") || urlParams.get("lang");
-      if (urlTarget) {
-        const clean = canonicalizeLangCode(urlTarget);
-        if (clean && !favs.some((f) => f.toLowerCase() === clean.toLowerCase())) {
-          favs = [clean, ...favs];
+      const urlTargets = extractTargetLanguagesFromParams(urlParams)
+        .map(canonicalizeLangCode)
+        .filter(Boolean);
+      if (urlTargets.length > 0) {
+        let changed = false;
+        for (const clean of [...urlTargets].reverse()) {
+          if (!favs.some((f) => f.toLowerCase() === clean.toLowerCase())) {
+            favs = [clean, ...favs];
+            changed = true;
+          }
+        }
+        if (changed) {
           setFavoriteLanguages(favs);
         }
       }
@@ -2065,7 +2073,9 @@ function Index() {
     if (typeof window !== "undefined") {
       const urlVideo = parseVideoId(window.location.search) || DEMO_VIDEO;
       const urlParams = new URLSearchParams(window.location.search);
-      const urlTarget = urlParams.get("target_lang") || urlParams.get("lang");
+      const urlTargets = extractTargetLanguagesFromParams(urlParams)
+        .map(canonicalizeLangCode)
+        .filter(Boolean);
       let list: string[] = [];
       const videoSaved = loadVideoSettings(urlVideo);
       if (
@@ -2107,11 +2117,12 @@ function Index() {
           list = isAndroidEnv ? ["he", "it"] : [];
         }
       }
-      if (urlTarget) {
-        const clean = canonicalizeLangCode(urlTarget);
-        recordSharedLanguageForVideo(urlVideo, clean);
-        if (clean && !list.some((c) => c.toLowerCase() === clean.toLowerCase())) {
-          list.unshift(clean);
+      if (urlTargets.length > 0) {
+        for (const clean of [...urlTargets].reverse()) {
+          recordSharedLanguageForVideo(urlVideo, clean);
+          if (!list.some((c) => c.toLowerCase() === clean.toLowerCase())) {
+            list.unshift(clean);
+          }
         }
       }
       const seenTargets = new Set<string>();
@@ -4226,12 +4237,16 @@ function Index() {
         setTargetLanguages((curr) => {
           const urlParams =
             typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-          const urlTarget = urlParams?.get("target_lang") || urlParams?.get("lang");
+          const urlTargets = urlParams
+            ? extractTargetLanguagesFromParams(urlParams).map(canonicalizeLangCode).filter(Boolean)
+            : [];
           let next = favs;
-          if (urlTarget) {
-            const clean = urlTarget.toLowerCase().trim();
-            if (clean && !favs.includes(clean)) {
-              next = [clean, ...favs];
+          if (urlTargets.length > 0) {
+            const missing = urlTargets.filter(
+              (clean) => !favs.some((f) => f.toLowerCase() === clean.toLowerCase()),
+            );
+            if (missing.length > 0) {
+              next = [...missing, ...favs];
             }
           }
           const currExtras = curr.filter((c) => !favs.includes(c));
@@ -5990,16 +6005,15 @@ function Index() {
             ? link
             : `https://youtube.com/watch?${link.includes("?") ? link.split("?")[1] : `v=${link}`}`;
           const parsedParams = new URL(rawUrl).searchParams;
-          const sharedTarget = parsedParams.get("target_lang") || parsedParams.get("lang");
-          if (sharedTarget) {
-            const clean = sharedTarget.toLowerCase().trim();
-            if (clean) {
-              recordSharedLanguageForVideo(id, clean);
-              setFavoriteLanguagesState((prev) => Array.from(new Set([clean, ...prev])));
-              setTargetLanguages((prev) => Array.from(new Set([clean, ...prev])));
-              setShown((prev) => Array.from(new Set([clean, ...prev])));
-              setSpoken((prev) => Array.from(new Set([clean, ...prev])));
-            }
+          const sharedTargets = extractTargetLanguagesFromParams(parsedParams)
+            .map(canonicalizeLangCode)
+            .filter(Boolean);
+          if (sharedTargets.length > 0) {
+            sharedTargets.forEach((clean) => recordSharedLanguageForVideo(id, clean));
+            setFavoriteLanguagesState((prev) => Array.from(new Set([...sharedTargets, ...prev])));
+            setTargetLanguages((prev) => Array.from(new Set([...sharedTargets, ...prev])));
+            setShown((prev) => Array.from(new Set([...sharedTargets, ...prev])));
+            setSpoken((prev) => Array.from(new Set([...sharedTargets, ...prev])));
           }
           const sharedSubUrl = parsedParams.get("subtitles_url") || parsedParams.get("sub_url");
           if (sharedSubUrl) {
@@ -6283,13 +6297,14 @@ function Index() {
         });
       }
 
-      const urlTargetLang = currentParams.get("target_lang") || currentParams.get("lang");
-      if (urlTargetLang) {
-        const cleanTarget = urlTargetLang.toLowerCase().trim();
-        setTargetLanguages((prev) => (prev.includes(cleanTarget) ? prev : [cleanTarget, ...prev]));
-        setShown((prev) => (prev.includes(cleanTarget) ? prev : [cleanTarget, ...prev]));
+      const urlTargets = extractTargetLanguagesFromParams(currentParams)
+        .map(canonicalizeLangCode)
+        .filter(Boolean);
+      if (urlTargets.length > 0) {
+        setTargetLanguages((prev) => Array.from(new Set([...urlTargets, ...prev])));
+        setShown((prev) => Array.from(new Set([...urlTargets, ...prev])));
         setFavoriteLanguagesState((prev) => {
-          const next = prev.includes(cleanTarget) ? prev : [cleanTarget, ...prev];
+          const next = Array.from(new Set([...urlTargets, ...prev]));
           setFavoriteLanguages(next);
           return next;
         });
@@ -17002,6 +17017,7 @@ function Index() {
           videoId={videoId}
           baseLanguage={baseLanguage || "en"}
           targetLanguages={targetLanguages}
+          favoriteLanguages={favoriteLanguages}
           observedUrl={
             observedUrl ||
             (typeof window !== "undefined"

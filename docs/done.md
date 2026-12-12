@@ -12572,3 +12572,23 @@
   - Changed-file ESLint (`verify-word-translation-language-override.ts`, `PerLanguageTtsPreferences.tsx`, `WordTranslationLanguageSelector.tsx`, `WordTranslationLanguageSelector.stories.tsx`, `playback-preferences.ts`, `ratioCompositionsManager.ts`, `zeroKnowledgeWordManager.ts`) — PASS (0 errors)
   - `compile_applet` (`npm run build`) & `lint_applet` (`npm run lint`) — verified on final check.
 
+### Task 480 (Prompt 242): Allow Choosing Target Language When Sharing a Link (`v2.1.149`)
+- **Changes**:
+  - Updated `src/utils/urlStateManager.ts`: exported `extractTargetLanguagesFromParams` resolving against both `LANGS` and `SUPPORTED_LANGUAGES_CATALOG`, and updated `createShareableLink` so minimal mode faithfully encodes both single (`target_lang=es`) and multi-language (`target_lang=he,es`) choices while respecting explicit `targetLang` overrides without silent fallback.
+  - Updated `src/routes/index.tsx`: replaced single-code `target_lang` reads across `getInitialFavoriteLanguages`, `getInitialTargetLanguages`, `loadVideoSettings` fallback, `openLink`, and `handlePopState` with `extractTargetLanguagesFromParams`, and passed `favoriteLanguages={favoriteLanguages}` to `<ShareStateModal>`.
+  - Enhanced `src/components/ShareStateModal.tsx`: expanded language selection from 7 `LANGS` entries to the full deduplicated `LANGS` + `SUPPORTED_LANGUAGES_CATALOG` list grouped into `Active & Favorite Languages` and `All Languages`, fixed `All (N)` silently overriding dropdown changes, added quick-pick language chips with `+`/`×` multi-target controls, `All active (N)` toggle, live `Sharing: ...` summary, `wasOpenRef` open-transition sync, and `max-h-[90vh] overflow-y-auto` portrait scrollability.
+  - Created Storybook story `src/components/ShareStateModal.stories.tsx` and verification suite `scripts/verify-share-link-target-lang.ts` (`test:share-link-target-lang`), registered files in `docs/files.md`, and bumped/synced `v2.1.149` (`code 20249`).
+- **Verification**:
+  - `npm run test:share-link-target-lang` — PASS (unit serialization/parsing tests, static modal/Storybook/index wiring checks, and live Chromium E2E in `390x844` portrait viewport covering single dropdown selection, multi-target `+`/`All active` controls, minimal/full toggle, omission, and recipient URL hydration)
+  - `npm run test:minimal-share-url` — PASS
+  - `npm run test:shared-language-tagging` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`2.1.149`, code `20249`)
+  - `npx tsc --noEmit` — PASS
+  - Changed-file ESLint (`ShareStateModal.tsx`, `ShareStateModal.stories.tsx`, `verify-share-link-target-lang.ts`) — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 1 pre-existing warning at `src/routes/index.tsx:7790`).
+
+

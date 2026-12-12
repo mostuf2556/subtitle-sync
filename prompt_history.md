@@ -2963,3 +2963,15 @@ the word translation language is currently default to the subtitles source langu
 ```
 go on
 ```
+
+### Prompt 241: No Remaining Tasks ("go on")
+```
+go on
+```
+
+### Prompt 242: Allow Choosing Target Language When Sharing a Link
+```
+when shring a link - allow to choose target lang
+```
+
+

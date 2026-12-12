@@ -110,6 +110,6 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-go on
+when shring a link - allow to choose target lang
 ```
 

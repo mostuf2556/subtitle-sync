@@ -8,6 +8,7 @@ import { validateYouTubeUrl, DEFAULT_VIDEO_ID, DEFAULT_VIDEO_URL } from "./youtu
 import { clearSubtitleCache } from "./subtitleCache";
 import { logInfo, logWarn } from "./logBuffer";
 import { LANGS } from "@/lib/subtitles";
+import { SUPPORTED_LANGUAGES_CATALOG } from "./appSettings";
 
 export const DEMO_SITE_BASE_URL = "https://mostuf2556.github.io/subtitle-sync";
 
@@ -226,6 +227,40 @@ export function checkAndPerformUrlCacheReset(): { wasReset: boolean; resetKeys: 
 }
 
 /**
+ * Extracts and normalizes one or more target language codes from URLSearchParams.
+ */
+export function extractTargetLanguagesFromParams(params: URLSearchParams): string[] {
+  const rawTargetLangs =
+    params.get("Target_langs") ||
+    params.get("target_langs") ||
+    params.get("target_lang") ||
+    params.get("target") ||
+    params.get("tlang") ||
+    params.get("lang");
+  if (!rawTargetLangs) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  const catalog = [...LANGS, ...SUPPORTED_LANGUAGES_CATALOG];
+  for (const part of rawTargetLangs.split(",")) {
+    const normalized = part.toLowerCase().trim();
+    if (!normalized) continue;
+    const resolved =
+      catalog.find(
+        (language) =>
+          language.code.toLowerCase() === normalized ||
+          language.name.toLowerCase() === normalized ||
+          language.name.toLowerCase().startsWith(`${normalized} (`),
+      )?.code ?? normalized;
+    const key = resolved.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(resolved);
+    }
+  }
+  return result;
+}
+
+/**
  * Parses application state from an arbitrary URL query string or search string
  */
 export function parseShareableUrlState(searchOrQuery: string): UrlAppState {
@@ -268,32 +303,11 @@ export function parseShareableUrlState(searchOrQuery: string): UrlAppState {
     }
 
     // Target Language(s)
-    const rawTargetLangs =
-      params.get("Target_langs") ||
-      params.get("target_langs") ||
-      params.get("target_lang") ||
-      params.get("target") ||
-      params.get("tlang") ||
-      params.get("lang");
-    if (rawTargetLangs) {
-      const langs = rawTargetLangs
-        .split(",")
-        .map((l) => {
-          const normalized = l.toLowerCase().trim();
-          return (
-            LANGS.find(
-              (language) =>
-                language.code.toLowerCase() === normalized ||
-                language.name.toLowerCase() === normalized,
-            )?.code ?? normalized
-          );
-        })
-        .filter(Boolean);
-      if (langs.length > 0) {
-        state.targetLanguages = langs;
-        state.targetLangs = langs;
-        state.targetLang = langs[0];
-      }
+    const langs = extractTargetLanguagesFromParams(params);
+    if (langs.length > 0) {
+      state.targetLanguages = langs;
+      state.targetLangs = langs;
+      state.targetLang = langs[0];
     }
 
     // Default Subtitles URL
@@ -437,10 +451,15 @@ export function createShareableLink(options: CreateShareableLinkOptions): string
 
   // Minimal mode: emits strictly minimal parameters (v + subtitles_url + optional target_lang) per requirement 1
   if (options.minimal) {
-    if (options.targetLang) {
+    const cleanTargetLangs = Array.from(
+      new Set((options.targetLangs || []).map((l) => l.toLowerCase().trim()).filter(Boolean)),
+    );
+    if (cleanTargetLangs.length > 1 && !options.targetLang) {
+      params.set("target_lang", cleanTargetLangs.join(","));
+    } else if (options.targetLang && options.targetLang.trim()) {
       params.set("target_lang", options.targetLang.toLowerCase().trim());
-    } else if (options.targetLangs && options.targetLangs.length > 0) {
-      params.set("target_lang", options.targetLangs[0].toLowerCase().trim());
+    } else if (cleanTargetLangs.length > 0) {
+      params.set("target_lang", cleanTargetLangs.join(","));
     }
     const query = params.toString();
     return query ? `${origin}?${query}` : origin;
@@ -457,11 +476,15 @@ export function createShareableLink(options: CreateShareableLinkOptions): string
     params.set("sub_url", rawSubUrl);
   }
 
-  if (options.targetLangs && options.targetLangs.length > 0) {
-    const joined = options.targetLangs.map((l) => l.toLowerCase().trim()).join(",");
-    params.set("Target_langs", joined);
-  } else if (options.targetLang) {
+  const cleanTargetLangs = Array.from(
+    new Set((options.targetLangs || []).map((l) => l.toLowerCase().trim()).filter(Boolean)),
+  );
+  if (cleanTargetLangs.length > 1) {
+    params.set("Target_langs", cleanTargetLangs.join(","));
+  } else if (options.targetLang && options.targetLang.trim()) {
     params.set("target_lang", options.targetLang.toLowerCase().trim());
+  } else if (cleanTargetLangs.length === 1) {
+    params.set("target_lang", cleanTargetLangs[0]);
   }
 
   if (options.ttsProvider) {

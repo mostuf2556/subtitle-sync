@@ -48,8 +48,8 @@ android {
         targetSdk = 34
         val propVersionCode = project.findProperty("appVersionCode")?.toString()?.toIntOrNull()
         val propVersionName = project.findProperty("appVersionName")?.toString()
-        versionCode = 20248
-        versionName = "2.1.148"
+        versionCode = 20249
+        versionName = "2.1.149"
 
 
         if (propVersionCode != null) {
