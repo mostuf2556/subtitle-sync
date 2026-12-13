@@ -4277,9 +4277,7 @@ function Index() {
         ? extractTargetLanguagesFromParams(urlParams).map(canonicalizeLangCode).filter(Boolean)
         : [];
       const mergedLangs =
-        urlTargets.length > 0
-          ? Array.from(new Set([...urlTargets, ...savedLangs]))
-          : savedLangs;
+        urlTargets.length > 0 ? Array.from(new Set([...urlTargets, ...savedLangs])) : savedLangs;
       setTargetLanguages((curr) => {
         if (curr.length === mergedLangs.length && curr.every((c, i) => c === mergedLangs[i])) {
           return curr;
@@ -6715,8 +6713,8 @@ function Index() {
     const videoSaved = loadVideoSettings(activeVid);
     const hasVideoSavedTargets = Boolean(
       videoSaved?.targetLanguages &&
-        Array.isArray(videoSaved.targetLanguages) &&
-        videoSaved.targetLanguages.length > 0,
+      Array.isArray(videoSaved.targetLanguages) &&
+      videoSaved.targetLanguages.length > 0,
     );
     if (savedLangs && savedLangs.length > 0 && !hasVideoSavedTargets) {
       setTargetLanguages((prev) => (prev.length > 0 ? prev : savedLangs));
@@ -14644,209 +14642,229 @@ function Index() {
                                             data-testid="stage-2-approved-languages-container"
                                             className="space-y-2"
                                           >
-                                        <div className="flex flex-col space-y-1 max-h-48 overflow-y-auto divide-y divide-border/40 border border-border/50 rounded-md bg-background/60 p-1 [overflow-anchor:none]">
-                                          {(favoriteLanguages.length > 0
-                                            ? Array.from(new Set(favoriteLanguages))
-                                            : ["en", "es", "he", "ar", "fr", "de", "it", "ru", "pt"]
-                                          ).map((code, idx) => {
-                                            const isSelected = targetLanguages.includes(code);
-                                            const meta =
-                                              LANGS.find((l) => l.code === code) ||
-                                              SUPPORTED_LANGUAGES_CATALOG.find(
-                                                (l) => l.code === code,
-                                              );
-                                            return (
-                                              <div
-                                                key={`${code}-${idx}`}
-                                                className={`flex items-center justify-between px-2 py-1 text-xs transition-colors rounded ${
-                                                  isSelected
-                                                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
-                                                    : "text-muted-foreground hover:bg-muted/40"
-                                                }`}
-                                              >
+                                            <div className="flex flex-col space-y-1 max-h-48 overflow-y-auto divide-y divide-border/40 border border-border/50 rounded-md bg-background/60 p-1 [overflow-anchor:none]">
+                                              {(favoriteLanguages.length > 0
+                                                ? Array.from(new Set(favoriteLanguages))
+                                                : [
+                                                    "en",
+                                                    "es",
+                                                    "he",
+                                                    "ar",
+                                                    "fr",
+                                                    "de",
+                                                    "it",
+                                                    "ru",
+                                                    "pt",
+                                                  ]
+                                              ).map((code, idx) => {
+                                                const isSelected = targetLanguages.includes(code);
+                                                const meta =
+                                                  LANGS.find((l) => l.code === code) ||
+                                                  SUPPORTED_LANGUAGES_CATALOG.find(
+                                                    (l) => l.code === code,
+                                                  );
+                                                return (
+                                                  <div
+                                                    key={`${code}-${idx}`}
+                                                    className={`flex items-center justify-between px-2 py-1 text-xs transition-colors rounded ${
+                                                      isSelected
+                                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                                                        : "text-muted-foreground hover:bg-muted/40"
+                                                    }`}
+                                                  >
+                                                    <button
+                                                      type="button"
+                                                      data-testid={`stage-2-learning-lang-${code}`}
+                                                      onClick={() => {
+                                                        if (isSelected) {
+                                                          handleTargetLanguagesChange(
+                                                            targetLanguages.filter(
+                                                              (c) => c !== code,
+                                                            ),
+                                                          );
+                                                        } else {
+                                                          handleTargetLanguagesChange([
+                                                            ...targetLanguages,
+                                                            code,
+                                                          ]);
+                                                        }
+                                                      }}
+                                                      className="inline-flex items-center gap-2 cursor-pointer flex-1 text-left"
+                                                      title={
+                                                        isSelected
+                                                          ? `Unselect ${meta?.name || code}`
+                                                          : `Select ${meta?.name || code}`
+                                                      }
+                                                    >
+                                                      {isSelected ? (
+                                                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                                      ) : (
+                                                        <Plus className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                                      )}
+                                                      <span>{meta?.name || code}</span>
+                                                      <span className="text-[10px] opacity-70 font-mono">
+                                                        ({code})
+                                                      </span>
+                                                    </button>
+                                                    {favoriteLanguages.includes(code) && (
+                                                      <button
+                                                        type="button"
+                                                        data-testid={`stage-2-remove-fav-${code}`}
+                                                        onClick={(e) => {
+                                                          e.stopPropagation();
+                                                          const nextFavs = favoriteLanguages.filter(
+                                                            (c) => c !== code,
+                                                          );
+                                                          handleUpdateFavoriteLanguages(nextFavs);
+                                                          handleTargetLanguagesChange(
+                                                            targetLanguages.filter(
+                                                              (c) => c !== code,
+                                                            ),
+                                                          );
+                                                        }}
+                                                        className="hover:text-destructive hover:bg-destructive/10 rounded-full h-4 w-4 inline-flex items-center justify-center text-[12px] leading-none text-muted-foreground/70 hover:text-destructive transition ml-1 cursor-pointer"
+                                                        title={`Remove ${meta?.name || code} from favorites`}
+                                                        aria-label={`Remove ${meta?.name || code} from favorites`}
+                                                      >
+                                                        <X className="h-3 w-3" />
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+
+                                            {/* Extend Favorite Languages Control - Stage 2 in-place (manual selection, no auto-add) */}
+                                            <div
+                                              id="stage-2-extend-favorites-container"
+                                              data-testid="stage-2-extend-favorites-container"
+                                              className="pt-2 border-t border-border/50 mt-1.5 space-y-1.5"
+                                            >
+                                              <div className="flex items-center justify-between text-xs">
+                                                <span className="font-semibold text-foreground flex items-center gap-1.5">
+                                                  <PlusCircle className="h-3.5 w-3.5 text-primary" />
+                                                  <span>Add Language</span>
+                                                </span>
                                                 <button
                                                   type="button"
-                                                  data-testid={`stage-2-learning-lang-${code}`}
-                                                  onClick={() => {
-                                                    if (isSelected) {
-                                                      handleTargetLanguagesChange(
-                                                        targetLanguages.filter((c) => c !== code),
-                                                      );
-                                                    } else {
-                                                      handleTargetLanguagesChange([
-                                                        ...targetLanguages,
-                                                        code,
-                                                      ]);
+                                                  data-testid="stage-2-browse-languages-btn"
+                                                  onClick={() =>
+                                                    setShowStage2AddList((prev) => !prev)
+                                                  }
+                                                  className="text-[11px] text-primary hover:underline cursor-pointer"
+                                                >
+                                                  {showStage2AddList ||
+                                                  stage2AddFavoriteFilter.trim()
+                                                    ? "Hide List"
+                                                    : `Browse (${stage2FilteredAddCatalog.length})`}
+                                                </button>
+                                              </div>
+                                              <div className="flex items-center gap-1.5">
+                                                <input
+                                                  type="text"
+                                                  id="stage-2-filter-languages-input"
+                                                  data-testid="stage-2-filter-languages-input"
+                                                  placeholder="Filter languages, then click to select…"
+                                                  value={stage2AddFavoriteFilter}
+                                                  onChange={(e) => {
+                                                    setStage2AddFavoriteFilter(e.target.value);
+                                                    setShowAllStage2Matches(false);
+                                                    if (e.target.value.trim()) {
+                                                      setShowStage2AddList(true);
                                                     }
                                                   }}
-                                                  className="inline-flex items-center gap-2 cursor-pointer flex-1 text-left"
-                                                  title={
-                                                    isSelected
-                                                      ? `Unselect ${meta?.name || code}`
-                                                      : `Select ${meta?.name || code}`
-                                                  }
-                                                >
-                                                  {isSelected ? (
-                                                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                                  ) : (
-                                                    <Plus className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                                                  )}
-                                                  <span>{meta?.name || code}</span>
-                                                  <span className="text-[10px] opacity-70 font-mono">
-                                                    ({code})
-                                                  </span>
-                                                </button>
-                                                {favoriteLanguages.includes(code) && (
+                                                  className="rounded border border-input bg-background px-2.5 py-1 text-xs w-full sm:w-64 focus:outline-none focus:ring-1 focus:ring-primary"
+                                                />
+                                                {stage2AddFavoriteFilter && (
                                                   <button
                                                     type="button"
-                                                    data-testid={`stage-2-remove-fav-${code}`}
-                                                    onClick={(e) => {
-                                                      e.stopPropagation();
-                                                      const nextFavs = favoriteLanguages.filter(
-                                                        (c) => c !== code,
-                                                      );
-                                                      handleUpdateFavoriteLanguages(nextFavs);
-                                                      handleTargetLanguagesChange(
-                                                        targetLanguages.filter((c) => c !== code),
-                                                      );
+                                                    data-testid="stage-2-clear-filter-btn"
+                                                    onClick={() => {
+                                                      setStage2AddFavoriteFilter("");
+                                                      setShowAllStage2Matches(false);
                                                     }}
-                                                    className="hover:text-destructive hover:bg-destructive/10 rounded-full h-4 w-4 inline-flex items-center justify-center text-[12px] leading-none text-muted-foreground/70 hover:text-destructive transition ml-1 cursor-pointer"
-                                                    title={`Remove ${meta?.name || code} from favorites`}
-                                                    aria-label={`Remove ${meta?.name || code} from favorites`}
+                                                    className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded border border-border shrink-0 cursor-pointer"
+                                                    title="Clear filter"
                                                   >
-                                                    <X className="h-3 w-3" />
+                                                    Clear
                                                   </button>
                                                 )}
                                               </div>
-                                            );
-                                          })}
-                                        </div>
-
-                                        {/* Extend Favorite Languages Control - Stage 2 in-place (manual selection, no auto-add) */}
-                                        <div
-                                          id="stage-2-extend-favorites-container"
-                                          data-testid="stage-2-extend-favorites-container"
-                                          className="pt-2 border-t border-border/50 mt-1.5 space-y-1.5"
-                                        >
-                                          <div className="flex items-center justify-between text-xs">
-                                            <span className="font-semibold text-foreground flex items-center gap-1.5">
-                                              <PlusCircle className="h-3.5 w-3.5 text-primary" />
-                                              <span>Add Language</span>
-                                            </span>
-                                            <button
-                                              type="button"
-                                              data-testid="stage-2-browse-languages-btn"
-                                              onClick={() => setShowStage2AddList((prev) => !prev)}
-                                              className="text-[11px] text-primary hover:underline cursor-pointer"
-                                            >
-                                              {showStage2AddList || stage2AddFavoriteFilter.trim()
-                                                ? "Hide List"
-                                                : `Browse (${stage2FilteredAddCatalog.length})`}
-                                            </button>
-                                          </div>
-                                          <div className="flex items-center gap-1.5">
-                                            <input
-                                              type="text"
-                                              id="stage-2-filter-languages-input"
-                                              data-testid="stage-2-filter-languages-input"
-                                              placeholder="Filter languages, then click to select…"
-                                              value={stage2AddFavoriteFilter}
-                                              onChange={(e) => {
-                                                setStage2AddFavoriteFilter(e.target.value);
-                                                setShowAllStage2Matches(false);
-                                                if (e.target.value.trim()) {
-                                                  setShowStage2AddList(true);
+                                              <div
+                                                id="stage-2-languages-datalist"
+                                                data-testid="stage-2-languages-datalist"
+                                                role="listbox"
+                                                aria-label="Filtered languages list for manual selection"
+                                                className={
+                                                  stage2AddFavoriteFilter.trim() ||
+                                                  showStage2AddList
+                                                    ? "flex flex-col space-y-1 max-h-36 overflow-y-auto pt-0.5 border border-border/50 rounded-md p-1 bg-background/70"
+                                                    : "hidden"
                                                 }
-                                              }}
-                                              className="rounded border border-input bg-background px-2.5 py-1 text-xs w-full sm:w-64 focus:outline-none focus:ring-1 focus:ring-primary"
-                                            />
-                                            {stage2AddFavoriteFilter && (
-                                              <button
-                                                type="button"
-                                                data-testid="stage-2-clear-filter-btn"
-                                                onClick={() => {
-                                                  setStage2AddFavoriteFilter("");
-                                                  setShowAllStage2Matches(false);
-                                                }}
-                                                className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded border border-border shrink-0 cursor-pointer"
-                                                title="Clear filter"
                                               >
-                                                Clear
-                                              </button>
-                                            )}
-                                          </div>
-                                          <div
-                                            id="stage-2-languages-datalist"
-                                            data-testid="stage-2-languages-datalist"
-                                            role="listbox"
-                                            aria-label="Filtered languages list for manual selection"
-                                            className={
-                                              stage2AddFavoriteFilter.trim() || showStage2AddList
-                                                ? "flex flex-col space-y-1 max-h-36 overflow-y-auto pt-0.5 border border-border/50 rounded-md p-1 bg-background/70"
-                                                : "hidden"
-                                            }
-                                          >
-                                            {(stage2AddFavoriteFilter.trim() ||
-                                              showStage2AddList) && (
-                                              <>
-                                                {stage2FilteredAddCatalog.length === 0 ? (
-                                                  <span className="text-[11px] text-muted-foreground px-2 py-1 italic">
-                                                    No matching languages found.
-                                                  </span>
-                                                ) : (
-                                                  (showAllStage2Matches
-                                                    ? stage2FilteredAddCatalog
-                                                    : stage2FilteredAddCatalog.slice(0, 20)
-                                                  ).map((c) => (
-                                                    <button
-                                                      key={c.code}
-                                                      type="button"
-                                                      role="option"
-                                                      aria-selected={false}
-                                                      data-testid={`stage-2-add-lang-item-${c.code}`}
-                                                      onClick={() => {
-                                                        const nextFavs = [
-                                                          ...favoriteLanguages,
-                                                          c.code,
-                                                        ];
-                                                        handleUpdateFavoriteLanguages(nextFavs);
-                                                        if (!targetLanguages.includes(c.code)) {
-                                                          handleTargetLanguagesChange([
-                                                            ...targetLanguages,
-                                                            c.code,
-                                                          ]);
-                                                        }
-                                                        setStage2AddFavoriteFilter("");
-                                                      }}
-                                                      className="inline-flex items-center justify-between gap-1.5 rounded bg-secondary/70 hover:bg-primary/20 text-foreground px-2 py-1 text-xs border border-border/70 cursor-pointer transition-colors text-left"
-                                                    >
-                                                      <span className="inline-flex items-center gap-1.5">
-                                                        <Plus className="h-3 w-3 text-primary shrink-0" />
-                                                        <span>{c.name}</span>
+                                                {(stage2AddFavoriteFilter.trim() ||
+                                                  showStage2AddList) && (
+                                                  <>
+                                                    {stage2FilteredAddCatalog.length === 0 ? (
+                                                      <span className="text-[11px] text-muted-foreground px-2 py-1 italic">
+                                                        No matching languages found.
                                                       </span>
-                                                      <span className="text-[10px] text-muted-foreground font-mono">
-                                                        ({c.code})
-                                                      </span>
-                                                    </button>
-                                                  ))
+                                                    ) : (
+                                                      (showAllStage2Matches
+                                                        ? stage2FilteredAddCatalog
+                                                        : stage2FilteredAddCatalog.slice(0, 20)
+                                                      ).map((c) => (
+                                                        <button
+                                                          key={c.code}
+                                                          type="button"
+                                                          role="option"
+                                                          aria-selected={false}
+                                                          data-testid={`stage-2-add-lang-item-${c.code}`}
+                                                          onClick={() => {
+                                                            const nextFavs = [
+                                                              ...favoriteLanguages,
+                                                              c.code,
+                                                            ];
+                                                            handleUpdateFavoriteLanguages(nextFavs);
+                                                            if (!targetLanguages.includes(c.code)) {
+                                                              handleTargetLanguagesChange([
+                                                                ...targetLanguages,
+                                                                c.code,
+                                                              ]);
+                                                            }
+                                                            setStage2AddFavoriteFilter("");
+                                                          }}
+                                                          className="inline-flex items-center justify-between gap-1.5 rounded bg-secondary/70 hover:bg-primary/20 text-foreground px-2 py-1 text-xs border border-border/70 cursor-pointer transition-colors text-left"
+                                                        >
+                                                          <span className="inline-flex items-center gap-1.5">
+                                                            <Plus className="h-3 w-3 text-primary shrink-0" />
+                                                            <span>{c.name}</span>
+                                                          </span>
+                                                          <span className="text-[10px] text-muted-foreground font-mono">
+                                                            ({c.code})
+                                                          </span>
+                                                        </button>
+                                                      ))
+                                                    )}
+                                                    {!showAllStage2Matches &&
+                                                      stage2FilteredAddCatalog.length > 20 && (
+                                                        <button
+                                                          type="button"
+                                                          data-testid="stage-2-show-all-languages-btn"
+                                                          onClick={() =>
+                                                            setShowAllStage2Matches(true)
+                                                          }
+                                                          className="text-[11px] text-primary hover:underline py-1 text-center cursor-pointer"
+                                                        >
+                                                          Show all {stage2FilteredAddCatalog.length}{" "}
+                                                          matches
+                                                        </button>
+                                                      )}
+                                                  </>
                                                 )}
-                                                {!showAllStage2Matches &&
-                                                  stage2FilteredAddCatalog.length > 20 && (
-                                                    <button
-                                                      type="button"
-                                                      data-testid="stage-2-show-all-languages-btn"
-                                                      onClick={() => setShowAllStage2Matches(true)}
-                                                      className="text-[11px] text-primary hover:underline py-1 text-center cursor-pointer"
-                                                    >
-                                                      Show all {stage2FilteredAddCatalog.length}{" "}
-                                                      matches
-                                                    </button>
-                                                  )}
-                                              </>
-                                            )}
+                                              </div>
+                                            </div>
                                           </div>
-                                        </div>
-                                      </div>
                                         )}
                                       </MemoBlock>
                                     </LearningGoalAccordion>
@@ -14873,71 +14891,73 @@ function Index() {
                                             data-testid="stage-2-ingredient-blacklist-section"
                                             className="space-y-1.5"
                                           >
-                                        <div className="flex flex-col space-y-1">
-                                          {blacklistDisplayCodes.map((langCode, idx) => {
-                                            const meta =
-                                              LANGS.find((l) => l.code === langCode) ||
-                                              SUPPORTED_LANGUAGES_CATALOG.find(
-                                                (l) => l.code === langCode,
-                                              );
-                                            const isBlacklisted = isLanguageTtsBlacklisted(
-                                              langCode,
-                                              ttsBlacklist,
-                                            );
+                                            <div className="flex flex-col space-y-1">
+                                              {blacklistDisplayCodes.map((langCode, idx) => {
+                                                const meta =
+                                                  LANGS.find((l) => l.code === langCode) ||
+                                                  SUPPORTED_LANGUAGES_CATALOG.find(
+                                                    (l) => l.code === langCode,
+                                                  );
+                                                const isBlacklisted = isLanguageTtsBlacklisted(
+                                                  langCode,
+                                                  ttsBlacklist,
+                                                );
 
-                                            return (
-                                              <div
-                                                key={`blacklist-${langCode}-${idx}`}
-                                                data-testid={`stage-2-blacklist-container-${langCode}`}
-                                                className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
-                                              >
-                                                <div className="flex items-center gap-2 min-w-0">
-                                                  {isBlacklisted ? (
-                                                    <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
-                                                  ) : (
-                                                    <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                                  )}
-                                                  <span className="font-medium text-foreground truncate">
-                                                    {meta?.name || langCode.toUpperCase()}
-                                                  </span>
-                                                  <span className="text-[10px] text-muted-foreground font-mono">
-                                                    ({langCode})
-                                                  </span>
-                                                </div>
+                                                return (
+                                                  <div
+                                                    key={`blacklist-${langCode}-${idx}`}
+                                                    data-testid={`stage-2-blacklist-container-${langCode}`}
+                                                    className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
+                                                  >
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                      {isBlacklisted ? (
+                                                        <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
+                                                      ) : (
+                                                        <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                                      )}
+                                                      <span className="font-medium text-foreground truncate">
+                                                        {meta?.name || langCode.toUpperCase()}
+                                                      </span>
+                                                      <span className="text-[10px] text-muted-foreground font-mono">
+                                                        ({langCode})
+                                                      </span>
+                                                    </div>
 
-                                                <button
-                                                  type="button"
-                                                  data-testid={`stage-2-toggle-blacklist-${langCode}`}
-                                                  aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
-                                                  title={
-                                                    isBlacklisted
-                                                      ? `Whitelisted (click to whitelist)`
-                                                      : `Blacklist ${meta?.name || langCode}`
-                                                  }
-                                                  onClick={() => handleToggleTtsBlacklist(langCode)}
-                                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
-                                                    isBlacklisted
-                                                      ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
-                                                      : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
-                                                  }`}
-                                                >
-                                                  {isBlacklisted ? (
-                                                    <>
-                                                      <VolumeX className="h-3 w-3" />
-                                                      <span>Muted</span>
-                                                    </>
-                                                  ) : (
-                                                    <>
-                                                      <Volume2 className="h-3 w-3 text-emerald-500" />
-                                                      <span>Active</span>
-                                                    </>
-                                                  )}
-                                                </button>
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
+                                                    <button
+                                                      type="button"
+                                                      data-testid={`stage-2-toggle-blacklist-${langCode}`}
+                                                      aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
+                                                      title={
+                                                        isBlacklisted
+                                                          ? `Whitelisted (click to whitelist)`
+                                                          : `Blacklist ${meta?.name || langCode}`
+                                                      }
+                                                      onClick={() =>
+                                                        handleToggleTtsBlacklist(langCode)
+                                                      }
+                                                      className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
+                                                        isBlacklisted
+                                                          ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
+                                                          : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
+                                                      }`}
+                                                    >
+                                                      {isBlacklisted ? (
+                                                        <>
+                                                          <VolumeX className="h-3 w-3" />
+                                                          <span>Muted</span>
+                                                        </>
+                                                      ) : (
+                                                        <>
+                                                          <Volume2 className="h-3 w-3 text-emerald-500" />
+                                                          <span>Active</span>
+                                                        </>
+                                                      )}
+                                                    </button>
+                                                  </div>
+                                                );
+                                              })}
+                                            </div>
+                                          </div>
                                         )}
                                       </MemoBlock>
                                     </LearningGoalAccordion>
@@ -14980,586 +15000,476 @@ function Index() {
                                             data-testid="stage-2-narration-ratios-container"
                                             className="space-y-2 w-full"
                                           >
-                                        <div className="flex items-center justify-end pb-1 border-b border-border/40">
-                                          <LanguageRatioCompositionSelector
-                                            activeCompositionId={activeRatioCompositionId}
-                                            onSelectComposition={handleSelectRatioComposition}
-                                            onSaveProfile={handleSaveComposition}
-                                            onUpdateProfile={handleUpdateRatioComposition}
-                                            onDeleteProfile={handleDeleteRatioComposition}
-                                            compositions={storedCompositions}
-                                          />
-                                        </div>
-                                        <div
-                                          id="stage-2-language-ratios-container"
-                                          data-testid="stage-2-language-ratios-container"
-                                          className="space-y-2 pt-0.5"
-                                        >
-                                          <div className="space-y-2">
-                                            {/* Ingredient 1: TTS-play ratio (slider control with plus/minus buttons on 2 edges) */}
-                                            <LearningGoalAccordion
-                                              id="narration-ratios-slider"
-                                              title="1. TTS Ratios"
-                                              icon={<Gauge className="h-3.5 w-3.5 text-primary" />}
-                                              defaultOpen={false}
-                                              autoTimeout={false}
+                                            <div className="flex items-center justify-end pb-1 border-b border-border/40">
+                                              <LanguageRatioCompositionSelector
+                                                activeCompositionId={activeRatioCompositionId}
+                                                onSelectComposition={handleSelectRatioComposition}
+                                                onSaveProfile={handleSaveComposition}
+                                                onUpdateProfile={handleUpdateRatioComposition}
+                                                onDeleteProfile={handleDeleteRatioComposition}
+                                                compositions={storedCompositions}
+                                              />
+                                            </div>
+                                            <div
+                                              id="stage-2-language-ratios-container"
+                                              data-testid="stage-2-language-ratios-container"
+                                              className="space-y-2 pt-0.5"
                                             >
-                                              <div
-                                                data-testid="stage-2-ingredient-ratios-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1.5">
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-                                                    const currentRatio = getLanguageTtsRatio(
-                                                      ttsRatios,
-                                                      langCode,
-                                                    );
+                                              <div className="space-y-2">
+                                                {/* Ingredient 1: TTS-play ratio (slider control with plus/minus buttons on 2 edges) */}
+                                                <LearningGoalAccordion
+                                                  id="narration-ratios-slider"
+                                                  title="1. TTS Ratios"
+                                                  icon={
+                                                    <Gauge className="h-3.5 w-3.5 text-primary" />
+                                                  }
+                                                  defaultOpen={false}
+                                                  autoTimeout={false}
+                                                >
+                                                  <div
+                                                    data-testid="stage-2-ingredient-ratios-section"
+                                                    className="space-y-1.5"
+                                                  >
+                                                    <div className="flex flex-col space-y-1.5">
+                                                      {orderedLearningCodes.map((langCode, idx) => {
+                                                        const meta =
+                                                          LANGS.find((l) => l.code === langCode) ||
+                                                          SUPPORTED_LANGUAGES_CATALOG.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+                                                        const currentRatio = getLanguageTtsRatio(
+                                                          ttsRatios,
+                                                          langCode,
+                                                        );
 
-                                                    return (
-                                                      <div
-                                                        key={`ratio-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-ratio-row-${langCode}`}
-                                                        className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
-                                                      >
-                                                        <div
-                                                          data-testid={`stage-2-ratio-slider-container-${langCode}`}
-                                                          className="space-y-1.5"
-                                                        >
-                                                          <div className="flex items-center justify-between text-xs">
-                                                            <div className="flex items-center gap-1.5 font-medium text-foreground">
-                                                              <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                              <span>
-                                                                {meta?.name ||
-                                                                  langCode.toUpperCase()}
-                                                              </span>
-                                                              <span className="text-[10px] text-muted-foreground font-mono">
-                                                                ({langCode})
-                                                              </span>
-                                                            </div>
-                                                            <span
-                                                              data-testid={`stage-2-ratio-display-${langCode}`}
-                                                              className="font-mono text-xs font-bold text-primary"
+                                                        return (
+                                                          <div
+                                                            key={`ratio-${langCode}-${idx}`}
+                                                            data-testid={`stage-2-ratio-row-${langCode}`}
+                                                            className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
+                                                          >
+                                                            <div
+                                                              data-testid={`stage-2-ratio-slider-container-${langCode}`}
+                                                              className="space-y-1.5"
                                                             >
-                                                              1:{currentRatio}
-                                                            </span>
-                                                          </div>
+                                                              <div className="flex items-center justify-between text-xs">
+                                                                <div className="flex items-center gap-1.5 font-medium text-foreground">
+                                                                  <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                                  <span>
+                                                                    {meta?.name ||
+                                                                      langCode.toUpperCase()}
+                                                                  </span>
+                                                                  <span className="text-[10px] text-muted-foreground font-mono">
+                                                                    ({langCode})
+                                                                  </span>
+                                                                </div>
+                                                                <span
+                                                                  data-testid={`stage-2-ratio-display-${langCode}`}
+                                                                  className="font-mono text-xs font-bold text-primary"
+                                                                >
+                                                                  1:{currentRatio}
+                                                                </span>
+                                                              </div>
 
-                                                          <div className="flex items-center gap-1.5">
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-ratio-decrement-${langCode}`}
-                                                              aria-label={`Decrease ratio for ${meta?.name || langCode}`}
-                                                              title="Decrease ratio by 1"
-                                                              disabled={currentRatio <= 1}
-                                                              onClick={() => {
-                                                                const nextRatio = Math.max(
-                                                                  1,
-                                                                  currentRatio - 1,
-                                                                );
-                                                                const next = {
-                                                                  ...ttsRatios,
-                                                                  [langCode]: nextRatio,
-                                                                };
-                                                                setTtsRatios(next);
-                                                                saveTtsRatioPreference(
-                                                                  langCode,
-                                                                  nextRatio,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRatios: {
-                                                                      [langCode]: nextRatio,
-                                                                    },
-                                                                  });
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                            >
-                                                              <Minus className="h-3 w-3" />
-                                                            </Button>
-
-                                                            <input
-                                                              type="range"
-                                                              min={1}
-                                                              max={20}
-                                                              step={1}
-                                                              value={currentRatio}
-                                                              data-testid={`stage-2-ratio-slider-${langCode}`}
-                                                              aria-label={`TTS ratio slider for ${meta?.name || langCode}`}
-                                                              onChange={(e) => {
-                                                                const val = Math.max(
-                                                                  1,
-                                                                  Math.min(
-                                                                    20,
-                                                                    Number(e.target.value),
-                                                                  ),
-                                                                );
-                                                                const next = {
-                                                                  ...ttsRatios,
-                                                                  [langCode]: val,
-                                                                };
-                                                                setTtsRatios(next);
-                                                                saveTtsRatioPreference(
-                                                                  langCode,
-                                                                  val,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRatios: { [langCode]: val },
-                                                                  });
-                                                              }}
-                                                              className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
-                                                            />
-
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-ratio-increment-${langCode}`}
-                                                              aria-label={`Increase ratio for ${meta?.name || langCode}`}
-                                                              title="Increase ratio by 1"
-                                                              disabled={currentRatio >= 20}
-                                                              onClick={() => {
-                                                                const nextRatio = Math.min(
-                                                                  20,
-                                                                  currentRatio + 1,
-                                                                );
-                                                                const next = {
-                                                                  ...ttsRatios,
-                                                                  [langCode]: nextRatio,
-                                                                };
-                                                                setTtsRatios(next);
-                                                                saveTtsRatioPreference(
-                                                                  langCode,
-                                                                  nextRatio,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRatios: {
-                                                                      [langCode]: nextRatio,
-                                                                    },
-                                                                  });
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                            >
-                                                              <Plus className="h-3 w-3" />
-                                                            </Button>
-                                                          </div>
-
-                                                          {/* Quick Presets */}
-                                                          <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
-                                                            <span className="text-[9px] text-muted-foreground">
-                                                              Presets:
-                                                            </span>
-                                                            {[1, 2, 3, 4, 5, 7, 10, 15, 20].map(
-                                                              (ratioVal) => (
-                                                                <button
-                                                                  key={ratioVal}
+                                                              <div className="flex items-center gap-1.5">
+                                                                <Button
                                                                   type="button"
-                                                                  data-testid={`stage-2-ratio-btn-${langCode}-${ratioVal}`}
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-ratio-decrement-${langCode}`}
+                                                                  aria-label={`Decrease ratio for ${meta?.name || langCode}`}
+                                                                  title="Decrease ratio by 1"
+                                                                  disabled={currentRatio <= 1}
                                                                   onClick={() => {
+                                                                    const nextRatio = Math.max(
+                                                                      1,
+                                                                      currentRatio - 1,
+                                                                    );
                                                                     const next = {
                                                                       ...ttsRatios,
-                                                                      [langCode]: ratioVal,
+                                                                      [langCode]: nextRatio,
                                                                     };
                                                                     setTtsRatios(next);
                                                                     saveTtsRatioPreference(
                                                                       langCode,
-                                                                      ratioVal,
+                                                                      nextRatio,
                                                                     );
                                                                     if (videoId)
                                                                       saveVideoSettings(videoId, {
                                                                         ttsRatios: {
-                                                                          [langCode]: ratioVal,
+                                                                          [langCode]: nextRatio,
                                                                         },
                                                                       });
                                                                   }}
-                                                                  className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
-                                                                    currentRatio === ratioVal
-                                                                      ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                      : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
-                                                                  }`}
-                                                                  title={`Set ratio to 1:${ratioVal}`}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
                                                                 >
-                                                                  {ratioVal}
-                                                                </button>
-                                                              ),
-                                                            )}
-                                                          </div>
-                                                        </div>
-                                                      </div>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            </LearningGoalAccordion>
+                                                                  <Minus className="h-3 w-3" />
+                                                                </Button>
 
-                                            {/* Ingredient 2: Order of playing (together with the video-playing precedence bar) */}
-                                            <LearningGoalAccordion
-                                              id="narration-order"
-                                              title="2. Playback Order"
-                                              icon={
-                                                <ListOrdered className="h-3.5 w-3.5 text-primary" />
-                                              }
-                                              badge={
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  {orderedLearningCodes.length} langs
-                                                </span>
-                                              }
-                                              defaultOpen={false}
-                                              autoTimeout={false}
-                                            >
-                                              <div
-                                                data-testid="stage-2-ingredient-order-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1.5">
-                                                  {activeLearningVideoBarIndex === 0 && (
-                                                    <VideoPlaybackPrecedenceBar
-                                                      currentPosition={0}
-                                                      totalRecords={orderedLearningCodes.length}
-                                                      onMoveUp={() =>
-                                                        handleSetLearningVideoBarPosition(0)
-                                                      }
-                                                      onMoveDown={() =>
-                                                        handleSetLearningVideoBarPosition(1)
-                                                      }
-                                                      onPlaceAtTop={() =>
-                                                        handleSetLearningVideoBarPosition(0)
-                                                      }
-                                                      onPlaceAtBottom={() =>
-                                                        handleSetLearningVideoBarPosition(
-                                                          orderedLearningCodes.length,
-                                                        )
-                                                      }
-                                                    />
-                                                  )}
+                                                                <input
+                                                                  type="range"
+                                                                  min={1}
+                                                                  max={20}
+                                                                  step={1}
+                                                                  value={currentRatio}
+                                                                  data-testid={`stage-2-ratio-slider-${langCode}`}
+                                                                  aria-label={`TTS ratio slider for ${meta?.name || langCode}`}
+                                                                  onChange={(e) => {
+                                                                    const val = Math.max(
+                                                                      1,
+                                                                      Math.min(
+                                                                        20,
+                                                                        Number(e.target.value),
+                                                                      ),
+                                                                    );
+                                                                    const next = {
+                                                                      ...ttsRatios,
+                                                                      [langCode]: val,
+                                                                    };
+                                                                    setTtsRatios(next);
+                                                                    saveTtsRatioPreference(
+                                                                      langCode,
+                                                                      val,
+                                                                    );
+                                                                    if (videoId)
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsRatios: {
+                                                                          [langCode]: val,
+                                                                        },
+                                                                      });
+                                                                  }}
+                                                                  className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                                                />
 
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const isPrimary =
-                                                      langCode === primaryTtsLang ||
-                                                      (langCode === baseLanguage &&
-                                                        !primaryTtsLang);
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-ratio-increment-${langCode}`}
+                                                                  aria-label={`Increase ratio for ${meta?.name || langCode}`}
+                                                                  title="Increase ratio by 1"
+                                                                  disabled={currentRatio >= 20}
+                                                                  onClick={() => {
+                                                                    const nextRatio = Math.min(
+                                                                      20,
+                                                                      currentRatio + 1,
+                                                                    );
+                                                                    const next = {
+                                                                      ...ttsRatios,
+                                                                      [langCode]: nextRatio,
+                                                                    };
+                                                                    setTtsRatios(next);
+                                                                    saveTtsRatioPreference(
+                                                                      langCode,
+                                                                      nextRatio,
+                                                                    );
+                                                                    if (videoId)
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsRatios: {
+                                                                          [langCode]: nextRatio,
+                                                                        },
+                                                                      });
+                                                                  }}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                                >
+                                                                  <Plus className="h-3 w-3" />
+                                                                </Button>
+                                                              </div>
 
-                                                    return (
-                                                      <Fragment key={`order-${langCode}-${idx}`}>
-                                                        <div
-                                                          data-testid={`stage-2-order-row-${langCode}`}
-                                                          className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60"
-                                                        >
-                                                          <div className="flex items-center gap-2 min-w-0">
-                                                            <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                            <span className="text-xs font-semibold text-foreground truncate">
-                                                              {idx + 1}.{" "}
-                                                              {meta?.name || langCode.toUpperCase()}
-                                                            </span>
-                                                            <span className="text-[10px] text-muted-foreground font-mono">
-                                                              ({langCode})
-                                                            </span>
-                                                            {isPrimary && (
-                                                              <span
-                                                                data-testid={`stage-2-primary-badge-${langCode}`}
-                                                                className="bg-primary/20 text-primary border border-primary/40 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider"
-                                                              >
-                                                                1x Source
-                                                              </span>
-                                                            )}
-                                                          </div>
-
-                                                          {/* Order controls */}
-                                                          <div
-                                                            data-testid={`stage-2-order-controls-${langCode}`}
-                                                            className="flex items-center gap-1 shrink-0"
-                                                          >
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
-                                                              disabled={idx === 0}
-                                                              onClick={() =>
-                                                                moveLanguage(langCode, -1)
-                                                              }
-                                                              title={`Move ${meta?.name || langCode} earlier`}
-                                                              aria-label={`Move ${meta?.name || langCode} earlier`}
-                                                              data-testid={`stage-2-btn-move-lang-up-${langCode}`}
-                                                            >
-                                                              <ChevronUp className="h-3.5 w-3.5" />
-                                                            </Button>
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className={`h-6 px-1.5 text-xs border ${
-                                                                activeLearningVideoBarIndex === idx
-                                                                  ? "text-primary bg-primary/10 border-primary/40 font-semibold"
-                                                                  : "text-muted-foreground hover:text-foreground border-border/50"
-                                                              }`}
-                                                              onClick={() =>
-                                                                handleSetLearningVideoBarPosition(
-                                                                  idx,
-                                                                )
-                                                              }
-                                                              title={`Place video before ${meta?.name || langCode}`}
-                                                              aria-label={`Place video before ${meta?.name || langCode}`}
-                                                              data-testid={`btn-place-video-before-${langCode}`}
-                                                            >
-                                                              <Film className="h-3 w-3" />
-                                                            </Button>
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="sm"
-                                                              className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
-                                                              disabled={
-                                                                idx ===
-                                                                orderedLearningCodes.length - 1
-                                                              }
-                                                              onClick={() =>
-                                                                moveLanguage(langCode, 1)
-                                                              }
-                                                              title={`Move ${meta?.name || langCode} later`}
-                                                              aria-label={`Move ${meta?.name || langCode} later`}
-                                                              data-testid={`stage-2-btn-move-lang-down-${langCode}`}
-                                                            >
-                                                              <ChevronDown className="h-3.5 w-3.5" />
-                                                            </Button>
-                                                          </div>
-                                                        </div>
-
-                                                        {activeLearningVideoBarIndex ===
-                                                          idx + 1 && (
-                                                          <VideoPlaybackPrecedenceBar
-                                                            currentPosition={idx + 1}
-                                                            totalRecords={
-                                                              orderedLearningCodes.length
-                                                            }
-                                                            onMoveUp={() =>
-                                                              handleSetLearningVideoBarPosition(idx)
-                                                            }
-                                                            onMoveDown={() =>
-                                                              handleSetLearningVideoBarPosition(
-                                                                Math.min(
-                                                                  orderedLearningCodes.length,
-                                                                  idx + 2,
-                                                                ),
-                                                              )
-                                                            }
-                                                            onPlaceAtTop={() =>
-                                                              handleSetLearningVideoBarPosition(0)
-                                                            }
-                                                            onPlaceAtBottom={() =>
-                                                              handleSetLearningVideoBarPosition(
-                                                                orderedLearningCodes.length,
-                                                              )
-                                                            }
-                                                          />
-                                                        )}
-                                                      </Fragment>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            </LearningGoalAccordion>
-
-                                            {/* Ingredient 3: Sentence or Word (List presentation) */}
-                                            <LearningGoalAccordion
-                                              id="narration-granularity"
-                                              title="3. Sentence or Word"
-                                              icon={<Type className="h-3.5 w-3.5 text-primary" />}
-                                              badge={
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  Granularity
-                                                </span>
-                                              }
-                                              defaultOpen={false}
-                                              autoTimeout={false}
-                                            >
-                                              <div
-                                                data-testid="stage-2-ingredient-sentence-word-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <WordTranslationLanguageSelector
-                                                  value={wordTranslationLang}
-                                                  subtitlesBaseLang={baseLanguage}
-                                                  subtitlesBaseLangName={baseLanguageName}
-                                                  prioritizedLanguages={orderedLearningCodes.map(
-                                                    (code) => ({
-                                                      code,
-                                                      name:
-                                                        LANGS.find((l) => l.code === code)?.name ||
-                                                        SUPPORTED_LANGUAGES_CATALOG.find(
-                                                          (l) => l.code === code,
-                                                        )?.name ||
-                                                        code.toUpperCase(),
-                                                    }),
-                                                  )}
-                                                  onChange={handleSetWordTranslationLang}
-                                                  testIdPrefix="word-translation-lang"
-                                                />
-                                                <div className="flex flex-col space-y-1">
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-                                                    const isWordMode =
-                                                      getZeroKnowledgeInLang(langCode);
-
-                                                    return (
-                                                      <div
-                                                        key={`zk-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-sentence-or-word-container-${langCode}`}
-                                                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
-                                                      >
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                          {isWordMode ? (
-                                                            <Type className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                                                          ) : (
-                                                            <FileText className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                                                          )}
-                                                          <span className="font-medium text-foreground truncate">
-                                                            {meta?.name || langCode.toUpperCase()}
-                                                          </span>
-                                                          <span className="text-[10px] text-muted-foreground font-mono">
-                                                            ({langCode})
-                                                          </span>
-                                                        </div>
-
-                                                        <div className="flex items-center gap-1.5 shrink-0">
-                                                          {isWordMode && (
-                                                            <div className="flex items-center gap-1 bg-background/60 px-1 py-0.5 rounded border border-border/60">
-                                                              <button
-                                                                type="button"
-                                                                data-testid={`pick-word-strategy-longest-${langCode}`}
-                                                                onClick={() =>
-                                                                  handleSetPickWordStrategy(
-                                                                    "longest",
-                                                                    langCode,
-                                                                  )
-                                                                }
-                                                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                                                                  getPickWordStrategy(langCode) ===
-                                                                  "longest"
-                                                                    ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                    : "text-muted-foreground hover:text-foreground"
-                                                                }`}
-                                                                title="Pick longest word"
-                                                              >
-                                                                <Sparkles className="h-2.5 w-2.5" />
-                                                                <span>Longest</span>
-                                                              </button>
-                                                              <button
-                                                                type="button"
-                                                                data-testid={`pick-word-strategy-random-${langCode}`}
-                                                                onClick={() =>
-                                                                  handleSetPickWordStrategy(
-                                                                    "random",
-                                                                    langCode,
-                                                                  )
-                                                                }
-                                                                className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-                                                                  getPickWordStrategy(langCode) ===
-                                                                  "random"
-                                                                    ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                    : "text-muted-foreground hover:text-foreground"
-                                                                }`}
-                                                                title="Pick random word"
-                                                              >
-                                                                <Shuffle className="h-2.5 w-2.5" />
-                                                                <span>Random</span>
-                                                              </button>
+                                                              {/* Quick Presets */}
+                                                              <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
+                                                                <span className="text-[9px] text-muted-foreground">
+                                                                  Presets:
+                                                                </span>
+                                                                {[1, 2, 3, 4, 5, 7, 10, 15, 20].map(
+                                                                  (ratioVal) => (
+                                                                    <button
+                                                                      key={ratioVal}
+                                                                      type="button"
+                                                                      data-testid={`stage-2-ratio-btn-${langCode}-${ratioVal}`}
+                                                                      onClick={() => {
+                                                                        const next = {
+                                                                          ...ttsRatios,
+                                                                          [langCode]: ratioVal,
+                                                                        };
+                                                                        setTtsRatios(next);
+                                                                        saveTtsRatioPreference(
+                                                                          langCode,
+                                                                          ratioVal,
+                                                                        );
+                                                                        if (videoId)
+                                                                          saveVideoSettings(
+                                                                            videoId,
+                                                                            {
+                                                                              ttsRatios: {
+                                                                                [langCode]:
+                                                                                  ratioVal,
+                                                                              },
+                                                                            },
+                                                                          );
+                                                                      }}
+                                                                      className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
+                                                                        currentRatio === ratioVal
+                                                                          ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                          : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
+                                                                      }`}
+                                                                      title={`Set ratio to 1:${ratioVal}`}
+                                                                    >
+                                                                      {ratioVal}
+                                                                    </button>
+                                                                  ),
+                                                                )}
+                                                              </div>
                                                             </div>
-                                                          )}
+                                                          </div>
+                                                        );
+                                                      })}
+                                                    </div>
+                                                  </div>
+                                                </LearningGoalAccordion>
 
-                                                          <button
-                                                            type="button"
-                                                            data-testid={`zero-knowledge-toggle-${langCode}`}
-                                                            id={`zero-knowledge-toggle-${langCode}`}
-                                                            aria-label={`Toggle sentence or word narration for ${meta?.name || langCode}`}
-                                                            title={
-                                                              isWordMode
-                                                                ? `${meta?.name || langCode}: Word mode (pronounces word before translation)`
-                                                                : `Sentence mode for ${meta?.name || langCode}`
-                                                            }
-                                                            onClick={() =>
-                                                              handleToggleZeroKnowledge(langCode)
-                                                            }
-                                                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                                                              isWordMode
-                                                                ? "bg-amber-500/20 text-amber-300 border-amber-500/50 font-semibold"
-                                                                : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
-                                                            }`}
+                                                {/* Ingredient 2: Order of playing (together with the video-playing precedence bar) */}
+                                                <LearningGoalAccordion
+                                                  id="narration-order"
+                                                  title="2. Playback Order"
+                                                  icon={
+                                                    <ListOrdered className="h-3.5 w-3.5 text-primary" />
+                                                  }
+                                                  badge={
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                      {orderedLearningCodes.length} langs
+                                                    </span>
+                                                  }
+                                                  defaultOpen={false}
+                                                  autoTimeout={false}
+                                                >
+                                                  <div
+                                                    data-testid="stage-2-ingredient-order-section"
+                                                    className="space-y-1.5"
+                                                  >
+                                                    <div className="flex flex-col space-y-1.5">
+                                                      {activeLearningVideoBarIndex === 0 && (
+                                                        <VideoPlaybackPrecedenceBar
+                                                          currentPosition={0}
+                                                          totalRecords={orderedLearningCodes.length}
+                                                          onMoveUp={() =>
+                                                            handleSetLearningVideoBarPosition(0)
+                                                          }
+                                                          onMoveDown={() =>
+                                                            handleSetLearningVideoBarPosition(1)
+                                                          }
+                                                          onPlaceAtTop={() =>
+                                                            handleSetLearningVideoBarPosition(0)
+                                                          }
+                                                          onPlaceAtBottom={() =>
+                                                            handleSetLearningVideoBarPosition(
+                                                              orderedLearningCodes.length,
+                                                            )
+                                                          }
+                                                        />
+                                                      )}
+
+                                                      {orderedLearningCodes.map((langCode, idx) => {
+                                                        const isPrimary =
+                                                          langCode === primaryTtsLang ||
+                                                          (langCode === baseLanguage &&
+                                                            !primaryTtsLang);
+                                                        const meta =
+                                                          LANGS.find((l) => l.code === langCode) ||
+                                                          SUPPORTED_LANGUAGES_CATALOG.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+
+                                                        return (
+                                                          <Fragment
+                                                            key={`order-${langCode}-${idx}`}
                                                           >
-                                                            {isWordMode ? (
-                                                              <Type className="h-3 w-3" />
-                                                            ) : (
-                                                              <FileText className="h-3 w-3" />
+                                                            <div
+                                                              data-testid={`stage-2-order-row-${langCode}`}
+                                                              className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60"
+                                                            >
+                                                              <div className="flex items-center gap-2 min-w-0">
+                                                                <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                                <span className="text-xs font-semibold text-foreground truncate">
+                                                                  {idx + 1}.{" "}
+                                                                  {meta?.name ||
+                                                                    langCode.toUpperCase()}
+                                                                </span>
+                                                                <span className="text-[10px] text-muted-foreground font-mono">
+                                                                  ({langCode})
+                                                                </span>
+                                                                {isPrimary && (
+                                                                  <span
+                                                                    data-testid={`stage-2-primary-badge-${langCode}`}
+                                                                    className="bg-primary/20 text-primary border border-primary/40 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider"
+                                                                  >
+                                                                    1x Source
+                                                                  </span>
+                                                                )}
+                                                              </div>
+
+                                                              {/* Order controls */}
+                                                              <div
+                                                                data-testid={`stage-2-order-controls-${langCode}`}
+                                                                className="flex items-center gap-1 shrink-0"
+                                                              >
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="sm"
+                                                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
+                                                                  disabled={idx === 0}
+                                                                  onClick={() =>
+                                                                    moveLanguage(langCode, -1)
+                                                                  }
+                                                                  title={`Move ${meta?.name || langCode} earlier`}
+                                                                  aria-label={`Move ${meta?.name || langCode} earlier`}
+                                                                  data-testid={`stage-2-btn-move-lang-up-${langCode}`}
+                                                                >
+                                                                  <ChevronUp className="h-3.5 w-3.5" />
+                                                                </Button>
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="sm"
+                                                                  className={`h-6 px-1.5 text-xs border ${
+                                                                    activeLearningVideoBarIndex ===
+                                                                    idx
+                                                                      ? "text-primary bg-primary/10 border-primary/40 font-semibold"
+                                                                      : "text-muted-foreground hover:text-foreground border-border/50"
+                                                                  }`}
+                                                                  onClick={() =>
+                                                                    handleSetLearningVideoBarPosition(
+                                                                      idx,
+                                                                    )
+                                                                  }
+                                                                  title={`Place video before ${meta?.name || langCode}`}
+                                                                  aria-label={`Place video before ${meta?.name || langCode}`}
+                                                                  data-testid={`btn-place-video-before-${langCode}`}
+                                                                >
+                                                                  <Film className="h-3 w-3" />
+                                                                </Button>
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="sm"
+                                                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground border border-border/50"
+                                                                  disabled={
+                                                                    idx ===
+                                                                    orderedLearningCodes.length - 1
+                                                                  }
+                                                                  onClick={() =>
+                                                                    moveLanguage(langCode, 1)
+                                                                  }
+                                                                  title={`Move ${meta?.name || langCode} later`}
+                                                                  aria-label={`Move ${meta?.name || langCode} later`}
+                                                                  data-testid={`stage-2-btn-move-lang-down-${langCode}`}
+                                                                >
+                                                                  <ChevronDown className="h-3.5 w-3.5" />
+                                                                </Button>
+                                                              </div>
+                                                            </div>
+
+                                                            {activeLearningVideoBarIndex ===
+                                                              idx + 1 && (
+                                                              <VideoPlaybackPrecedenceBar
+                                                                currentPosition={idx + 1}
+                                                                totalRecords={
+                                                                  orderedLearningCodes.length
+                                                                }
+                                                                onMoveUp={() =>
+                                                                  handleSetLearningVideoBarPosition(
+                                                                    idx,
+                                                                  )
+                                                                }
+                                                                onMoveDown={() =>
+                                                                  handleSetLearningVideoBarPosition(
+                                                                    Math.min(
+                                                                      orderedLearningCodes.length,
+                                                                      idx + 2,
+                                                                    ),
+                                                                  )
+                                                                }
+                                                                onPlaceAtTop={() =>
+                                                                  handleSetLearningVideoBarPosition(
+                                                                    0,
+                                                                  )
+                                                                }
+                                                                onPlaceAtBottom={() =>
+                                                                  handleSetLearningVideoBarPosition(
+                                                                    orderedLearningCodes.length,
+                                                                  )
+                                                                }
+                                                              />
                                                             )}
-                                                            <span>
-                                                              {isWordMode ? "Word" : "Sentence"}
-                                                            </span>
-                                                          </button>
-                                                        </div>
-                                                      </div>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            </LearningGoalAccordion>
+                                                          </Fragment>
+                                                        );
+                                                      })}
+                                                    </div>
+                                                  </div>
+                                                </LearningGoalAccordion>
 
-                                            {/* Ingredient 4: TTS Speed Rate Per Language (Effective for both Native & External TTS) */}
-                                            <LearningGoalAccordion
-                                              id="narration-speed"
-                                              title="4. Speech Rate (Native & External TTS)"
-                                              icon={<Gauge className="h-3.5 w-3.5 text-primary" />}
-                                              badge={
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  0.25x – 2.5x
-                                                </span>
-                                              }
-                                              defaultOpen={false}
-                                              autoTimeout={false}
-                                            >
-                                              <div
-                                                data-testid="stage-2-ingredient-speed-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1.5">
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-                                                    const currentRate = rates[langCode] ?? 1.0;
+                                                {/* Ingredient 3: Sentence or Word (List presentation) */}
+                                                <LearningGoalAccordion
+                                                  id="narration-granularity"
+                                                  title="3. Sentence or Word"
+                                                  icon={
+                                                    <Type className="h-3.5 w-3.5 text-primary" />
+                                                  }
+                                                  badge={
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                      Granularity
+                                                    </span>
+                                                  }
+                                                  defaultOpen={false}
+                                                  autoTimeout={false}
+                                                >
+                                                  <div
+                                                    data-testid="stage-2-ingredient-sentence-word-section"
+                                                    className="space-y-1.5"
+                                                  >
+                                                    <WordTranslationLanguageSelector
+                                                      value={wordTranslationLang}
+                                                      subtitlesBaseLang={baseLanguage}
+                                                      subtitlesBaseLangName={baseLanguageName}
+                                                      prioritizedLanguages={orderedLearningCodes.map(
+                                                        (code) => ({
+                                                          code,
+                                                          name:
+                                                            LANGS.find((l) => l.code === code)
+                                                              ?.name ||
+                                                            SUPPORTED_LANGUAGES_CATALOG.find(
+                                                              (l) => l.code === code,
+                                                            )?.name ||
+                                                            code.toUpperCase(),
+                                                        }),
+                                                      )}
+                                                      onChange={handleSetWordTranslationLang}
+                                                      testIdPrefix="word-translation-lang"
+                                                    />
+                                                    <div className="flex flex-col space-y-1">
+                                                      {orderedLearningCodes.map((langCode, idx) => {
+                                                        const meta =
+                                                          LANGS.find((l) => l.code === langCode) ||
+                                                          SUPPORTED_LANGUAGES_CATALOG.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+                                                        const isWordMode =
+                                                          getZeroKnowledgeInLang(langCode);
 
-                                                    return (
-                                                      <div
-                                                        key={`speed-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-speed-row-${langCode}`}
-                                                        className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
-                                                      >
-                                                        <div
-                                                          data-testid={`stage-2-speed-slider-container-${langCode}`}
-                                                          className="space-y-1.5"
-                                                        >
-                                                          <div className="flex items-center justify-between text-xs">
-                                                            <div className="flex items-center gap-1.5 font-medium text-foreground">
-                                                              <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                              <span>
+                                                        return (
+                                                          <div
+                                                            key={`zk-${langCode}-${idx}`}
+                                                            data-testid={`stage-2-sentence-or-word-container-${langCode}`}
+                                                            className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
+                                                          >
+                                                            <div className="flex items-center gap-2 min-w-0">
+                                                              {isWordMode ? (
+                                                                <Type className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                                              ) : (
+                                                                <FileText className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                                                              )}
+                                                              <span className="font-medium text-foreground truncate">
                                                                 {meta?.name ||
                                                                   langCode.toUpperCase()}
                                                               </span>
@@ -15567,452 +15477,598 @@ function Index() {
                                                                 ({langCode})
                                                               </span>
                                                             </div>
-                                                            <span
-                                                              data-testid={`stage-2-speed-display-${langCode}`}
-                                                              className="font-mono text-xs font-bold text-primary"
-                                                            >
-                                                              {currentRate.toFixed(2)}x
-                                                            </span>
+
+                                                            <div className="flex items-center gap-1.5 shrink-0">
+                                                              {isWordMode && (
+                                                                <div className="flex items-center gap-1 bg-background/60 px-1 py-0.5 rounded border border-border/60">
+                                                                  <button
+                                                                    type="button"
+                                                                    data-testid={`pick-word-strategy-longest-${langCode}`}
+                                                                    onClick={() =>
+                                                                      handleSetPickWordStrategy(
+                                                                        "longest",
+                                                                        langCode,
+                                                                      )
+                                                                    }
+                                                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                                                      getPickWordStrategy(
+                                                                        langCode,
+                                                                      ) === "longest"
+                                                                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                        : "text-muted-foreground hover:text-foreground"
+                                                                    }`}
+                                                                    title="Pick longest word"
+                                                                  >
+                                                                    <Sparkles className="h-2.5 w-2.5" />
+                                                                    <span>Longest</span>
+                                                                  </button>
+                                                                  <button
+                                                                    type="button"
+                                                                    data-testid={`pick-word-strategy-random-${langCode}`}
+                                                                    onClick={() =>
+                                                                      handleSetPickWordStrategy(
+                                                                        "random",
+                                                                        langCode,
+                                                                      )
+                                                                    }
+                                                                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                                                                      getPickWordStrategy(
+                                                                        langCode,
+                                                                      ) === "random"
+                                                                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                        : "text-muted-foreground hover:text-foreground"
+                                                                    }`}
+                                                                    title="Pick random word"
+                                                                  >
+                                                                    <Shuffle className="h-2.5 w-2.5" />
+                                                                    <span>Random</span>
+                                                                  </button>
+                                                                </div>
+                                                              )}
+
+                                                              <button
+                                                                type="button"
+                                                                data-testid={`zero-knowledge-toggle-${langCode}`}
+                                                                id={`zero-knowledge-toggle-${langCode}`}
+                                                                aria-label={`Toggle sentence or word narration for ${meta?.name || langCode}`}
+                                                                title={
+                                                                  isWordMode
+                                                                    ? `${meta?.name || langCode}: Word mode (pronounces word before translation)`
+                                                                    : `Sentence mode for ${meta?.name || langCode}`
+                                                                }
+                                                                onClick={() =>
+                                                                  handleToggleZeroKnowledge(
+                                                                    langCode,
+                                                                  )
+                                                                }
+                                                                className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
+                                                                  isWordMode
+                                                                    ? "bg-amber-500/20 text-amber-300 border-amber-500/50 font-semibold"
+                                                                    : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
+                                                                }`}
+                                                              >
+                                                                {isWordMode ? (
+                                                                  <Type className="h-3 w-3" />
+                                                                ) : (
+                                                                  <FileText className="h-3 w-3" />
+                                                                )}
+                                                                <span>
+                                                                  {isWordMode ? "Word" : "Sentence"}
+                                                                </span>
+                                                              </button>
+                                                            </div>
                                                           </div>
+                                                        );
+                                                      })}
+                                                    </div>
+                                                  </div>
+                                                </LearningGoalAccordion>
 
-                                                          <div className="flex items-center gap-1.5">
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-speed-decrement-${langCode}`}
-                                                              aria-label={`Decrease speed for ${meta?.name || langCode}`}
-                                                              title="Decrease speed by 0.1x"
-                                                              disabled={currentRate <= 0.25}
-                                                              onClick={() => {
-                                                                const nextRate = Math.max(
-                                                                  0.25,
-                                                                  Math.round(
-                                                                    (currentRate - 0.1) * 100,
-                                                                  ) / 100,
-                                                                );
-                                                                const next = {
-                                                                  ...rates,
-                                                                  [langCode]: nextRate,
-                                                                };
-                                                                setRates(next);
-                                                                saveTtsRatePreference(
-                                                                  langCode,
-                                                                  nextRate,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRates: {
-                                                                      [langCode]: nextRate,
-                                                                    },
-                                                                  });
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                {/* Ingredient 4: TTS Speed Rate Per Language (Effective for both Native & External TTS) */}
+                                                <LearningGoalAccordion
+                                                  id="narration-speed"
+                                                  title="4. Speech Rate (Native & External TTS)"
+                                                  icon={
+                                                    <Gauge className="h-3.5 w-3.5 text-primary" />
+                                                  }
+                                                  badge={
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                      0.25x – 2.5x
+                                                    </span>
+                                                  }
+                                                  defaultOpen={false}
+                                                  autoTimeout={false}
+                                                >
+                                                  <div
+                                                    data-testid="stage-2-ingredient-speed-section"
+                                                    className="space-y-1.5"
+                                                  >
+                                                    <div className="flex flex-col space-y-1.5">
+                                                      {orderedLearningCodes.map((langCode, idx) => {
+                                                        const meta =
+                                                          LANGS.find((l) => l.code === langCode) ||
+                                                          SUPPORTED_LANGUAGES_CATALOG.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+                                                        const currentRate = rates[langCode] ?? 1.0;
+
+                                                        return (
+                                                          <div
+                                                            key={`speed-${langCode}-${idx}`}
+                                                            data-testid={`stage-2-speed-row-${langCode}`}
+                                                            className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
+                                                          >
+                                                            <div
+                                                              data-testid={`stage-2-speed-slider-container-${langCode}`}
+                                                              className="space-y-1.5"
                                                             >
-                                                              <Minus className="h-3 w-3" />
-                                                            </Button>
+                                                              <div className="flex items-center justify-between text-xs">
+                                                                <div className="flex items-center gap-1.5 font-medium text-foreground">
+                                                                  <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                                  <span>
+                                                                    {meta?.name ||
+                                                                      langCode.toUpperCase()}
+                                                                  </span>
+                                                                  <span className="text-[10px] text-muted-foreground font-mono">
+                                                                    ({langCode})
+                                                                  </span>
+                                                                </div>
+                                                                <span
+                                                                  data-testid={`stage-2-speed-display-${langCode}`}
+                                                                  className="font-mono text-xs font-bold text-primary"
+                                                                >
+                                                                  {currentRate.toFixed(2)}x
+                                                                </span>
+                                                              </div>
 
-                                                            <input
-                                                              type="range"
-                                                              min={0.25}
-                                                              max={2.5}
-                                                              step={0.05}
-                                                              value={currentRate}
-                                                              data-testid={`stage-2-speed-slider-${langCode}`}
-                                                              aria-label={`TTS speed slider for ${meta?.name || langCode}`}
-                                                              onChange={(e) => {
-                                                                const val = Math.max(
-                                                                  0.25,
-                                                                  Math.min(
-                                                                    2.5,
-                                                                    Number(e.target.value),
-                                                                  ),
-                                                                );
-                                                                const next = {
-                                                                  ...rates,
-                                                                  [langCode]: val,
-                                                                };
-                                                                setRates(next);
-                                                                saveTtsRatePreference(
-                                                                  langCode,
-                                                                  val,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRates: { [langCode]: val },
-                                                                  });
-                                                              }}
-                                                              className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
-                                                            />
-
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-speed-increment-${langCode}`}
-                                                              aria-label={`Increase speed for ${meta?.name || langCode}`}
-                                                              title="Increase speed by 0.1x"
-                                                              disabled={currentRate >= 2.5}
-                                                              onClick={() => {
-                                                                const nextRate = Math.min(
-                                                                  2.5,
-                                                                  Math.round(
-                                                                    (currentRate + 0.1) * 100,
-                                                                  ) / 100,
-                                                                );
-                                                                const next = {
-                                                                  ...rates,
-                                                                  [langCode]: nextRate,
-                                                                };
-                                                                setRates(next);
-                                                                saveTtsRatePreference(
-                                                                  langCode,
-                                                                  nextRate,
-                                                                );
-                                                                if (videoId)
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsRates: {
-                                                                      [langCode]: nextRate,
-                                                                    },
-                                                                  });
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                            >
-                                                              <Plus className="h-3 w-3" />
-                                                            </Button>
-                                                          </div>
-
-                                                          {/* Quick Speed Presets */}
-                                                          <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
-                                                            <span className="text-[9px] text-muted-foreground">
-                                                              Presets:
-                                                            </span>
-                                                            {[0.5, 0.75, 1.0, 1.25, 1.5, 2.0].map(
-                                                              (rateVal) => (
-                                                                <button
-                                                                  key={rateVal}
+                                                              <div className="flex items-center gap-1.5">
+                                                                <Button
                                                                   type="button"
-                                                                  data-testid={`stage-2-speed-btn-${langCode}-${rateVal}`}
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-speed-decrement-${langCode}`}
+                                                                  aria-label={`Decrease speed for ${meta?.name || langCode}`}
+                                                                  title="Decrease speed by 0.1x"
+                                                                  disabled={currentRate <= 0.25}
                                                                   onClick={() => {
+                                                                    const nextRate = Math.max(
+                                                                      0.25,
+                                                                      Math.round(
+                                                                        (currentRate - 0.1) * 100,
+                                                                      ) / 100,
+                                                                    );
                                                                     const next = {
                                                                       ...rates,
-                                                                      [langCode]: rateVal,
+                                                                      [langCode]: nextRate,
                                                                     };
                                                                     setRates(next);
                                                                     saveTtsRatePreference(
                                                                       langCode,
-                                                                      rateVal,
+                                                                      nextRate,
                                                                     );
                                                                     if (videoId)
                                                                       saveVideoSettings(videoId, {
                                                                         ttsRates: {
-                                                                          [langCode]: rateVal,
+                                                                          [langCode]: nextRate,
                                                                         },
                                                                       });
                                                                   }}
-                                                                  className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
-                                                                    Math.abs(
-                                                                      currentRate - rateVal,
-                                                                    ) < 0.03
-                                                                      ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                      : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
-                                                                  }`}
-                                                                  title={`Set speed to ${rateVal}x`}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
                                                                 >
-                                                                  {rateVal}x
-                                                                </button>
-                                                              ),
-                                                            )}
-                                                          </div>
-                                                        </div>
-                                                      </div>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            </LearningGoalAccordion>
+                                                                  <Minus className="h-3 w-3" />
+                                                                </Button>
 
-                                            {/* Ingredient 5: Custom Volume per Translation (0% – 100%) */}
-                                            <LearningGoalAccordion
-                                              id="narration-volume"
-                                              title="5. Volume per Translation (0% – 100%)"
-                                              icon={
-                                                <Volume2 className="h-3.5 w-3.5 text-primary" />
-                                              }
-                                              badge={
-                                                <span className="text-[10px] text-muted-foreground font-mono">
-                                                  Custom volume
-                                                </span>
-                                              }
-                                              defaultOpen={false}
-                                              autoTimeout={false}
-                                            >
-                                              <div
-                                                data-testid="stage-2-ingredient-volume-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1.5">
-                                                  {orderedLearningCodes.map((langCode, idx) => {
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-                                                    const currentVolume = getLanguageTtsVolume(
-                                                      ttsVolumes,
-                                                      langCode,
-                                                    );
-                                                    const volumePercent = Math.round(
-                                                      currentVolume * 100,
-                                                    );
-                                                    const isMuted = volumePercent === 0;
+                                                                <input
+                                                                  type="range"
+                                                                  min={0.25}
+                                                                  max={2.5}
+                                                                  step={0.05}
+                                                                  value={currentRate}
+                                                                  data-testid={`stage-2-speed-slider-${langCode}`}
+                                                                  aria-label={`TTS speed slider for ${meta?.name || langCode}`}
+                                                                  onChange={(e) => {
+                                                                    const val = Math.max(
+                                                                      0.25,
+                                                                      Math.min(
+                                                                        2.5,
+                                                                        Number(e.target.value),
+                                                                      ),
+                                                                    );
+                                                                    const next = {
+                                                                      ...rates,
+                                                                      [langCode]: val,
+                                                                    };
+                                                                    setRates(next);
+                                                                    saveTtsRatePreference(
+                                                                      langCode,
+                                                                      val,
+                                                                    );
+                                                                    if (videoId)
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsRates: {
+                                                                          [langCode]: val,
+                                                                        },
+                                                                      });
+                                                                  }}
+                                                                  className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                                                />
 
-                                                    return (
-                                                      <div
-                                                        key={`volume-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-volume-row-${langCode}`}
-                                                        className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
-                                                      >
-                                                        <div
-                                                          data-testid={`stage-2-volume-slider-container-${langCode}`}
-                                                          className="space-y-1.5"
-                                                        >
-                                                          <div className="flex items-center justify-between text-xs">
-                                                            <div className="flex items-center gap-1.5 font-medium text-foreground">
-                                                              <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                              <span>
-                                                                {meta?.name ||
-                                                                  langCode.toUpperCase()}
-                                                              </span>
-                                                              <span className="text-[10px] text-muted-foreground font-mono">
-                                                                ({langCode})
-                                                              </span>
-                                                            </div>
-                                                            <div className="flex items-center gap-1.5">
-                                                              <span
-                                                                data-testid={`stage-2-volume-display-${langCode}`}
-                                                                className={`font-mono text-xs font-bold ${
-                                                                  isMuted
-                                                                    ? "text-destructive"
-                                                                    : "text-primary"
-                                                                }`}
-                                                              >
-                                                                {isMuted
-                                                                  ? "0% (Muted)"
-                                                                  : `${volumePercent}%`}
-                                                              </span>
-                                                              <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                data-testid={`stage-2-volume-mute-toggle-${langCode}`}
-                                                                aria-label={`Toggle mute for ${meta?.name || langCode}`}
-                                                                title={
-                                                                  isMuted
-                                                                    ? "Unmute (restore to 100%)"
-                                                                    : "Mute (set to 0%)"
-                                                                }
-                                                                onClick={() => {
-                                                                  const nextVol = isMuted
-                                                                    ? 1.0
-                                                                    : 0.0;
-                                                                  const next = {
-                                                                    ...ttsVolumes,
-                                                                    [langCode]: nextVol,
-                                                                  };
-                                                                  setTtsVolumes(next);
-                                                                  saveTtsVolumePreference(
-                                                                    langCode,
-                                                                    nextVol,
-                                                                  );
-                                                                  if (videoId) {
-                                                                    saveVideoSettings(videoId, {
-                                                                      ttsVolumes: {
-                                                                        [langCode]: nextVol,
-                                                                      },
-                                                                    });
-                                                                  }
-                                                                }}
-                                                                className="h-5 w-5 rounded text-muted-foreground hover:text-foreground"
-                                                              >
-                                                                {isMuted ? (
-                                                                  <VolumeX className="h-3 w-3 text-destructive" />
-                                                                ) : (
-                                                                  <Volume2 className="h-3 w-3 text-emerald-500" />
-                                                                )}
-                                                              </Button>
-                                                            </div>
-                                                          </div>
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-speed-increment-${langCode}`}
+                                                                  aria-label={`Increase speed for ${meta?.name || langCode}`}
+                                                                  title="Increase speed by 0.1x"
+                                                                  disabled={currentRate >= 2.5}
+                                                                  onClick={() => {
+                                                                    const nextRate = Math.min(
+                                                                      2.5,
+                                                                      Math.round(
+                                                                        (currentRate + 0.1) * 100,
+                                                                      ) / 100,
+                                                                    );
+                                                                    const next = {
+                                                                      ...rates,
+                                                                      [langCode]: nextRate,
+                                                                    };
+                                                                    setRates(next);
+                                                                    saveTtsRatePreference(
+                                                                      langCode,
+                                                                      nextRate,
+                                                                    );
+                                                                    if (videoId)
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsRates: {
+                                                                          [langCode]: nextRate,
+                                                                        },
+                                                                      });
+                                                                  }}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                                >
+                                                                  <Plus className="h-3 w-3" />
+                                                                </Button>
+                                                              </div>
 
-                                                          <div className="flex items-center gap-1.5">
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-volume-decrement-${langCode}`}
-                                                              aria-label={`Decrease volume for ${meta?.name || langCode}`}
-                                                              title="Decrease volume by 10%"
-                                                              disabled={currentVolume <= 0}
-                                                              onClick={() => {
-                                                                const nextVol = Math.max(
-                                                                  0,
-                                                                  Math.round(
-                                                                    (currentVolume - 0.1) * 100,
-                                                                  ) / 100,
-                                                                );
-                                                                const next = {
-                                                                  ...ttsVolumes,
-                                                                  [langCode]: nextVol,
-                                                                };
-                                                                setTtsVolumes(next);
-                                                                saveTtsVolumePreference(
-                                                                  langCode,
-                                                                  nextVol,
-                                                                );
-                                                                if (videoId) {
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsVolumes: {
-                                                                      [langCode]: nextVol,
-                                                                    },
-                                                                  });
-                                                                }
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                            >
-                                                              <Minus className="h-3 w-3" />
-                                                            </Button>
-
-                                                            <input
-                                                              type="range"
-                                                              min={0}
-                                                              max={1}
-                                                              step={0.05}
-                                                              value={currentVolume}
-                                                              data-testid={`stage-2-volume-slider-${langCode}`}
-                                                              aria-label={`TTS volume slider for ${meta?.name || langCode}`}
-                                                              onChange={(e) => {
-                                                                const val = Math.max(
-                                                                  0,
-                                                                  Math.min(
-                                                                    1,
-                                                                    Math.round(
-                                                                      Number(e.target.value) * 100,
-                                                                    ) / 100,
-                                                                  ),
-                                                                );
-                                                                const next = {
-                                                                  ...ttsVolumes,
-                                                                  [langCode]: val,
-                                                                };
-                                                                setTtsVolumes(next);
-                                                                saveTtsVolumePreference(
-                                                                  langCode,
-                                                                  val,
-                                                                );
-                                                                if (videoId) {
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsVolumes: { [langCode]: val },
-                                                                  });
-                                                                }
-                                                              }}
-                                                              className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
-                                                            />
-
-                                                            <Button
-                                                              type="button"
-                                                              variant="ghost"
-                                                              size="icon"
-                                                              data-testid={`stage-2-volume-increment-${langCode}`}
-                                                              aria-label={`Increase volume for ${meta?.name || langCode}`}
-                                                              title="Increase volume by 10%"
-                                                              disabled={currentVolume >= 1}
-                                                              onClick={() => {
-                                                                const nextVol = Math.min(
-                                                                  1,
-                                                                  Math.round(
-                                                                    (currentVolume + 0.1) * 100,
-                                                                  ) / 100,
-                                                                );
-                                                                const next = {
-                                                                  ...ttsVolumes,
-                                                                  [langCode]: nextVol,
-                                                                };
-                                                                setTtsVolumes(next);
-                                                                saveTtsVolumePreference(
-                                                                  langCode,
-                                                                  nextVol,
-                                                                );
-                                                                if (videoId) {
-                                                                  saveVideoSettings(videoId, {
-                                                                    ttsVolumes: {
-                                                                      [langCode]: nextVol,
-                                                                    },
-                                                                  });
-                                                                }
-                                                              }}
-                                                              className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
-                                                            >
-                                                              <Plus className="h-3 w-3" />
-                                                            </Button>
-                                                          </div>
-
-                                                          {/* Quick Volume Presets */}
-                                                          <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
-                                                            <span className="text-[9px] text-muted-foreground">
-                                                              Presets:
-                                                            </span>
-                                                            {[0.0, 0.25, 0.5, 0.75, 1.0].map(
-                                                              (volVal) => {
-                                                                const pctLabel = `${Math.round(volVal * 100)}%`;
-                                                                const isCurrent =
-                                                                  Math.abs(currentVolume - volVal) <
-                                                                  0.03;
-                                                                return (
+                                                              {/* Quick Speed Presets */}
+                                                              <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
+                                                                <span className="text-[9px] text-muted-foreground">
+                                                                  Presets:
+                                                                </span>
+                                                                {[
+                                                                  0.5, 0.75, 1.0, 1.25, 1.5, 2.0,
+                                                                ].map((rateVal) => (
                                                                   <button
-                                                                    key={volVal}
+                                                                    key={rateVal}
                                                                     type="button"
-                                                                    data-testid={`stage-2-volume-btn-${langCode}-${Math.round(volVal * 100)}`}
+                                                                    data-testid={`stage-2-speed-btn-${langCode}-${rateVal}`}
                                                                     onClick={() => {
                                                                       const next = {
+                                                                        ...rates,
+                                                                        [langCode]: rateVal,
+                                                                      };
+                                                                      setRates(next);
+                                                                      saveTtsRatePreference(
+                                                                        langCode,
+                                                                        rateVal,
+                                                                      );
+                                                                      if (videoId)
+                                                                        saveVideoSettings(videoId, {
+                                                                          ttsRates: {
+                                                                            [langCode]: rateVal,
+                                                                          },
+                                                                        });
+                                                                    }}
+                                                                    className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
+                                                                      Math.abs(
+                                                                        currentRate - rateVal,
+                                                                      ) < 0.03
+                                                                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                        : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
+                                                                    }`}
+                                                                    title={`Set speed to ${rateVal}x`}
+                                                                  >
+                                                                    {rateVal}x
+                                                                  </button>
+                                                                ))}
+                                                              </div>
+                                                            </div>
+                                                          </div>
+                                                        );
+                                                      })}
+                                                    </div>
+                                                  </div>
+                                                </LearningGoalAccordion>
+
+                                                {/* Ingredient 5: Custom Volume per Translation (0% – 100%) */}
+                                                <LearningGoalAccordion
+                                                  id="narration-volume"
+                                                  title="5. Volume per Translation (0% – 100%)"
+                                                  icon={
+                                                    <Volume2 className="h-3.5 w-3.5 text-primary" />
+                                                  }
+                                                  badge={
+                                                    <span className="text-[10px] text-muted-foreground font-mono">
+                                                      Custom volume
+                                                    </span>
+                                                  }
+                                                  defaultOpen={false}
+                                                  autoTimeout={false}
+                                                >
+                                                  <div
+                                                    data-testid="stage-2-ingredient-volume-section"
+                                                    className="space-y-1.5"
+                                                  >
+                                                    <div className="flex flex-col space-y-1.5">
+                                                      {orderedLearningCodes.map((langCode, idx) => {
+                                                        const meta =
+                                                          LANGS.find((l) => l.code === langCode) ||
+                                                          SUPPORTED_LANGUAGES_CATALOG.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+                                                        const currentVolume = getLanguageTtsVolume(
+                                                          ttsVolumes,
+                                                          langCode,
+                                                        );
+                                                        const volumePercent = Math.round(
+                                                          currentVolume * 100,
+                                                        );
+                                                        const isMuted = volumePercent === 0;
+
+                                                        return (
+                                                          <div
+                                                            key={`volume-${langCode}-${idx}`}
+                                                            data-testid={`stage-2-volume-row-${langCode}`}
+                                                            className="p-2 rounded-md bg-background/80 border border-border/60 space-y-1.5"
+                                                          >
+                                                            <div
+                                                              data-testid={`stage-2-volume-slider-container-${langCode}`}
+                                                              className="space-y-1.5"
+                                                            >
+                                                              <div className="flex items-center justify-between text-xs">
+                                                                <div className="flex items-center gap-1.5 font-medium text-foreground">
+                                                                  <Languages className="h-3.5 w-3.5 text-primary shrink-0" />
+                                                                  <span>
+                                                                    {meta?.name ||
+                                                                      langCode.toUpperCase()}
+                                                                  </span>
+                                                                  <span className="text-[10px] text-muted-foreground font-mono">
+                                                                    ({langCode})
+                                                                  </span>
+                                                                </div>
+                                                                <div className="flex items-center gap-1.5">
+                                                                  <span
+                                                                    data-testid={`stage-2-volume-display-${langCode}`}
+                                                                    className={`font-mono text-xs font-bold ${
+                                                                      isMuted
+                                                                        ? "text-destructive"
+                                                                        : "text-primary"
+                                                                    }`}
+                                                                  >
+                                                                    {isMuted
+                                                                      ? "0% (Muted)"
+                                                                      : `${volumePercent}%`}
+                                                                  </span>
+                                                                  <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    data-testid={`stage-2-volume-mute-toggle-${langCode}`}
+                                                                    aria-label={`Toggle mute for ${meta?.name || langCode}`}
+                                                                    title={
+                                                                      isMuted
+                                                                        ? "Unmute (restore to 100%)"
+                                                                        : "Mute (set to 0%)"
+                                                                    }
+                                                                    onClick={() => {
+                                                                      const nextVol = isMuted
+                                                                        ? 1.0
+                                                                        : 0.0;
+                                                                      const next = {
                                                                         ...ttsVolumes,
-                                                                        [langCode]: volVal,
+                                                                        [langCode]: nextVol,
                                                                       };
                                                                       setTtsVolumes(next);
                                                                       saveTtsVolumePreference(
                                                                         langCode,
-                                                                        volVal,
+                                                                        nextVol,
                                                                       );
                                                                       if (videoId) {
                                                                         saveVideoSettings(videoId, {
                                                                           ttsVolumes: {
-                                                                            [langCode]: volVal,
+                                                                            [langCode]: nextVol,
                                                                           },
                                                                         });
                                                                       }
                                                                     }}
-                                                                    className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
-                                                                      isCurrent
-                                                                        ? "bg-primary text-primary-foreground font-bold shadow-xs"
-                                                                        : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
-                                                                    }`}
-                                                                    title={`Set volume to ${pctLabel}`}
+                                                                    className="h-5 w-5 rounded text-muted-foreground hover:text-foreground"
                                                                   >
-                                                                    {pctLabel}
-                                                                  </button>
-                                                                );
-                                                              },
-                                                            )}
+                                                                    {isMuted ? (
+                                                                      <VolumeX className="h-3 w-3 text-destructive" />
+                                                                    ) : (
+                                                                      <Volume2 className="h-3 w-3 text-emerald-500" />
+                                                                    )}
+                                                                  </Button>
+                                                                </div>
+                                                              </div>
+
+                                                              <div className="flex items-center gap-1.5">
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-volume-decrement-${langCode}`}
+                                                                  aria-label={`Decrease volume for ${meta?.name || langCode}`}
+                                                                  title="Decrease volume by 10%"
+                                                                  disabled={currentVolume <= 0}
+                                                                  onClick={() => {
+                                                                    const nextVol = Math.max(
+                                                                      0,
+                                                                      Math.round(
+                                                                        (currentVolume - 0.1) * 100,
+                                                                      ) / 100,
+                                                                    );
+                                                                    const next = {
+                                                                      ...ttsVolumes,
+                                                                      [langCode]: nextVol,
+                                                                    };
+                                                                    setTtsVolumes(next);
+                                                                    saveTtsVolumePreference(
+                                                                      langCode,
+                                                                      nextVol,
+                                                                    );
+                                                                    if (videoId) {
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsVolumes: {
+                                                                          [langCode]: nextVol,
+                                                                        },
+                                                                      });
+                                                                    }
+                                                                  }}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                                >
+                                                                  <Minus className="h-3 w-3" />
+                                                                </Button>
+
+                                                                <input
+                                                                  type="range"
+                                                                  min={0}
+                                                                  max={1}
+                                                                  step={0.05}
+                                                                  value={currentVolume}
+                                                                  data-testid={`stage-2-volume-slider-${langCode}`}
+                                                                  aria-label={`TTS volume slider for ${meta?.name || langCode}`}
+                                                                  onChange={(e) => {
+                                                                    const val = Math.max(
+                                                                      0,
+                                                                      Math.min(
+                                                                        1,
+                                                                        Math.round(
+                                                                          Number(e.target.value) *
+                                                                            100,
+                                                                        ) / 100,
+                                                                      ),
+                                                                    );
+                                                                    const next = {
+                                                                      ...ttsVolumes,
+                                                                      [langCode]: val,
+                                                                    };
+                                                                    setTtsVolumes(next);
+                                                                    saveTtsVolumePreference(
+                                                                      langCode,
+                                                                      val,
+                                                                    );
+                                                                    if (videoId) {
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsVolumes: {
+                                                                          [langCode]: val,
+                                                                        },
+                                                                      });
+                                                                    }
+                                                                  }}
+                                                                  className="flex-1 h-1.5 bg-muted rounded-lg appearance-none cursor-pointer accent-primary"
+                                                                />
+
+                                                                <Button
+                                                                  type="button"
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  data-testid={`stage-2-volume-increment-${langCode}`}
+                                                                  aria-label={`Increase volume for ${meta?.name || langCode}`}
+                                                                  title="Increase volume by 10%"
+                                                                  disabled={currentVolume >= 1}
+                                                                  onClick={() => {
+                                                                    const nextVol = Math.min(
+                                                                      1,
+                                                                      Math.round(
+                                                                        (currentVolume + 0.1) * 100,
+                                                                      ) / 100,
+                                                                    );
+                                                                    const next = {
+                                                                      ...ttsVolumes,
+                                                                      [langCode]: nextVol,
+                                                                    };
+                                                                    setTtsVolumes(next);
+                                                                    saveTtsVolumePreference(
+                                                                      langCode,
+                                                                      nextVol,
+                                                                    );
+                                                                    if (videoId) {
+                                                                      saveVideoSettings(videoId, {
+                                                                        ttsVolumes: {
+                                                                          [langCode]: nextVol,
+                                                                        },
+                                                                      });
+                                                                    }
+                                                                  }}
+                                                                  className="h-6 w-6 rounded text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted"
+                                                                >
+                                                                  <Plus className="h-3 w-3" />
+                                                                </Button>
+                                                              </div>
+
+                                                              {/* Quick Volume Presets */}
+                                                              <div className="flex items-center gap-1 pt-0.5 overflow-x-auto">
+                                                                <span className="text-[9px] text-muted-foreground">
+                                                                  Presets:
+                                                                </span>
+                                                                {[0.0, 0.25, 0.5, 0.75, 1.0].map(
+                                                                  (volVal) => {
+                                                                    const pctLabel = `${Math.round(volVal * 100)}%`;
+                                                                    const isCurrent =
+                                                                      Math.abs(
+                                                                        currentVolume - volVal,
+                                                                      ) < 0.03;
+                                                                    return (
+                                                                      <button
+                                                                        key={volVal}
+                                                                        type="button"
+                                                                        data-testid={`stage-2-volume-btn-${langCode}-${Math.round(volVal * 100)}`}
+                                                                        onClick={() => {
+                                                                          const next = {
+                                                                            ...ttsVolumes,
+                                                                            [langCode]: volVal,
+                                                                          };
+                                                                          setTtsVolumes(next);
+                                                                          saveTtsVolumePreference(
+                                                                            langCode,
+                                                                            volVal,
+                                                                          );
+                                                                          if (videoId) {
+                                                                            saveVideoSettings(
+                                                                              videoId,
+                                                                              {
+                                                                                ttsVolumes: {
+                                                                                  [langCode]:
+                                                                                    volVal,
+                                                                                },
+                                                                              },
+                                                                            );
+                                                                          }
+                                                                        }}
+                                                                        className={`px-1.5 py-0.2 rounded text-[9px] font-mono transition-colors cursor-pointer ${
+                                                                          isCurrent
+                                                                            ? "bg-primary text-primary-foreground font-bold shadow-xs"
+                                                                            : "text-muted-foreground/70 hover:text-foreground bg-muted/30"
+                                                                        }`}
+                                                                        title={`Set volume to ${pctLabel}`}
+                                                                      >
+                                                                        {pctLabel}
+                                                                      </button>
+                                                                    );
+                                                                  },
+                                                                )}
+                                                              </div>
+                                                            </div>
                                                           </div>
-                                                        </div>
-                                                      </div>
-                                                    );
-                                                  })}
-                                                </div>
+                                                        );
+                                                      })}
+                                                    </div>
+                                                  </div>
+                                                </LearningGoalAccordion>
                                               </div>
-                                            </LearningGoalAccordion>
+                                            </div>
                                           </div>
-                                        </div>
-                                      </div>
                                         )}
                                       </MemoBlock>
                                     </LearningGoalAccordion>
@@ -16042,58 +16098,60 @@ function Index() {
                                             data-testid="stage-2-default-source-lang-container"
                                             className="space-y-2"
                                           >
-                                        <div className="flex flex-col space-y-1">
-                                          {fetchedSubtitleLanguages.length > 0 ? (
-                                            fetchedSubtitleLanguages.map((langCode, idx) => {
-                                              const isDefault = baseLanguage === langCode;
-                                              const langMeta = LANGS.find(
-                                                (l) => l.code === langCode,
-                                              );
-                                              return (
-                                                <button
-                                                  key={`${langCode}-${idx}`}
-                                                  type="button"
-                                                  data-testid={`stage-2-default-lang-${langCode}`}
-                                                  onClick={() => {
-                                                    if (
-                                                      fetchedSubtitleLanguages.includes(langCode)
-                                                    ) {
-                                                      handleSelectDefaultSubtitle(langCode);
-                                                    }
-                                                  }}
-                                                  className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
-                                                    isDefault
-                                                      ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
-                                                      : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
-                                                  }`}
-                                                >
-                                                  <div className="flex items-center gap-1.5">
-                                                    {isDefault ? (
-                                                      <Check className="h-3.5 w-3.5 text-primary" />
-                                                    ) : (
-                                                      <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                                                    )}
-                                                    <span>
-                                                      {langMeta?.name || langCode.toUpperCase()}
-                                                    </span>
-                                                    <span className="text-[10px] text-muted-foreground font-mono">
-                                                      ({langCode})
-                                                    </span>
-                                                  </div>
-                                                  <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
-                                                    Fetched
-                                                  </span>
-                                                </button>
-                                              );
-                                            })
-                                          ) : (
-                                            <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
-                                              <Info className="h-3.5 w-3.5" />
-                                              <span>No fetched tracks yet</span>
+                                            <div className="flex flex-col space-y-1">
+                                              {fetchedSubtitleLanguages.length > 0 ? (
+                                                fetchedSubtitleLanguages.map((langCode, idx) => {
+                                                  const isDefault = baseLanguage === langCode;
+                                                  const langMeta = LANGS.find(
+                                                    (l) => l.code === langCode,
+                                                  );
+                                                  return (
+                                                    <button
+                                                      key={`${langCode}-${idx}`}
+                                                      type="button"
+                                                      data-testid={`stage-2-default-lang-${langCode}`}
+                                                      onClick={() => {
+                                                        if (
+                                                          fetchedSubtitleLanguages.includes(
+                                                            langCode,
+                                                          )
+                                                        ) {
+                                                          handleSelectDefaultSubtitle(langCode);
+                                                        }
+                                                      }}
+                                                      className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
+                                                        isDefault
+                                                          ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
+                                                          : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
+                                                      }`}
+                                                    >
+                                                      <div className="flex items-center gap-1.5">
+                                                        {isDefault ? (
+                                                          <Check className="h-3.5 w-3.5 text-primary" />
+                                                        ) : (
+                                                          <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                                                        )}
+                                                        <span>
+                                                          {langMeta?.name || langCode.toUpperCase()}
+                                                        </span>
+                                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                                          ({langCode})
+                                                        </span>
+                                                      </div>
+                                                      <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
+                                                        Fetched
+                                                      </span>
+                                                    </button>
+                                                  );
+                                                })
+                                              ) : (
+                                                <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
+                                                  <Info className="h-3.5 w-3.5" />
+                                                  <span>No fetched tracks yet</span>
+                                                </div>
+                                              )}
                                             </div>
-                                          )}
-                                        </div>
-                                      </div>
+                                          </div>
                                         )}
                                       </MemoBlock>
                                     </LearningGoalAccordion>
@@ -16352,629 +16410,683 @@ function Index() {
                                       >
                                         {() => (
                                           <>
-                                      {activeVideoBarIndex === 0 && (
-                                        <VideoPlaybackPrecedenceBar
-                                          asTableRow
-                                          colSpan={9}
-                                          currentPosition={0}
-                                          totalRecords={orderedLangs.length}
-                                          onMoveUp={() => handleSetVideoBarPosition(0)}
-                                          onMoveDown={() => handleSetVideoBarPosition(1)}
-                                          onPlaceAtTop={() => handleSetVideoBarPosition(0)}
-                                          onPlaceAtBottom={() =>
-                                            handleSetVideoBarPosition(orderedLangs.length)
-                                          }
-                                        />
-                                      )}
-                                      {orderedLangs.map((lang, index) => {
-                                        const isSpoken = isLanguageSpoken(lang.code, spoken);
-                                        const ratio = getLanguageTtsRatio(ttsRatios, lang.code);
-                                        const isFavorite = favoriteLanguages.includes(lang.code);
-                                        const isExpanded = expandedTableUrlLang === lang.code;
-                                        const cueCount = tracks?.[lang.code]?.events?.length;
-                                        const status = tableFetchStatus[lang.code];
-                                        const languageVoices = getLanguageVoices(
-                                          voices,
-                                          lang.tts,
-                                          true,
-                                        );
-                                        const isPrimary = lang.code === primaryTtsLang;
-                                        const isPlayerToggled =
-                                          activePlayerCaptionLang === lang.code ||
-                                          playerToggledLanguages.includes(lang.code);
-                                        const primaryLangObj = orderedLangs.find(
-                                          (l) => l.code === (primaryTtsLang || spoken[0] || ""),
-                                        );
-
-                                        return (
-                                          <Fragment key={`${lang.code}-${index}`}>
-                                            <tr
-                                              data-testid={`language-row-${lang.code}`}
-                                              className="border-b border-border/40 hover:bg-muted/10"
-                                            >
-                                              <td className="py-1.5 px-2">
-                                                <div
-                                                  data-testid={`tts-settings-card-${lang.code}`}
-                                                  className="flex flex-wrap sm:flex-nowrap items-center gap-2 sr-only"
-                                                />
-                                                <span className="flex items-center gap-1 font-medium">
-                                                  {isSpoken ? (
-                                                    isPrimary ? (
-                                                      <span className="flex items-center gap-1 font-semibold text-primary">
-                                                        <span
-                                                          data-testid={`tts-switch-primary-${lang.code}`}
-                                                          title={`Click to set ${lang.name} as Primary`}
-                                                        >
-                                                          {lang.name}
-                                                        </span>
-                                                        <span
-                                                          data-testid={`tts-role-badge-${lang.code}`}
-                                                          className="rounded bg-primary/20 text-primary border border-primary/40 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wider"
-                                                        >
-                                                          Primary
-                                                        </span>
-                                                      </span>
-                                                    ) : (
-                                                      <span className="flex items-center gap-1 font-medium text-foreground">
-                                                        <span
-                                                          data-testid={`tts-switch-primary-${lang.code}`}
-                                                          title={`Click to set ${lang.name} as Primary`}
-                                                        >
-                                                          {lang.name}
-                                                        </span>
-                                                        <span
-                                                          data-testid={`tts-role-badge-${lang.code}`}
-                                                          className="rounded bg-muted text-muted-foreground px-1 py-0.2 text-[9px] font-normal uppercase tracking-wider"
-                                                        >
-                                                          Secondary
-                                                        </span>
-                                                      </span>
-                                                    )
-                                                  ) : (
-                                                    <span>{lang.name}</span>
-                                                  )}
-                                                  {isSharedLanguageForVideo(videoId, lang.code) && (
-                                                    <span
-                                                      data-testid={`shared-lang-badge-${lang.code}`}
-                                                      className="rounded bg-blue-500/20 text-blue-400 border border-blue-500/40 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wider"
-                                                    >
-                                                      (shared)
-                                                    </span>
-                                                  )}
-                                                  {isFavorite && (
-                                                    <span
-                                                      title="Saved language"
-                                                      className="sr-only"
-                                                      data-testid={`fav-table-star-${lang.code}`}
-                                                    >
-                                                      Saved
-                                                    </span>
-                                                  )}
-                                                  <button
-                                                    type="button"
-                                                    data-testid={`fav-table-toggle-${lang.code}`}
-                                                    onClick={() =>
-                                                      handleToggleFavoriteLanguage(lang.code)
-                                                    }
-                                                    className="sr-only"
-                                                    aria-hidden="true"
-                                                    tabIndex={-1}
-                                                  >
-                                                    {isFavorite ? "Saved" : "Add"}
-                                                  </button>
-                                                </span>
-                                              </td>
-                                              <td
-                                                className="text-center py-1 px-1.5"
-                                                data-testid={`col-is-primary-${lang.code}`}
-                                              >
-                                                <div className="flex items-center justify-center">
-                                                  <input
-                                                    type="radio"
-                                                    name="is-primary-tts-parent"
-                                                    id={`radio-is-primary-${lang.code}`}
-                                                    data-testid={`radio-is-primary-${lang.code}`}
-                                                    aria-label={`Is primary parent: ${lang.name}`}
-                                                    title={`Set ${lang.name} as TTS-ratio absolute parent`}
-                                                    checked={isPrimary}
-                                                    onChange={() =>
-                                                      handlePrimaryTtsLangChange(lang.code)
-                                                    }
-                                                    className="h-4 w-4 text-primary focus:ring-primary cursor-pointer accent-primary"
-                                                  />
-                                                </div>
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                <select
-                                                  aria-label={`${lang.name} speech rate`}
-                                                  data-testid={`tts-rate-select-${lang.code}`}
-                                                  value={(
-                                                    rates[lang.code] ??
-                                                    getDefaultLanguageTtsRate(lang.code)
-                                                  ).toFixed(1)}
-                                                  onChange={(e) => {
-                                                    recordUserInteraction(Date.now());
-                                                    const val = Number(e.target.value);
-                                                    setRates((current) => ({
-                                                      ...current,
-                                                      [lang.code]: val,
-                                                    }));
-                                                    saveTtsRatePreference(lang.code, val);
-                                                    if (videoId) {
-                                                      saveVideoSettings(videoId, {
-                                                        ttsRates: { [lang.code]: val },
-                                                      });
-                                                    }
-                                                  }}
-                                                  className="rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground cursor-pointer font-mono"
-                                                >
-                                                  {[0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map((rateVal) => (
-                                                    <option
-                                                      key={rateVal}
-                                                      value={rateVal.toFixed(1)}
-                                                    >
-                                                      {rateVal.toFixed(1)}×
-                                                    </option>
-                                                  ))}
-                                                </select>
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                <select
-                                                  aria-label={`${lang.name} speech volume`}
-                                                  data-testid={`tts-volume-select-${lang.code}`}
-                                                  value={Math.round(
-                                                    getLanguageTtsVolume(ttsVolumes, lang.code) *
-                                                      100,
-                                                  )}
-                                                  onChange={(e) => {
-                                                    recordUserInteraction(Date.now());
-                                                    const val = Number(e.target.value) / 100;
-                                                    setTtsVolumes((current) => ({
-                                                      ...current,
-                                                      [lang.code]: val,
-                                                    }));
-                                                    saveTtsVolumePreference(lang.code, val);
-                                                    if (videoId) {
-                                                      saveVideoSettings(videoId, {
-                                                        ttsVolumes: { [lang.code]: val },
-                                                      });
-                                                    }
-                                                  }}
-                                                  className="rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground cursor-pointer font-mono"
-                                                >
-                                                  {[100, 80, 60, 40, 20, 0].map((volPct) => (
-                                                    <option key={volPct} value={volPct}>
-                                                      {volPct}%
-                                                    </option>
-                                                  ))}
-                                                </select>
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                {isSpoken ? (
-                                                  <div className="flex items-center justify-center gap-1">
-                                                    <select
-                                                      aria-label={`${lang.name} TTS sentence ratio`}
-                                                      data-testid={`tts-ratio-slider-${lang.code}`}
-                                                      value={ratio}
-                                                      onChange={(e) => {
-                                                        const val = Math.max(
-                                                          1,
-                                                          Math.min(20, Number(e.target.value)),
-                                                        );
-                                                        setTtsRatios((curr) => ({
-                                                          ...curr,
-                                                          [lang.code]: val,
-                                                        }));
-                                                        saveTtsRatioPreference(lang.code, val);
-                                                        if (videoId)
-                                                          saveVideoSettings(videoId, {
-                                                            ttsRatios: { [lang.code]: val },
-                                                          });
-                                                      }}
-                                                      className="rounded border border-input bg-background px-1 py-0.5 text-xs"
-                                                    >
-                                                      {[1, 2, 3, 4, 5, 7, 10, 15, 20].map((n) => (
-                                                        <option
-                                                          key={n}
-                                                          value={n}
-                                                          data-testid={`tts-ratio-preset-${lang.code}-${n}`}
-                                                        >
-                                                          1:{n}
-                                                          {isPrimary
-                                                            ? " (Primary)"
-                                                            : ` (rel. ${orderedLangs.find((l) => l.code === (primaryTtsLang || spoken[0]))?.name || "Primary"})`}
-                                                        </option>
-                                                      ))}
-                                                    </select>
-                                                    <span
-                                                      data-testid={`tts-ratio-badge-${lang.code}`}
-                                                      className="sr-only"
-                                                    >
-                                                      1:{ratio}
-                                                    </span>
-                                                    <span
-                                                      data-testid={`tts-ratio-label-${lang.code}`}
-                                                      className="sr-only"
-                                                    >
-                                                      1:{ratio} ({Math.round(100 / ratio)}% of
-                                                      sentences)
-                                                    </span>
-                                                  </div>
-                                                ) : (
-                                                  <span className="text-[10px] text-muted-foreground">
-                                                    —
-                                                  </span>
-                                                )}
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                <div className="flex items-center justify-center gap-1">
-                                                  <input
-                                                    type="checkbox"
-                                                    data-testid={`checkbox-tts-play-${lang.code}`}
-                                                    aria-label={`TTS-play: ${lang.name}`}
-                                                    title={`TTS-play: ${lang.name}`}
-                                                    checked={
-                                                      isSpoken &&
-                                                      !isLanguageTtsBlacklisted(
-                                                        lang.code,
-                                                        ttsBlacklist,
-                                                      )
-                                                    }
-                                                    onChange={() =>
-                                                      toggle(spoken, setSpoken, lang.code)
-                                                    }
-                                                  />
-                                                  <button
-                                                    type="button"
-                                                    data-testid={`tts-blacklist-toggle-${lang.code}`}
-                                                    aria-label={`Toggle TTS blacklist for ${lang.name}`}
-                                                    title={
-                                                      isLanguageTtsBlacklisted(
-                                                        lang.code,
-                                                        ttsBlacklist,
-                                                      )
-                                                        ? `${lang.name} is BLACKLISTED from TTS-play (click to whitelist)`
-                                                        : `Click to blacklist ${lang.name} from TTS-play`
-                                                    }
-                                                    onClick={() =>
-                                                      handleToggleTtsBlacklist(lang.code)
-                                                    }
-                                                    className={`p-1 rounded text-xs transition-colors cursor-pointer ${
-                                                      isLanguageTtsBlacklisted(
-                                                        lang.code,
-                                                        ttsBlacklist,
-                                                      )
-                                                        ? "bg-destructive/20 text-destructive border border-destructive/40"
-                                                        : "text-muted-foreground hover:text-foreground"
-                                                    }`}
-                                                  >
-                                                    {isLanguageTtsBlacklisted(
-                                                      lang.code,
-                                                      ttsBlacklist,
-                                                    ) ? (
-                                                      <VolumeX className="h-3.5 w-3.5" />
-                                                    ) : (
-                                                      <Volume2 className="h-3.5 w-3.5" />
-                                                    )}
-                                                  </button>
-                                                </div>
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                <input
-                                                  type="checkbox"
-                                                  data-testid={`checkbox-present-in-table-${lang.code}`}
-                                                  aria-label={`Present in table: ${lang.name}`}
-                                                  title={`Present in table: ${lang.name}`}
-                                                  checked={shown.includes(lang.code)}
-                                                  onChange={() =>
-                                                    toggle(shown, setShown, lang.code)
-                                                  }
-                                                />
-                                              </td>
-                                              <td
-                                                className="text-center py-1 px-1.5"
-                                                data-testid={`col-json3-${lang.code}`}
-                                              >
-                                                <div className="flex flex-col items-center justify-center gap-1">
-                                                  {cueCount && cueCount > 0 ? (
-                                                    <span
-                                                      data-testid={`json3-badge-${lang.code}`}
-                                                      className="inline-flex items-center rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 px-1 py-0.2 text-[9px] font-semibold"
-                                                      title={`Direct JSON3 fetched: ${cueCount} cues`}
-                                                    >
-                                                      JSON3 ({cueCount})
-                                                    </span>
-                                                  ) : (
-                                                    <span
-                                                      data-testid={`json3-badge-${lang.code}`}
-                                                      className="text-[10px] text-muted-foreground"
-                                                      title="No direct JSON3 loaded yet"
-                                                    >
-                                                      —
-                                                    </span>
-                                                  )}
-                                                  <Button
-                                                    type="button"
-                                                    variant={
-                                                      isPlayerToggled ? "default" : "outline"
-                                                    }
-                                                    size="sm"
-                                                    id={`btn-toggle-player-json3-${lang.code}`}
-                                                    data-testid={`btn-toggle-player-json3-${lang.code}`}
-                                                    onClick={() =>
-                                                      handleTogglePlayerCaptionTrack(lang.code)
-                                                    }
-                                                    className={`h-5 px-1.5 text-[9px] gap-0.5 ${
-                                                      isPlayerToggled
-                                                        ? "bg-primary text-primary-foreground font-semibold"
-                                                        : "text-muted-foreground"
-                                                    }`}
-                                                    title={`Toggle ${lang.name} captions on video player (indicates direct fetching)`}
-                                                  >
-                                                    <span
-                                                      data-testid={`player-caption-status-${lang.code}`}
-                                                    >
-                                                      {isPlayerToggled
-                                                        ? "Player: ON"
-                                                        : "Player: OFF"}
-                                                    </span>
-                                                  </Button>
-                                                </div>
-                                              </td>
-                                              <td className="text-center py-1 px-1.5">
-                                                <Button
-                                                  type="button"
-                                                  variant={isExpanded ? "default" : "outline"}
-                                                  size="sm"
-                                                  id={`table-btn-subtitle-url-${lang.code}`}
-                                                  data-testid={`table-btn-subtitle-url-${lang.code}`}
-                                                  aria-expanded={isExpanded}
-                                                  onClick={() =>
-                                                    setExpandedTableUrlLang((cur) =>
-                                                      cur === lang.code ? null : lang.code,
-                                                    )
-                                                  }
-                                                  className="h-6 px-1.5 text-[11px] gap-1"
-                                                  title={`Supply subtitle URL for ${lang.name}`}
-                                                >
-                                                  <Link2 className="h-3 w-3" />
-                                                  <span>
-                                                    {cueCount ? `${cueCount} cues` : "URL"}
-                                                  </span>
-                                                </Button>
-                                              </td>
-                                              <td className="py-1 px-1.5">
-                                                <div className="flex justify-center items-center gap-0.5">
-                                                  <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-6 w-6"
-                                                    disabled={index === 0}
-                                                    onClick={() => moveLanguage(lang.code, -1)}
-                                                    title={`Move ${lang.name} earlier`}
-                                                    aria-label={`Move ${lang.name} earlier`}
-                                                  >
-                                                    <ChevronUp
-                                                      className="h-3 w-3"
-                                                      aria-hidden="true"
-                                                    />
-                                                  </Button>
-                                                  <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className={`h-6 w-6 ${activeVideoBarIndex === index ? "text-primary bg-primary/10 border border-primary/30" : "text-muted-foreground hover:text-foreground"}`}
-                                                    onClick={() => handleSetVideoBarPosition(index)}
-                                                    title={`Place video playing precedence before ${lang.name}`}
-                                                    aria-label={`Place video playing precedence before ${lang.name}`}
-                                                    data-testid={`btn-place-video-before-${lang.code}`}
-                                                  >
-                                                    <Film className="h-3 w-3" aria-hidden="true" />
-                                                  </Button>
-                                                  <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-6 w-6"
-                                                    disabled={index === orderedLangs.length - 1}
-                                                    onClick={() => moveLanguage(lang.code, 1)}
-                                                    title={`Move ${lang.name} later`}
-                                                    aria-label={`Move ${lang.name} later`}
-                                                  >
-                                                    <ChevronDown
-                                                      className="h-3 w-3"
-                                                      aria-hidden="true"
-                                                    />
-                                                  </Button>
-                                                </div>
-                                              </td>
-                                            </tr>
-                                            {isExpanded && (
-                                              <tr
-                                                key={`${lang.code}-url-drawer-${index}`}
-                                                data-testid={`url-input-row-${lang.code}`}
-                                                className="bg-primary/5 border-y border-primary/20"
-                                              >
-                                                <td colSpan={9} className="p-2.5">
-                                                  <div className="space-y-2 max-w-xl text-xs">
-                                                    <div className="flex items-center justify-between">
-                                                      <span className="font-semibold text-foreground flex items-center gap-1.5">
-                                                        <Link2 className="h-3.5 w-3.5 text-primary" />
-                                                        <span>
-                                                          Subtitle URL for {lang.name} ({lang.code})
-                                                        </span>
-                                                      </span>
-                                                      <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                          setExpandedTableUrlLang(null)
-                                                        }
-                                                        className="text-muted-foreground hover:text-foreground text-[11px]"
-                                                      >
-                                                        ✕ Close
-                                                      </button>
-                                                    </div>
-
-                                                    <div className="flex items-center gap-2">
-                                                      <input
-                                                        type="text"
-                                                        id={`table-url-input-${lang.code}`}
-                                                        data-testid={`table-url-input-${lang.code}`}
-                                                        value={tableUrlInputs[lang.code] ?? ""}
-                                                        onChange={(e) =>
-                                                          setTableUrlInputs((prev) => ({
-                                                            ...prev,
-                                                            [lang.code]: e.target.value,
-                                                          }))
-                                                        }
-                                                        placeholder={`e.g. /fixtures/${videoId || "L2Ryrr6txwA"}/${lang.code}.json or https://...`}
-                                                        className="flex-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
-                                                      />
-                                                      <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        id={`table-fetch-url-${lang.code}`}
-                                                        data-testid={`table-fetch-url-${lang.code}`}
-                                                        disabled={
-                                                          status?.loading ||
-                                                          !(tableUrlInputs[lang.code] || "").trim()
-                                                        }
-                                                        onClick={() =>
-                                                          handleFetchTableUrl(lang.code, lang.name)
-                                                        }
-                                                        className="h-7 text-xs px-2.5 shrink-0"
-                                                      >
-                                                        {status?.loading ? (
-                                                          <>
-                                                            <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                                                            Loading…
-                                                          </>
-                                                        ) : (
-                                                          "Fetch Subtitles"
-                                                        )}
-                                                      </Button>
-                                                    </div>
-
-                                                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                                      <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                          const sample = `/fixtures/${videoId || "L2Ryrr6txwA"}/${lang.code}.json`;
-                                                          setTableUrlInputs((prev) => ({
-                                                            ...prev,
-                                                            [lang.code]: sample,
-                                                          }));
-                                                        }}
-                                                        className="text-primary hover:underline flex items-center gap-1"
-                                                      >
-                                                        <FileText className="h-3 w-3" />
-                                                        <span>Use sample fixture</span>
-                                                      </button>
-                                                      {cueCount ? (
-                                                        <span className="text-muted-foreground font-mono">
-                                                          Active track: {cueCount} cues
-                                                        </span>
-                                                      ) : null}
-                                                    </div>
-
-                                                    {/* Voice selection */}
-                                                    <div className="flex items-center gap-2 pt-1.5 border-t border-border/50 text-xs">
-                                                      <span className="text-muted-foreground shrink-0">
-                                                        Voice:
-                                                      </span>
-                                                      <select
-                                                        aria-label={`${lang.name} voice`}
-                                                        value={voiceSelections[lang.code] ?? ""}
-                                                        onChange={(e) => {
-                                                          const value = e.target.value;
-                                                          setVoiceSelections((current) => {
-                                                            const next = {
-                                                              ...current,
-                                                              [lang.code]: value,
-                                                            };
-                                                            try {
-                                                              localStorage.setItem(
-                                                                "yt_tts_voice_selections_v1",
-                                                                JSON.stringify(next),
-                                                              );
-                                                            } catch {
-                                                              // ignore storage write errors
-                                                            }
-                                                            return next;
-                                                          });
-                                                        }}
-                                                        disabled={languageVoices.length === 0}
-                                                        className="w-full sm:w-64 truncate rounded border border-input bg-background px-1.5 py-0.5 text-xs disabled:opacity-60"
-                                                      >
-                                                        <option value="">
-                                                          {languageVoices.length === 0
-                                                            ? "Device voice"
-                                                            : "Default voice"}
-                                                        </option>
-                                                        {languageVoices.map((voice, voiceIndex) => (
-                                                          <option
-                                                            key={getUniqueVoiceKey(
-                                                              voice,
-                                                              voiceIndex,
-                                                            )}
-                                                            value={voice.voiceURI || voice.name}
-                                                          >
-                                                            {voice.name}{" "}
-                                                            {voice.lang ? `(${voice.lang})` : ""}
-                                                          </option>
-                                                        ))}
-                                                      </select>
-                                                    </div>
-
-                                                    {status?.message && (
-                                                      <div
-                                                        data-testid={`table-url-status-${lang.code}`}
-                                                        className={`p-2 rounded text-[11px] flex items-start gap-1.5 border ${
-                                                          status.type === "success"
-                                                            ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800"
-                                                            : status.type === "error"
-                                                              ? "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800"
-                                                              : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-800"
-                                                        }`}
-                                                      >
-                                                        {status.type === "success" ? (
-                                                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                                                        ) : status.type === "error" ? (
-                                                          <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
-                                                        ) : (
-                                                          <RefreshCw className="h-3.5 w-3.5 text-blue-600 animate-spin shrink-0 mt-0.5" />
-                                                        )}
-                                                        <span className="flex-1">
-                                                          {status.message}
-                                                        </span>
-                                                      </div>
-                                                    )}
-                                                  </div>
-                                                </td>
-                                              </tr>
-                                            )}
-                                            {activeVideoBarIndex === index + 1 && (
+                                            {activeVideoBarIndex === 0 && (
                                               <VideoPlaybackPrecedenceBar
                                                 asTableRow
                                                 colSpan={9}
-                                                currentPosition={index + 1}
+                                                currentPosition={0}
                                                 totalRecords={orderedLangs.length}
-                                                onMoveUp={() => handleSetVideoBarPosition(index)}
-                                                onMoveDown={() =>
-                                                  handleSetVideoBarPosition(
-                                                    Math.min(orderedLangs.length, index + 2),
-                                                  )
-                                                }
+                                                onMoveUp={() => handleSetVideoBarPosition(0)}
+                                                onMoveDown={() => handleSetVideoBarPosition(1)}
                                                 onPlaceAtTop={() => handleSetVideoBarPosition(0)}
                                                 onPlaceAtBottom={() =>
                                                   handleSetVideoBarPosition(orderedLangs.length)
                                                 }
                                               />
                                             )}
-                                          </Fragment>
-                                        );
-                                      })}
+                                            {orderedLangs.map((lang, index) => {
+                                              const isSpoken = isLanguageSpoken(lang.code, spoken);
+                                              const ratio = getLanguageTtsRatio(
+                                                ttsRatios,
+                                                lang.code,
+                                              );
+                                              const isFavorite = favoriteLanguages.includes(
+                                                lang.code,
+                                              );
+                                              const isExpanded = expandedTableUrlLang === lang.code;
+                                              const cueCount = tracks?.[lang.code]?.events?.length;
+                                              const status = tableFetchStatus[lang.code];
+                                              const languageVoices = getLanguageVoices(
+                                                voices,
+                                                lang.tts,
+                                                true,
+                                              );
+                                              const isPrimary = lang.code === primaryTtsLang;
+                                              const isPlayerToggled =
+                                                activePlayerCaptionLang === lang.code ||
+                                                playerToggledLanguages.includes(lang.code);
+                                              const primaryLangObj = orderedLangs.find(
+                                                (l) =>
+                                                  l.code === (primaryTtsLang || spoken[0] || ""),
+                                              );
+
+                                              return (
+                                                <Fragment key={`${lang.code}-${index}`}>
+                                                  <tr
+                                                    data-testid={`language-row-${lang.code}`}
+                                                    className="border-b border-border/40 hover:bg-muted/10"
+                                                  >
+                                                    <td className="py-1.5 px-2">
+                                                      <div
+                                                        data-testid={`tts-settings-card-${lang.code}`}
+                                                        className="flex flex-wrap sm:flex-nowrap items-center gap-2 sr-only"
+                                                      />
+                                                      <span className="flex items-center gap-1 font-medium">
+                                                        {isSpoken ? (
+                                                          isPrimary ? (
+                                                            <span className="flex items-center gap-1 font-semibold text-primary">
+                                                              <span
+                                                                data-testid={`tts-switch-primary-${lang.code}`}
+                                                                title={`Click to set ${lang.name} as Primary`}
+                                                              >
+                                                                {lang.name}
+                                                              </span>
+                                                              <span
+                                                                data-testid={`tts-role-badge-${lang.code}`}
+                                                                className="rounded bg-primary/20 text-primary border border-primary/40 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wider"
+                                                              >
+                                                                Primary
+                                                              </span>
+                                                            </span>
+                                                          ) : (
+                                                            <span className="flex items-center gap-1 font-medium text-foreground">
+                                                              <span
+                                                                data-testid={`tts-switch-primary-${lang.code}`}
+                                                                title={`Click to set ${lang.name} as Primary`}
+                                                              >
+                                                                {lang.name}
+                                                              </span>
+                                                              <span
+                                                                data-testid={`tts-role-badge-${lang.code}`}
+                                                                className="rounded bg-muted text-muted-foreground px-1 py-0.2 text-[9px] font-normal uppercase tracking-wider"
+                                                              >
+                                                                Secondary
+                                                              </span>
+                                                            </span>
+                                                          )
+                                                        ) : (
+                                                          <span>{lang.name}</span>
+                                                        )}
+                                                        {isSharedLanguageForVideo(
+                                                          videoId,
+                                                          lang.code,
+                                                        ) && (
+                                                          <span
+                                                            data-testid={`shared-lang-badge-${lang.code}`}
+                                                            className="rounded bg-blue-500/20 text-blue-400 border border-blue-500/40 px-1 py-0.2 text-[9px] font-bold uppercase tracking-wider"
+                                                          >
+                                                            (shared)
+                                                          </span>
+                                                        )}
+                                                        {isFavorite && (
+                                                          <span
+                                                            title="Saved language"
+                                                            className="sr-only"
+                                                            data-testid={`fav-table-star-${lang.code}`}
+                                                          >
+                                                            Saved
+                                                          </span>
+                                                        )}
+                                                        <button
+                                                          type="button"
+                                                          data-testid={`fav-table-toggle-${lang.code}`}
+                                                          onClick={() =>
+                                                            handleToggleFavoriteLanguage(lang.code)
+                                                          }
+                                                          className="sr-only"
+                                                          aria-hidden="true"
+                                                          tabIndex={-1}
+                                                        >
+                                                          {isFavorite ? "Saved" : "Add"}
+                                                        </button>
+                                                      </span>
+                                                    </td>
+                                                    <td
+                                                      className="text-center py-1 px-1.5"
+                                                      data-testid={`col-is-primary-${lang.code}`}
+                                                    >
+                                                      <div className="flex items-center justify-center">
+                                                        <input
+                                                          type="radio"
+                                                          name="is-primary-tts-parent"
+                                                          id={`radio-is-primary-${lang.code}`}
+                                                          data-testid={`radio-is-primary-${lang.code}`}
+                                                          aria-label={`Is primary parent: ${lang.name}`}
+                                                          title={`Set ${lang.name} as TTS-ratio absolute parent`}
+                                                          checked={isPrimary}
+                                                          onChange={() =>
+                                                            handlePrimaryTtsLangChange(lang.code)
+                                                          }
+                                                          className="h-4 w-4 text-primary focus:ring-primary cursor-pointer accent-primary"
+                                                        />
+                                                      </div>
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      <select
+                                                        aria-label={`${lang.name} speech rate`}
+                                                        data-testid={`tts-rate-select-${lang.code}`}
+                                                        value={(
+                                                          rates[lang.code] ??
+                                                          getDefaultLanguageTtsRate(lang.code)
+                                                        ).toFixed(1)}
+                                                        onChange={(e) => {
+                                                          recordUserInteraction(Date.now());
+                                                          const val = Number(e.target.value);
+                                                          setRates((current) => ({
+                                                            ...current,
+                                                            [lang.code]: val,
+                                                          }));
+                                                          saveTtsRatePreference(lang.code, val);
+                                                          if (videoId) {
+                                                            saveVideoSettings(videoId, {
+                                                              ttsRates: { [lang.code]: val },
+                                                            });
+                                                          }
+                                                        }}
+                                                        className="rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground cursor-pointer font-mono"
+                                                      >
+                                                        {[0.5, 0.6, 0.7, 0.8, 0.9, 1.0].map(
+                                                          (rateVal) => (
+                                                            <option
+                                                              key={rateVal}
+                                                              value={rateVal.toFixed(1)}
+                                                            >
+                                                              {rateVal.toFixed(1)}×
+                                                            </option>
+                                                          ),
+                                                        )}
+                                                      </select>
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      <select
+                                                        aria-label={`${lang.name} speech volume`}
+                                                        data-testid={`tts-volume-select-${lang.code}`}
+                                                        value={Math.round(
+                                                          getLanguageTtsVolume(
+                                                            ttsVolumes,
+                                                            lang.code,
+                                                          ) * 100,
+                                                        )}
+                                                        onChange={(e) => {
+                                                          recordUserInteraction(Date.now());
+                                                          const val = Number(e.target.value) / 100;
+                                                          setTtsVolumes((current) => ({
+                                                            ...current,
+                                                            [lang.code]: val,
+                                                          }));
+                                                          saveTtsVolumePreference(lang.code, val);
+                                                          if (videoId) {
+                                                            saveVideoSettings(videoId, {
+                                                              ttsVolumes: { [lang.code]: val },
+                                                            });
+                                                          }
+                                                        }}
+                                                        className="rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground cursor-pointer font-mono"
+                                                      >
+                                                        {[100, 80, 60, 40, 20, 0].map((volPct) => (
+                                                          <option key={volPct} value={volPct}>
+                                                            {volPct}%
+                                                          </option>
+                                                        ))}
+                                                      </select>
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      {isSpoken ? (
+                                                        <div className="flex items-center justify-center gap-1">
+                                                          <select
+                                                            aria-label={`${lang.name} TTS sentence ratio`}
+                                                            data-testid={`tts-ratio-slider-${lang.code}`}
+                                                            value={ratio}
+                                                            onChange={(e) => {
+                                                              const val = Math.max(
+                                                                1,
+                                                                Math.min(
+                                                                  20,
+                                                                  Number(e.target.value),
+                                                                ),
+                                                              );
+                                                              setTtsRatios((curr) => ({
+                                                                ...curr,
+                                                                [lang.code]: val,
+                                                              }));
+                                                              saveTtsRatioPreference(
+                                                                lang.code,
+                                                                val,
+                                                              );
+                                                              if (videoId)
+                                                                saveVideoSettings(videoId, {
+                                                                  ttsRatios: { [lang.code]: val },
+                                                                });
+                                                            }}
+                                                            className="rounded border border-input bg-background px-1 py-0.5 text-xs"
+                                                          >
+                                                            {[1, 2, 3, 4, 5, 7, 10, 15, 20].map(
+                                                              (n) => (
+                                                                <option
+                                                                  key={n}
+                                                                  value={n}
+                                                                  data-testid={`tts-ratio-preset-${lang.code}-${n}`}
+                                                                >
+                                                                  1:{n}
+                                                                  {isPrimary
+                                                                    ? " (Primary)"
+                                                                    : ` (rel. ${orderedLangs.find((l) => l.code === (primaryTtsLang || spoken[0]))?.name || "Primary"})`}
+                                                                </option>
+                                                              ),
+                                                            )}
+                                                          </select>
+                                                          <span
+                                                            data-testid={`tts-ratio-badge-${lang.code}`}
+                                                            className="sr-only"
+                                                          >
+                                                            1:{ratio}
+                                                          </span>
+                                                          <span
+                                                            data-testid={`tts-ratio-label-${lang.code}`}
+                                                            className="sr-only"
+                                                          >
+                                                            1:{ratio} ({Math.round(100 / ratio)}% of
+                                                            sentences)
+                                                          </span>
+                                                        </div>
+                                                      ) : (
+                                                        <span className="text-[10px] text-muted-foreground">
+                                                          —
+                                                        </span>
+                                                      )}
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      <div className="flex items-center justify-center gap-1">
+                                                        <input
+                                                          type="checkbox"
+                                                          data-testid={`checkbox-tts-play-${lang.code}`}
+                                                          aria-label={`TTS-play: ${lang.name}`}
+                                                          title={`TTS-play: ${lang.name}`}
+                                                          checked={
+                                                            isSpoken &&
+                                                            !isLanguageTtsBlacklisted(
+                                                              lang.code,
+                                                              ttsBlacklist,
+                                                            )
+                                                          }
+                                                          onChange={() =>
+                                                            toggle(spoken, setSpoken, lang.code)
+                                                          }
+                                                        />
+                                                        <button
+                                                          type="button"
+                                                          data-testid={`tts-blacklist-toggle-${lang.code}`}
+                                                          aria-label={`Toggle TTS blacklist for ${lang.name}`}
+                                                          title={
+                                                            isLanguageTtsBlacklisted(
+                                                              lang.code,
+                                                              ttsBlacklist,
+                                                            )
+                                                              ? `${lang.name} is BLACKLISTED from TTS-play (click to whitelist)`
+                                                              : `Click to blacklist ${lang.name} from TTS-play`
+                                                          }
+                                                          onClick={() =>
+                                                            handleToggleTtsBlacklist(lang.code)
+                                                          }
+                                                          className={`p-1 rounded text-xs transition-colors cursor-pointer ${
+                                                            isLanguageTtsBlacklisted(
+                                                              lang.code,
+                                                              ttsBlacklist,
+                                                            )
+                                                              ? "bg-destructive/20 text-destructive border border-destructive/40"
+                                                              : "text-muted-foreground hover:text-foreground"
+                                                          }`}
+                                                        >
+                                                          {isLanguageTtsBlacklisted(
+                                                            lang.code,
+                                                            ttsBlacklist,
+                                                          ) ? (
+                                                            <VolumeX className="h-3.5 w-3.5" />
+                                                          ) : (
+                                                            <Volume2 className="h-3.5 w-3.5" />
+                                                          )}
+                                                        </button>
+                                                      </div>
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      <input
+                                                        type="checkbox"
+                                                        data-testid={`checkbox-present-in-table-${lang.code}`}
+                                                        aria-label={`Present in table: ${lang.name}`}
+                                                        title={`Present in table: ${lang.name}`}
+                                                        checked={shown.includes(lang.code)}
+                                                        onChange={() =>
+                                                          toggle(shown, setShown, lang.code)
+                                                        }
+                                                      />
+                                                    </td>
+                                                    <td
+                                                      className="text-center py-1 px-1.5"
+                                                      data-testid={`col-json3-${lang.code}`}
+                                                    >
+                                                      <div className="flex flex-col items-center justify-center gap-1">
+                                                        {cueCount && cueCount > 0 ? (
+                                                          <span
+                                                            data-testid={`json3-badge-${lang.code}`}
+                                                            className="inline-flex items-center rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 px-1 py-0.2 text-[9px] font-semibold"
+                                                            title={`Direct JSON3 fetched: ${cueCount} cues`}
+                                                          >
+                                                            JSON3 ({cueCount})
+                                                          </span>
+                                                        ) : (
+                                                          <span
+                                                            data-testid={`json3-badge-${lang.code}`}
+                                                            className="text-[10px] text-muted-foreground"
+                                                            title="No direct JSON3 loaded yet"
+                                                          >
+                                                            —
+                                                          </span>
+                                                        )}
+                                                        <Button
+                                                          type="button"
+                                                          variant={
+                                                            isPlayerToggled ? "default" : "outline"
+                                                          }
+                                                          size="sm"
+                                                          id={`btn-toggle-player-json3-${lang.code}`}
+                                                          data-testid={`btn-toggle-player-json3-${lang.code}`}
+                                                          onClick={() =>
+                                                            handleTogglePlayerCaptionTrack(
+                                                              lang.code,
+                                                            )
+                                                          }
+                                                          className={`h-5 px-1.5 text-[9px] gap-0.5 ${
+                                                            isPlayerToggled
+                                                              ? "bg-primary text-primary-foreground font-semibold"
+                                                              : "text-muted-foreground"
+                                                          }`}
+                                                          title={`Toggle ${lang.name} captions on video player (indicates direct fetching)`}
+                                                        >
+                                                          <span
+                                                            data-testid={`player-caption-status-${lang.code}`}
+                                                          >
+                                                            {isPlayerToggled
+                                                              ? "Player: ON"
+                                                              : "Player: OFF"}
+                                                          </span>
+                                                        </Button>
+                                                      </div>
+                                                    </td>
+                                                    <td className="text-center py-1 px-1.5">
+                                                      <Button
+                                                        type="button"
+                                                        variant={isExpanded ? "default" : "outline"}
+                                                        size="sm"
+                                                        id={`table-btn-subtitle-url-${lang.code}`}
+                                                        data-testid={`table-btn-subtitle-url-${lang.code}`}
+                                                        aria-expanded={isExpanded}
+                                                        onClick={() =>
+                                                          setExpandedTableUrlLang((cur) =>
+                                                            cur === lang.code ? null : lang.code,
+                                                          )
+                                                        }
+                                                        className="h-6 px-1.5 text-[11px] gap-1"
+                                                        title={`Supply subtitle URL for ${lang.name}`}
+                                                      >
+                                                        <Link2 className="h-3 w-3" />
+                                                        <span>
+                                                          {cueCount ? `${cueCount} cues` : "URL"}
+                                                        </span>
+                                                      </Button>
+                                                    </td>
+                                                    <td className="py-1 px-1.5">
+                                                      <div className="flex justify-center items-center gap-0.5">
+                                                        <Button
+                                                          type="button"
+                                                          variant="ghost"
+                                                          size="icon"
+                                                          className="h-6 w-6"
+                                                          disabled={index === 0}
+                                                          onClick={() =>
+                                                            moveLanguage(lang.code, -1)
+                                                          }
+                                                          title={`Move ${lang.name} earlier`}
+                                                          aria-label={`Move ${lang.name} earlier`}
+                                                        >
+                                                          <ChevronUp
+                                                            className="h-3 w-3"
+                                                            aria-hidden="true"
+                                                          />
+                                                        </Button>
+                                                        <Button
+                                                          type="button"
+                                                          variant="ghost"
+                                                          size="icon"
+                                                          className={`h-6 w-6 ${activeVideoBarIndex === index ? "text-primary bg-primary/10 border border-primary/30" : "text-muted-foreground hover:text-foreground"}`}
+                                                          onClick={() =>
+                                                            handleSetVideoBarPosition(index)
+                                                          }
+                                                          title={`Place video playing precedence before ${lang.name}`}
+                                                          aria-label={`Place video playing precedence before ${lang.name}`}
+                                                          data-testid={`btn-place-video-before-${lang.code}`}
+                                                        >
+                                                          <Film
+                                                            className="h-3 w-3"
+                                                            aria-hidden="true"
+                                                          />
+                                                        </Button>
+                                                        <Button
+                                                          type="button"
+                                                          variant="ghost"
+                                                          size="icon"
+                                                          className="h-6 w-6"
+                                                          disabled={
+                                                            index === orderedLangs.length - 1
+                                                          }
+                                                          onClick={() => moveLanguage(lang.code, 1)}
+                                                          title={`Move ${lang.name} later`}
+                                                          aria-label={`Move ${lang.name} later`}
+                                                        >
+                                                          <ChevronDown
+                                                            className="h-3 w-3"
+                                                            aria-hidden="true"
+                                                          />
+                                                        </Button>
+                                                      </div>
+                                                    </td>
+                                                  </tr>
+                                                  {isExpanded && (
+                                                    <tr
+                                                      key={`${lang.code}-url-drawer-${index}`}
+                                                      data-testid={`url-input-row-${lang.code}`}
+                                                      className="bg-primary/5 border-y border-primary/20"
+                                                    >
+                                                      <td colSpan={9} className="p-2.5">
+                                                        <div className="space-y-2 max-w-xl text-xs">
+                                                          <div className="flex items-center justify-between">
+                                                            <span className="font-semibold text-foreground flex items-center gap-1.5">
+                                                              <Link2 className="h-3.5 w-3.5 text-primary" />
+                                                              <span>
+                                                                Subtitle URL for {lang.name} (
+                                                                {lang.code})
+                                                              </span>
+                                                            </span>
+                                                            <button
+                                                              type="button"
+                                                              onClick={() =>
+                                                                setExpandedTableUrlLang(null)
+                                                              }
+                                                              className="text-muted-foreground hover:text-foreground text-[11px]"
+                                                            >
+                                                              ✕ Close
+                                                            </button>
+                                                          </div>
+
+                                                          <div className="flex items-center gap-2">
+                                                            <input
+                                                              type="text"
+                                                              id={`table-url-input-${lang.code}`}
+                                                              data-testid={`table-url-input-${lang.code}`}
+                                                              value={
+                                                                tableUrlInputs[lang.code] ?? ""
+                                                              }
+                                                              onChange={(e) =>
+                                                                setTableUrlInputs((prev) => ({
+                                                                  ...prev,
+                                                                  [lang.code]: e.target.value,
+                                                                }))
+                                                              }
+                                                              placeholder={`e.g. /fixtures/${videoId || "L2Ryrr6txwA"}/${lang.code}.json or https://...`}
+                                                              className="flex-1 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
+                                                            />
+                                                            <Button
+                                                              type="button"
+                                                              size="sm"
+                                                              id={`table-fetch-url-${lang.code}`}
+                                                              data-testid={`table-fetch-url-${lang.code}`}
+                                                              disabled={
+                                                                status?.loading ||
+                                                                !(
+                                                                  tableUrlInputs[lang.code] || ""
+                                                                ).trim()
+                                                              }
+                                                              onClick={() =>
+                                                                handleFetchTableUrl(
+                                                                  lang.code,
+                                                                  lang.name,
+                                                                )
+                                                              }
+                                                              className="h-7 text-xs px-2.5 shrink-0"
+                                                            >
+                                                              {status?.loading ? (
+                                                                <>
+                                                                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                                                                  Loading…
+                                                                </>
+                                                              ) : (
+                                                                "Fetch Subtitles"
+                                                              )}
+                                                            </Button>
+                                                          </div>
+
+                                                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                                            <button
+                                                              type="button"
+                                                              onClick={() => {
+                                                                const sample = `/fixtures/${videoId || "L2Ryrr6txwA"}/${lang.code}.json`;
+                                                                setTableUrlInputs((prev) => ({
+                                                                  ...prev,
+                                                                  [lang.code]: sample,
+                                                                }));
+                                                              }}
+                                                              className="text-primary hover:underline flex items-center gap-1"
+                                                            >
+                                                              <FileText className="h-3 w-3" />
+                                                              <span>Use sample fixture</span>
+                                                            </button>
+                                                            {cueCount ? (
+                                                              <span className="text-muted-foreground font-mono">
+                                                                Active track: {cueCount} cues
+                                                              </span>
+                                                            ) : null}
+                                                          </div>
+
+                                                          {/* Voice selection */}
+                                                          <div className="flex items-center gap-2 pt-1.5 border-t border-border/50 text-xs">
+                                                            <span className="text-muted-foreground shrink-0">
+                                                              Voice:
+                                                            </span>
+                                                            <select
+                                                              aria-label={`${lang.name} voice`}
+                                                              value={
+                                                                voiceSelections[lang.code] ?? ""
+                                                              }
+                                                              onChange={(e) => {
+                                                                const value = e.target.value;
+                                                                setVoiceSelections((current) => {
+                                                                  const next = {
+                                                                    ...current,
+                                                                    [lang.code]: value,
+                                                                  };
+                                                                  try {
+                                                                    localStorage.setItem(
+                                                                      "yt_tts_voice_selections_v1",
+                                                                      JSON.stringify(next),
+                                                                    );
+                                                                  } catch {
+                                                                    // ignore storage write errors
+                                                                  }
+                                                                  return next;
+                                                                });
+                                                              }}
+                                                              disabled={languageVoices.length === 0}
+                                                              className="w-full sm:w-64 truncate rounded border border-input bg-background px-1.5 py-0.5 text-xs disabled:opacity-60"
+                                                            >
+                                                              <option value="">
+                                                                {languageVoices.length === 0
+                                                                  ? "Device voice"
+                                                                  : "Default voice"}
+                                                              </option>
+                                                              {languageVoices.map(
+                                                                (voice, voiceIndex) => (
+                                                                  <option
+                                                                    key={getUniqueVoiceKey(
+                                                                      voice,
+                                                                      voiceIndex,
+                                                                    )}
+                                                                    value={
+                                                                      voice.voiceURI || voice.name
+                                                                    }
+                                                                  >
+                                                                    {voice.name}{" "}
+                                                                    {voice.lang
+                                                                      ? `(${voice.lang})`
+                                                                      : ""}
+                                                                  </option>
+                                                                ),
+                                                              )}
+                                                            </select>
+                                                          </div>
+
+                                                          {status?.message && (
+                                                            <div
+                                                              data-testid={`table-url-status-${lang.code}`}
+                                                              className={`p-2 rounded text-[11px] flex items-start gap-1.5 border ${
+                                                                status.type === "success"
+                                                                  ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800"
+                                                                  : status.type === "error"
+                                                                    ? "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/40 dark:text-rose-200 dark:border-rose-800"
+                                                                    : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-200 dark:border-blue-800"
+                                                              }`}
+                                                            >
+                                                              {status.type === "success" ? (
+                                                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                                              ) : status.type === "error" ? (
+                                                                <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
+                                                              ) : (
+                                                                <RefreshCw className="h-3.5 w-3.5 text-blue-600 animate-spin shrink-0 mt-0.5" />
+                                                              )}
+                                                              <span className="flex-1">
+                                                                {status.message}
+                                                              </span>
+                                                            </div>
+                                                          )}
+                                                        </div>
+                                                      </td>
+                                                    </tr>
+                                                  )}
+                                                  {activeVideoBarIndex === index + 1 && (
+                                                    <VideoPlaybackPrecedenceBar
+                                                      asTableRow
+                                                      colSpan={9}
+                                                      currentPosition={index + 1}
+                                                      totalRecords={orderedLangs.length}
+                                                      onMoveUp={() =>
+                                                        handleSetVideoBarPosition(index)
+                                                      }
+                                                      onMoveDown={() =>
+                                                        handleSetVideoBarPosition(
+                                                          Math.min(orderedLangs.length, index + 2),
+                                                        )
+                                                      }
+                                                      onPlaceAtTop={() =>
+                                                        handleSetVideoBarPosition(0)
+                                                      }
+                                                      onPlaceAtBottom={() =>
+                                                        handleSetVideoBarPosition(
+                                                          orderedLangs.length,
+                                                        )
+                                                      }
+                                                    />
+                                                  )}
+                                                </Fragment>
+                                              );
+                                            })}
                                           </>
                                         )}
                                       </MemoBlock>

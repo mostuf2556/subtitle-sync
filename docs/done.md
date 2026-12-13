@@ -12605,4 +12605,24 @@
   - `npm run test:route-app-state-sync` — PASS
   - `npm run test:share-link-target-lang` — PASS (including live Chromium E2E)
 
+### Sub-task 481.2 (Prompt 243): Verify Web Refresh Target-Langs Persistence & Bump Version (`v2.1.150`) (`scripts/verify-target-langs-refresh-persistence.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `src/routes/index.tsx`)
+- **Changes**:
+  - Added and registered `scripts/verify-target-langs-refresh-persistence.ts` (`npm run test:target-langs-refresh-persistence`), testing `syncAppStateToUrl` multi-language `targetLangs` serialization, static persistence contracts in `src/routes/index.tsx`, and live Chromium web-refresh E2E across 3 scenarios (shared `subtitles_url` + multi `target_lang`, manual selection + `subtitles_url` without `target_lang`, and `WebDemoUrlsInput` sample fixtures load + page reload).
+  - Bumped and synced single-source version `v2.1.150` (`code 20250`) across `package.json` and `android-shell/app/build.gradle.kts`.
+  - Formatted `src/routes/index.tsx` and `scripts/verify-target-langs-refresh-persistence.ts` to resolve Prettier/ESLint errors.
+- **Verification**:
+  - `npm run test:target-langs-refresh-persistence` — PASS (unit, static contracts, and live Chromium web-refresh E2E across all 3 scenarios with 0 errors)
+  - `npm run test:route-app-state-sync` — PASS
+  - `npm run test:share-link-target-lang` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:minimal-share-url` — PASS
+  - `npm run test:shared-language-tagging` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.150`, code `20250`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint scripts/verify-target-langs-refresh-persistence.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
 
