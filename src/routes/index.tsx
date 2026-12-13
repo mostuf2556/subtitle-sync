@@ -301,7 +301,11 @@ import {
 } from "@/components/AccentPaletteSelector";
 import { FloatingDraggablePauseButton } from "@/components/FloatingDraggablePauseButton";
 import { FloatingErrorButton } from "@/components/FloatingErrorButton";
-import { trackNetworkRequest, useNetworkRequests } from "@/utils/networkTracker";
+import {
+  trackNetworkRequest,
+  useNetworkRequests,
+  useTimedTextNetworkRequests,
+} from "@/utils/networkTracker";
 import { NetworkRequestsInspector } from "@/components/NetworkRequestsInspector";
 import {
   logError,
@@ -364,6 +368,7 @@ import {
   setSectionOrder as saveSectionOrder,
   getFavoriteLanguagesPreference,
   getTargetLanguagesPreference,
+  setTargetLanguagesPreference,
   getBaseLanguagePreference,
   getTtsVoicesPreference,
   getTtsLanguageOrdersPreference,
@@ -1822,6 +1827,31 @@ const addYouTubeTranslatedLanguage = (
   setList((prev) => (prev.includes(code) ? prev : [...prev, code]));
 };
 
+function areMemoDepsEqual(a: readonly unknown[], b: readonly unknown[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+const MemoBlock = memo(
+  ({ children }: { deps: readonly unknown[]; children: () => React.ReactNode }) => {
+    return <>{children()}</>;
+  },
+  (prev, next) => areMemoDepsEqual(prev.deps, next.deps),
+);
+
+function NetworkRequestCountBadge() {
+  const networkRequests = useNetworkRequests();
+  return (
+    <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-mono font-bold">
+      {networkRequests.length}
+    </span>
+  );
+}
+
 function Index() {
   const [debugMode, setDebugModeState] = useState<boolean>(() => {
     return isDeveloperModeEnabled(typeof window !== "undefined" ? window.location.search : "");
@@ -2071,8 +2101,12 @@ function Index() {
 
   const getInitialTargetLanguages = (): string[] => {
     if (typeof window !== "undefined") {
-      const urlVideo = parseVideoId(window.location.search) || DEMO_VIDEO;
       const urlParams = new URLSearchParams(window.location.search);
+      const subUrlParam = urlParams.get("subtitles_url") || urlParams.get("sub_url");
+      const urlVideo =
+        parseVideoId(window.location.search) ||
+        (subUrlParam ? extractVideoIdFromSubtitlesUrl(subUrlParam) : null) ||
+        DEMO_VIDEO;
       const urlTargets = extractTargetLanguagesFromParams(urlParams)
         .map(canonicalizeLangCode)
         .filter(Boolean);
@@ -2097,8 +2131,9 @@ function Index() {
           .filter((s): s is string => typeof s === "string" && s.length > 0);
       } else {
         const saved = getUserLearningLanguages();
-        if (saved && saved.length > 0) {
-          list = saved
+        const fallbackTargets = saved && saved.length > 0 ? saved : getTargetLanguagesPreference();
+        if (fallbackTargets && fallbackTargets.length > 0) {
+          list = fallbackTargets
             .map((l: unknown) =>
               typeof l === "string"
                 ? l.trim()
@@ -2411,7 +2446,15 @@ function Index() {
         setTracks((prev) => ({ ...prev, [lang]: json }));
         setShown((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
         if (setAsTarget) {
-          setTargetLanguages((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
+          setTargetLanguages((prev) => {
+            const next = prev.includes(lang) ? prev : [...prev, lang];
+            if (videoId) {
+              saveVideoSettings(videoId, { targetLanguages: next });
+            }
+            setUserLearningLanguages(next);
+            setTargetLanguagesPreference(next);
+            return next;
+          });
           setSpoken((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
         }
       });
@@ -2773,6 +2816,7 @@ function Index() {
   const [pickWordStrategyState, setPickWordStrategyState] = useState<PickWordStrategy>(() =>
     typeof window !== "undefined" ? getPickWordStrategy() : "longest",
   );
+  const [pickWordStrategyTick, setPickWordStrategyTick] = useState(0);
   const [wordTranslationLang, setWordTranslationLang] = useState<string>(() =>
     typeof window !== "undefined" ? getWordTranslationLanguagePreference() : "",
   );
@@ -2783,6 +2827,7 @@ function Index() {
     };
     const handleStrategyUpdate = () => {
       setPickWordStrategyState(getPickWordStrategy());
+      setPickWordStrategyTick((v) => v + 1);
     };
     const handleWordLangUpdate = () => {
       setWordTranslationLang(getWordTranslationLanguagePreference());
@@ -2808,6 +2853,7 @@ function Index() {
   const handleSetPickWordStrategy = useCallback((strategy: PickWordStrategy, langCode?: string) => {
     setPickWordStrategy(strategy, langCode);
     setPickWordStrategyState(strategy);
+    setPickWordStrategyTick((v) => v + 1);
   }, []);
 
   const handleSetWordTranslationLang = useCallback((langCode: string) => {
@@ -3113,14 +3159,7 @@ function Index() {
       window.location.reload();
     }
   }, []);
-  const networkRequests = useNetworkRequests();
-  const timedTextNetworkRequests = useMemo(
-    () =>
-      networkRequests.filter(
-        (req) => typeof req.url === "string" && req.url.includes("/api/timedtext"),
-      ),
-    [networkRequests],
-  );
+  const timedTextNetworkRequests = useTimedTextNetworkRequests();
   const apkReleaseLinks = useMemo(() => getApkReleaseLinks(), []);
 
   const autoSpeakOnFetchRef = useRef(autoSpeakOnFetch);
@@ -3585,6 +3624,7 @@ function Index() {
 
     setTargetLanguages(deduplicatedTargetLangs);
     setUserLearningLanguages(deduplicatedTargetLangs);
+    setTargetLanguagesPreference(deduplicatedTargetLangs);
     if (videoId) {
       saveVideoSettings(videoId, { targetLanguages: deduplicatedTargetLangs });
     }
@@ -3719,15 +3759,21 @@ function Index() {
         setTargetLanguages(nextTargets);
         targetLanguagesRef.current = nextTargets;
         setUserLearningLanguages(nextTargets);
+        setTargetLanguagesPreference(nextTargets);
+        if (videoId) {
+          saveVideoSettings(videoId, { targetLanguages: nextTargets });
+        }
         setFailedLangs((prev) => prev.filter((lang) => nextTargets.includes(lang)));
         if (typeof window !== "undefined") {
           try {
             const params = new URLSearchParams(window.location.search);
-            if (nextTargets[0]) {
-              params.set("target_lang", nextTargets[0]);
+            if (nextTargets.length > 0) {
+              params.set("target_lang", nextTargets.join(","));
             } else {
               params.delete("target_lang");
             }
+            params.delete("Target_langs");
+            params.delete("target_langs");
             const qs = params.toString();
             const nextUrl = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
             window.history.replaceState(window.history.state ?? null, "", nextUrl);
@@ -4225,11 +4271,20 @@ function Index() {
       const savedLangs = settings.targetLanguages.map((l: unknown) =>
         typeof l === "string" ? l : (l as { code: string }).code,
       );
+      const urlParams =
+        typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+      const urlTargets = urlParams
+        ? extractTargetLanguagesFromParams(urlParams).map(canonicalizeLangCode).filter(Boolean)
+        : [];
+      const mergedLangs =
+        urlTargets.length > 0
+          ? Array.from(new Set([...urlTargets, ...savedLangs]))
+          : savedLangs;
       setTargetLanguages((curr) => {
-        if (curr.length === savedLangs.length && curr.every((c, i) => c === savedLangs[i])) {
+        if (curr.length === mergedLangs.length && curr.every((c, i) => c === mergedLangs[i])) {
           return curr;
         }
-        return savedLangs;
+        return mergedLangs;
       });
     } else {
       const favs = getFavoriteLanguages();
@@ -4724,7 +4779,15 @@ function Index() {
         [langCode]: track,
       }));
       setShown((prev) => (prev.includes(langCode) ? prev : [...prev, langCode]));
-      setTargetLanguages((prev) => (prev.includes(langCode) ? prev : [...prev, langCode]));
+      setTargetLanguages((prev) => {
+        const next = prev.includes(langCode) ? prev : [...prev, langCode];
+        if (videoId) {
+          saveVideoSettings(videoId, { targetLanguages: next });
+        }
+        setUserLearningLanguages(next);
+        setTargetLanguagesPreference(next);
+        return next;
+      });
       if (url) {
         addYouTubeTranslatedLanguage(langCode, setYoutubeTranslatedLanguages, url);
       }
@@ -6011,7 +6074,13 @@ function Index() {
           if (sharedTargets.length > 0) {
             sharedTargets.forEach((clean) => recordSharedLanguageForVideo(id, clean));
             setFavoriteLanguagesState((prev) => Array.from(new Set([...sharedTargets, ...prev])));
-            setTargetLanguages((prev) => Array.from(new Set([...sharedTargets, ...prev])));
+            setTargetLanguages((prev) => {
+              const next = Array.from(new Set([...sharedTargets, ...prev]));
+              saveVideoSettings(id, { targetLanguages: next });
+              setUserLearningLanguages(next);
+              setTargetLanguagesPreference(next);
+              return next;
+            });
             setShown((prev) => Array.from(new Set([...sharedTargets, ...prev])));
             setSpoken((prev) => Array.from(new Set([...sharedTargets, ...prev])));
           }
@@ -6088,7 +6157,15 @@ function Index() {
         setFavoriteLanguages(next);
         return next;
       });
-      setTargetLanguages((prev) => Array.from(new Set([...prev, ...sharedTargetCodes])));
+      setTargetLanguages((prev) => {
+        const next = Array.from(new Set([...prev, ...sharedTargetCodes]));
+        if (activeVid) {
+          saveVideoSettings(activeVid, { targetLanguages: next });
+        }
+        setUserLearningLanguages(next);
+        setTargetLanguagesPreference(next);
+        return next;
+      });
       setShown((prev) => Array.from(new Set([...prev, ...sharedTargetCodes])));
       setSpoken((prev) => Array.from(new Set([...prev, ...sharedTargetCodes])));
     }
@@ -6177,9 +6254,19 @@ function Index() {
           }));
           setDefaultCaptionsLoaded(true);
           setBaseLanguage(subLang);
-          const allLangs = Array.from(new Set([subLang, ...(appState.targetLanguages || [])]));
-          setShown(allLangs);
-          setTargetLanguages(allLangs.filter((l) => l !== subLang));
+          const urlTargets = (appState.targetLanguages || []).filter((l) => l !== subLang);
+          setShown((prev) =>
+            Array.from(new Set([...prev, subLang, ...(appState.targetLanguages || [])])),
+          );
+          setTargetLanguages((prev) => {
+            const merged = Array.from(new Set([...urlTargets, ...prev]));
+            if (targetVid && merged.length > 0) {
+              saveVideoSettings(targetVid, { targetLanguages: merged });
+              setUserLearningLanguages(merged);
+              setTargetLanguagesPreference(merged);
+            }
+            return merged;
+          });
           setOpenPanels((prev) => ({ ...prev, subtitles: true }));
           saveCachedRawJson3(targetVid, subLang, JSON.stringify(parsed));
         } else {
@@ -6202,9 +6289,19 @@ function Index() {
           }));
           setDefaultCaptionsLoaded(true);
           setBaseLanguage(subLang);
-          const allLangs = Array.from(new Set([subLang, ...(appState.targetLanguages || [])]));
-          setShown(allLangs);
-          setTargetLanguages(allLangs.filter((l) => l !== subLang));
+          const urlTargets = (appState.targetLanguages || []).filter((l) => l !== subLang);
+          setShown((prev) =>
+            Array.from(new Set([...prev, subLang, ...(appState.targetLanguages || [])])),
+          );
+          setTargetLanguages((prev) => {
+            const merged = Array.from(new Set([...urlTargets, ...prev]));
+            if (videoId && merged.length > 0) {
+              saveVideoSettings(videoId, { targetLanguages: merged });
+              setUserLearningLanguages(merged);
+              setTargetLanguagesPreference(merged);
+            }
+            return merged;
+          });
           setOpenPanels((prev) => ({ ...prev, subtitles: true }));
         }
       } catch (err) {
@@ -6329,6 +6426,7 @@ function Index() {
       videoId,
       subtitlesUrl: observedUrl || undefined,
       targetLang: targetLanguages[0] || undefined,
+      targetLangs: targetLanguages,
       autoTTS: spoken.length > 0,
     });
   }, [videoId, observedUrl, targetLanguages, spoken]);
@@ -6613,8 +6711,15 @@ function Index() {
       setSubtitlesPage(1);
     }
     const savedLangs = getUserLearningLanguages();
-    if (savedLangs && savedLangs.length > 0) {
-      setTargetLanguages(savedLangs);
+    const activeVid = videoIdRef.current || parseVideoId(window.location.search) || DEMO_VIDEO;
+    const videoSaved = loadVideoSettings(activeVid);
+    const hasVideoSavedTargets = Boolean(
+      videoSaved?.targetLanguages &&
+        Array.isArray(videoSaved.targetLanguages) &&
+        videoSaved.targetLanguages.length > 0,
+    );
+    if (savedLangs && savedLangs.length > 0 && !hasVideoSavedTargets) {
+      setTargetLanguages((prev) => (prev.length > 0 ? prev : savedLangs));
       if (getShownLanguagesPreference() === null) {
         setShown((prev) => Array.from(new Set([...prev, ...savedLangs])));
       }
@@ -6907,7 +7012,7 @@ function Index() {
       );
       const newTracks = Object.fromEntries(validEntries);
       startSubtitlesTransition(() => {
-        setTracks(newTracks);
+        setTracks((prev) => ({ ...newTracks, ...(prev || {}) }));
         // Automatically show all loaded demo tracks
         setShown((prev) => Array.from(new Set([...prev, ...Object.keys(newTracks)])));
       });
@@ -7787,7 +7892,7 @@ function Index() {
     return () => clearTimeout(timer);
   }, [videoId, currentAccordionStage, triggerProgrammaticCaptions]);
 
-  const resetTtsPlaybackProgress = (sectionId?: string) => {
+  const resetTtsPlaybackProgress = useCallback((sectionId?: string) => {
     if (sectionId) {
       playedTtsRecords.current.delete(sectionId);
       playedTtsLanguageRecords.current.delete(sectionId);
@@ -7800,11 +7905,11 @@ function Index() {
       handledVideoFirstSections.current.clear();
     }
     setPlayedRecordsCount(playedTtsRecords.current.size);
-  };
+  }, []);
 
   useEffect(() => {
     resetTtsPlaybackProgress();
-  }, [videoId]);
+  }, [videoId, resetTtsPlaybackProgress]);
 
   const handleSwitchToViewerAtTime = useCallback(
     (timeSec: number) => {
@@ -7935,6 +8040,11 @@ function Index() {
           setTracks(newTracks);
           setShown(trackLangs);
           setTargetLanguages(trackLangs);
+          if (newVideoId) {
+            saveVideoSettings(newVideoId, { targetLanguages: trackLangs });
+          }
+          setUserLearningLanguages(trackLangs);
+          setTargetLanguagesPreference(trackLangs);
           setSpoken(trackLangs);
           setYoutubeTranslatedLanguages(
             translatedLangs && translatedLangs.length > 0 ? translatedLangs : [],
@@ -7961,13 +8071,21 @@ function Index() {
           [lang]: track,
         }));
         setShown((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
-        setTargetLanguages((prev) => (prev.includes(lang) ? prev : [...prev, lang]));
+        setTargetLanguages((prev) => {
+          const next = prev.includes(lang) ? prev : [...prev, lang];
+          if (videoId) {
+            saveVideoSettings(videoId, { targetLanguages: next });
+          }
+          setUserLearningLanguages(next);
+          setTargetLanguagesPreference(next);
+          return next;
+        });
         if (url && typeof window !== "undefined") {
           setObservedUrl(url);
         }
       });
     },
-    [],
+    [videoId],
   );
 
   useEffect(() => {
@@ -10447,9 +10565,7 @@ function Index() {
             >
               <Activity className="h-3.5 w-3.5 text-blue-500" />
               <span className="hidden sm:inline">Network</span>
-              <span className="rounded-full bg-muted px-1.5 py-0.2 text-[10px] font-mono font-bold">
-                {networkRequests.length}
-              </span>
+              <NetworkRequestCountBadge />
             </Button>
           )}
           {isDeveloperMode && debugMode && (
@@ -14494,6 +14610,8 @@ function Index() {
                                     handleTtsLanguageOrderChange(code, ord);
                                   }
                                 };
+                                const learningCodesKey = orderedLearningCodes.join(",");
+                                const blacklistKey = blacklistDisplayCodes.join(",");
 
                                 return (
                                   <div className="space-y-2 text-xs">
@@ -14510,11 +14628,22 @@ function Index() {
                                       defaultOpen={false}
                                       autoTimeout={false}
                                     >
-                                      <div
-                                        id="stage-2-approved-languages-container"
-                                        data-testid="stage-2-approved-languages-container"
-                                        className="space-y-2"
+                                      <MemoBlock
+                                        deps={[
+                                          favoriteLanguages,
+                                          targetLanguages,
+                                          showStage2AddList,
+                                          stage2AddFavoriteFilter,
+                                          stage2FilteredAddCatalog,
+                                          showAllStage2Matches,
+                                        ]}
                                       >
+                                        {() => (
+                                          <div
+                                            id="stage-2-approved-languages-container"
+                                            data-testid="stage-2-approved-languages-container"
+                                            className="space-y-2"
+                                          >
                                         <div className="flex flex-col space-y-1 max-h-48 overflow-y-auto divide-y divide-border/40 border border-border/50 rounded-md bg-background/60 p-1 [overflow-anchor:none]">
                                           {(favoriteLanguages.length > 0
                                             ? Array.from(new Set(favoriteLanguages))
@@ -14718,6 +14847,8 @@ function Index() {
                                           </div>
                                         </div>
                                       </div>
+                                        )}
+                                      </MemoBlock>
                                     </LearningGoalAccordion>
 
                                     {/* 2. Blacklisted Languages */}
@@ -14735,11 +14866,13 @@ function Index() {
                                       defaultOpen={false}
                                       autoTimeout={false}
                                     >
-                                      <div
-                                        id="stage-2-blacklisted-languages-container"
-                                        data-testid="stage-2-ingredient-blacklist-section"
-                                        className="space-y-1.5"
-                                      >
+                                      <MemoBlock deps={[blacklistKey, ttsBlacklist]}>
+                                        {() => (
+                                          <div
+                                            id="stage-2-blacklisted-languages-container"
+                                            data-testid="stage-2-ingredient-blacklist-section"
+                                            className="space-y-1.5"
+                                          >
                                         <div className="flex flex-col space-y-1">
                                           {blacklistDisplayCodes.map((langCode, idx) => {
                                             const meta =
@@ -14805,6 +14938,8 @@ function Index() {
                                           })}
                                         </div>
                                       </div>
+                                        )}
+                                      </MemoBlock>
                                     </LearningGoalAccordion>
 
                                     {/* 3. Language Ratios & Narration */}
@@ -14820,11 +14955,31 @@ function Index() {
                                       defaultOpen={false}
                                       autoTimeout={false}
                                     >
-                                      <div
-                                        id="stage-2-narration-ratios-container"
-                                        data-testid="stage-2-narration-ratios-container"
-                                        className="space-y-2 w-full"
+                                      <MemoBlock
+                                        deps={[
+                                          activeRatioCompositionId,
+                                          storedCompositions,
+                                          learningCodesKey,
+                                          activeLearningVideoBarIndex,
+                                          ttsRatios,
+                                          videoId,
+                                          primaryTtsLang,
+                                          baseLanguage,
+                                          wordTranslationLang,
+                                          baseLanguageName,
+                                          zeroKnowledgeMap,
+                                          pickWordStrategyState,
+                                          pickWordStrategyTick,
+                                          rates,
+                                          ttsVolumes,
+                                        ]}
                                       >
+                                        {() => (
+                                          <div
+                                            id="stage-2-narration-ratios-container"
+                                            data-testid="stage-2-narration-ratios-container"
+                                            className="space-y-2 w-full"
+                                          >
                                         <div className="flex items-center justify-end pb-1 border-b border-border/40">
                                           <LanguageRatioCompositionSelector
                                             activeCompositionId={activeRatioCompositionId}
@@ -15858,6 +16013,8 @@ function Index() {
                                           </div>
                                         </div>
                                       </div>
+                                        )}
+                                      </MemoBlock>
                                     </LearningGoalAccordion>
 
                                     {/* 4. Default Source Language from Successfully Fetched Subtitles */}
@@ -15878,11 +16035,13 @@ function Index() {
                                       defaultOpen={false}
                                       autoTimeout={false}
                                     >
-                                      <div
-                                        id="stage-2-default-source-lang-container"
-                                        data-testid="stage-2-default-source-lang-container"
-                                        className="space-y-2"
-                                      >
+                                      <MemoBlock deps={[fetchedSubtitleLanguages, baseLanguage]}>
+                                        {() => (
+                                          <div
+                                            id="stage-2-default-source-lang-container"
+                                            data-testid="stage-2-default-source-lang-container"
+                                            className="space-y-2"
+                                          >
                                         <div className="flex flex-col space-y-1">
                                           {fetchedSubtitleLanguages.length > 0 ? (
                                             fetchedSubtitleLanguages.map((langCode, idx) => {
@@ -15935,6 +16094,8 @@ function Index() {
                                           )}
                                         </div>
                                       </div>
+                                        )}
+                                      </MemoBlock>
                                     </LearningGoalAccordion>
                                   </div>
                                 );
@@ -16164,6 +16325,33 @@ function Index() {
                                       </tr>
                                     </thead>
                                     <tbody>
+                                      <MemoBlock
+                                        deps={[
+                                          activeVideoBarIndex,
+                                          orderedLangs,
+                                          spoken,
+                                          ttsRatios,
+                                          favoriteLanguages,
+                                          expandedTableUrlLang,
+                                          tracks,
+                                          tableFetchStatus,
+                                          voices,
+                                          primaryTtsLang,
+                                          activePlayerCaptionLang,
+                                          playerToggledLanguages,
+                                          videoId,
+                                          rates,
+                                          ttsVolumes,
+                                          ttsBlacklist,
+                                          shown,
+                                          tableUrlInputs,
+                                          voiceSelections,
+                                          sectionOrder,
+                                          ttsLanguageOrders,
+                                        ]}
+                                      >
+                                        {() => (
+                                          <>
                                       {activeVideoBarIndex === 0 && (
                                         <VideoPlaybackPrecedenceBar
                                           asTableRow
@@ -16787,6 +16975,9 @@ function Index() {
                                           </Fragment>
                                         );
                                       })}
+                                          </>
+                                        )}
+                                      </MemoBlock>
                                     </tbody>
                                   </table>
                                 </div>

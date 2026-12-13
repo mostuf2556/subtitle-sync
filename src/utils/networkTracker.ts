@@ -38,10 +38,22 @@ export const truncateToFirst200Chars = truncateResponseBody;
 export const truncateToFirst250Chars = truncateResponseBody;
 
 let requests: NetworkRequestRecord[] = [];
+let timedTextRequests: NetworkRequestRecord[] = [];
 const listeners = new Set<() => void>();
+const timedTextListeners = new Set<() => void>();
+
+function isTimedTextUrl(url: string): boolean {
+  return typeof url === "string" && url.includes("/api/timedtext");
+}
 
 function notify() {
   for (const listener of listeners) {
+    listener();
+  }
+}
+
+function notifyTimedText() {
+  for (const listener of timedTextListeners) {
     listener();
   }
 }
@@ -57,6 +69,7 @@ export function trackNetworkRequest(
 ) {
   const id = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const startTime = Date.now();
+  const isTimedText = isTimedTextUrl(url);
 
   const record: NetworkRequestRecord = {
     id,
@@ -71,6 +84,10 @@ export function trackNetworkRequest(
   };
 
   requests = [record, ...requests.slice(0, 99)];
+  if (isTimedText) {
+    timedTextRequests = [record, ...timedTextRequests.slice(0, 99)];
+    notifyTimedText();
+  }
   notify();
 
   return {
@@ -84,7 +101,7 @@ export function trackNetworkRequest(
             ? responseBody
             : JSON.stringify(responseBody, null, 2);
       const preview = truncateResponseBody(fullStr, MAX_RESPONSE_BODY_PREVIEW_CHARS);
-      requests = requests.map((req) =>
+      const updateRecord = (req: NetworkRequestRecord) =>
         req.id === id
           ? {
               ...req,
@@ -94,8 +111,11 @@ export function trackNetworkRequest(
               responseBodyPreview: preview,
               fullResponseBody: fullStr,
             }
-          : req,
-      );
+          : req;
+      requests = requests.map(updateRecord);
+      if (isTimedText) {
+        timedTextRequests = timedTextRequests.map(updateRecord);
+      }
       try {
         logNetwork({
           category: type === "timedtext_interception" ? "Interception" : "Network",
@@ -108,6 +128,9 @@ export function trackNetworkRequest(
         });
       } catch {
         // ignore log error
+      }
+      if (isTimedText) {
+        notifyTimedText();
       }
       notify();
     },
@@ -123,7 +146,7 @@ export function trackNetworkRequest(
         fullStr !== undefined
           ? truncateResponseBody(fullStr, MAX_RESPONSE_BODY_PREVIEW_CHARS)
           : undefined;
-      requests = requests.map((req) =>
+      const updateRecord = (req: NetworkRequestRecord) =>
         req.id === id
           ? {
               ...req,
@@ -135,8 +158,11 @@ export function trackNetworkRequest(
                 ? { fullResponseBody: fullStr, responseBodyPreview: preview }
                 : {}),
             }
-          : req,
-      );
+          : req;
+      requests = requests.map(updateRecord);
+      if (isTimedText) {
+        timedTextRequests = timedTextRequests.map(updateRecord);
+      }
       try {
         logNetwork({
           category: type === "timedtext_interception" ? "Interception" : "Network",
@@ -150,18 +176,30 @@ export function trackNetworkRequest(
       } catch {
         // ignore log error
       }
+      if (isTimedText) {
+        notifyTimedText();
+      }
       notify();
     },
   };
 }
 
 export function clearNetworkRequests() {
+  const hadTimedText = timedTextRequests.length > 0;
   requests = [];
+  timedTextRequests = [];
+  if (hadTimedText) {
+    notifyTimedText();
+  }
   notify();
 }
 
 export function getNetworkRequests(): NetworkRequestRecord[] {
   return requests;
+}
+
+export function getTimedTextNetworkRequests(): NetworkRequestRecord[] {
+  return timedTextRequests;
 }
 
 export function subscribeToNetworkRequests(listener: () => void) {
@@ -171,8 +209,29 @@ export function subscribeToNetworkRequests(listener: () => void) {
   };
 }
 
+export function subscribeToTimedTextNetworkRequests(listener: () => void) {
+  timedTextListeners.add(listener);
+  return () => {
+    timedTextListeners.delete(listener);
+  };
+}
+
+const EMPTY_NETWORK_REQUESTS: NetworkRequestRecord[] = [];
+
 export function useNetworkRequests(): NetworkRequestRecord[] {
-  return useSyncExternalStore(subscribeToNetworkRequests, getNetworkRequests, () => []);
+  return useSyncExternalStore(
+    subscribeToNetworkRequests,
+    getNetworkRequests,
+    () => EMPTY_NETWORK_REQUESTS,
+  );
+}
+
+export function useTimedTextNetworkRequests(): NetworkRequestRecord[] {
+  return useSyncExternalStore(
+    subscribeToTimedTextNetworkRequests,
+    getTimedTextNetworkRequests,
+    () => EMPTY_NETWORK_REQUESTS,
+  );
 }
 
 /**

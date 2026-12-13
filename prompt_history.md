@@ -2974,4 +2974,9 @@ go on
 when shring a link - allow to choose target lang
 ```
 
+### Prompt 243: Fix Target Languages Disappearing on Web Refresh
+```
+upon refresh the list of target langs disapear (tested on web)
+```
+
 

@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.149",
+  "version": "2.1.150",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -463,6 +463,7 @@
     "test:android-portrait-elements-visible": "tsx scripts/verify-android-portrait-elements-visible.ts",
     "test:word-translation-language-override": "tsx scripts/verify-word-translation-language-override.ts",
     "test:share-link-target-lang": "tsx scripts/verify-share-link-target-lang.ts",
+    "test:target-langs-refresh-persistence": "tsx scripts/verify-target-langs-refresh-persistence.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {

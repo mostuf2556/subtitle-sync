@@ -529,6 +529,7 @@ export function syncAppStateToUrl(state: {
   url?: string;
   time?: number;
   targetLang?: string;
+  targetLangs?: string[];
   subtitlesUrl?: string;
   autoTTS?: boolean;
   captionsEnabled?: boolean;
@@ -558,7 +559,24 @@ export function syncAppStateToUrl(state: {
         params.delete("t");
       }
 
-      if (state.targetLang) {
+      if (state.targetLangs !== undefined) {
+        const cleanLangs = Array.from(
+          new Set(state.targetLangs.map((l) => l.trim()).filter(Boolean)),
+        );
+        if (cleanLangs.length > 0) {
+          params.set("target_lang", cleanLangs.join(","));
+          params.delete("Target_langs");
+          params.delete("target_langs");
+        } else if (state.targetLang) {
+          params.set("target_lang", state.targetLang);
+          params.delete("Target_langs");
+          params.delete("target_langs");
+        } else {
+          params.delete("target_lang");
+          params.delete("Target_langs");
+          params.delete("target_langs");
+        }
+      } else if (state.targetLang) {
         params.set("target_lang", state.targetLang);
       }
 

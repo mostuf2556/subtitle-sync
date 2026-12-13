@@ -179,12 +179,14 @@ export const LearningGoalAccordion: React.FC<LearningGoalAccordionProps> = React
           </Button>
         </summary>
 
-        <div
-          data-testid={`learning-goal-content-${id}`}
-          className="border-t border-border/50 p-2.5 pt-2 space-y-2 text-xs"
-        >
-          {children}
-        </div>
+        {open && (
+          <div
+            data-testid={`learning-goal-content-${id}`}
+            className="border-t border-border/50 p-2.5 pt-2 space-y-2 text-xs"
+          >
+            {children}
+          </div>
+        )}
       </details>
     );
   },

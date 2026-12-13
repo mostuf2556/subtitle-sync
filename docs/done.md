@@ -12591,4 +12591,18 @@
   - `compile_applet` (`npm run build`) — PASS
   - `lint_applet` (`npm run lint`) — PASS (0 errors, 1 pre-existing warning at `src/routes/index.tsx:7790`).
 
+### Sub-task 481.1 (Prompt 243): Fix Web Target Languages Loss on Refresh (`src/utils/urlStateManager.ts`, `src/routes/index.tsx`)
+- **Changes**:
+  - Updated `syncAppStateToUrl` in `src/utils/urlStateManager.ts` to accept `targetLangs?: string[]` and serialize the full target-language list into `target_lang` (clearing stale `Target_langs`/`target_langs` params) instead of truncating to `targetLanguages[0]`.
+  - Updated `src/routes/index.tsx`:
+    - Passed `targetLangs: targetLanguages` to `syncAppStateToUrl`.
+    - Prevented `loadIncomingSubtitles` and `appState.subData` handlers from overwriting existing `targetLanguages` and `shown` columns (merging URL target languages with `prev` and persisting to `saveVideoSettings`, `setUserLearningLanguages`, and `setTargetLanguagesPreference`).
+    - Prevented the post-hydration `useEffect` (`setIsHydrated(true)`) from clobbering video-specific or URL-supplied `targetLanguages` with global `learningLanguages`.
+    - Updated `getInitialTargetLanguages` to resolve `videoId` from `subtitles_url` fallback and fall back to `getTargetLanguagesPreference()` if `learningLanguages` is empty.
+    - Persisted `targetLanguages` in `handleWebDemoLoadVideoAndSubtitles`, `handleSaveTrackFromUrl`, `handleImportTrackFromPlayground`, `handleSaveLanguageTrackFromModal`, `handleSelectRatioComposition`, `openLink`, `appState` hydration, and `handleTargetLanguagesChange`.
+- **Verification**:
+  - `npx tsc --noEmit` — PASS
+  - `npm run test:route-app-state-sync` — PASS
+  - `npm run test:share-link-target-lang` — PASS (including live Chromium E2E)
+
 
