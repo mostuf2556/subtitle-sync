@@ -110,10 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-Fix the errors in the app
-[AIS_METADATA_SECTION_START]
-fix_it_trigger: manual
-error 0: Pre-warming failed: dev server process died. > subtitle-sync@2.1.151 dev > vite --port 3000 --host 0.0.0.0 VITE v8.1.5  ready in 1958 ms ➜  Local:   http://localhost:3000/ ➜  Network: http://169.254.8.1:3000/ ➜  Network: http://169.254.9.1:3000/ ➜  Network: http://169.254.169.1:3000/
-[AIS_METADATA_SECTION_END]
+language goals - the titles of the sub-sections such as blacklisted are not fit into smaller screen (tested on android)
 ```
+
 

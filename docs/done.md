@@ -12679,3 +12679,24 @@
   - `npx eslint src/components/WebDemoUrlsInput.tsx vite.config.ts` — PASS (0 errors)
   - `compile_applet` (`npm run build`) — PASS
   - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+
+### Task 483: Fix Language Goals Sub-Section Titles Fit on Small Screens (Android, `v2.1.153`) (`src/components/LearningGoalAccordion.tsx`, `src/components/LearningGoalAccordion.stories.tsx`, `src/routes/index.tsx`, `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`, `scripts/verify-learning-goals-mobile-titles-fit.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Updated `src/components/LearningGoalAccordion.tsx` `<summary>` layout to wrap badges and auto-fold countdown timers onto a subtle second row on small mobile screens (`< sm`), freeing full row width for wrapped sub-section titles (`whitespace-normal break-words sm:truncate`, `data-testid="learning-goal-title-${id}"`) with the pin button cleanly anchored at top-right (`order-2 sm:order-3 ml-auto sm:ml-0`), while preserving the compact single-row header layout on desktop (`sm+`).
+  - Bounded long un-truncated badges (especially `"Blacklisted (Skip sentence, allow word)"`, approved targets list, and default source badge) with `max-w-full truncate` and added `min-w-0 max-w-full` container guards identically across Advanced Mode (`src/routes/index.tsx`) and Beginner Mode (`src/components/beginner/tabs/BeginnerPreferencesTab.tsx`).
+  - Added `MobileNarrowLongTitleAndBadge` story to `src/components/LearningGoalAccordion.stories.tsx` and dedicated Playwright suite `scripts/verify-learning-goals-mobile-titles-fit.ts` (`test:learning-goals-mobile-titles-fit`).
+  - Bumped and synced single-source version `v2.1.153` (`code 20253`) across `package.json` and `android-shell/app/build.gradle.kts`.
+- **Verification**:
+  - `npm run test:learning-goals-mobile-titles-fit` — PASS (`360x800` & `390x844` Android portrait Advanced 9/9 & Beginner 6/6 sub-sections, plus `1280x800` desktop single-row check)
+  - `npm run test:android-portrait-elements-visible` — PASS
+  - `npm run test:learning-goals-accordions` — PASS
+  - `npm run test:language-goals-importance-order` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.153`, code `20253`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/components/LearningGoalAccordion.tsx src/components/LearningGoalAccordion.stories.tsx src/components/beginner/tabs/BeginnerPreferencesTab.tsx src/routes/index.tsx scripts/verify-learning-goals-mobile-titles-fit.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)

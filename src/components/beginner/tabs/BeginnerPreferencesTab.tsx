@@ -1132,7 +1132,7 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
         title={`1. Language Targets & Favorites (${(targetLanguages || []).length})`}
         icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
         badge={
-          <span className="text-muted-foreground text-[10px] font-mono truncate max-w-40 block">
+          <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-40 block">
             {(targetLanguages || []).join(", ") || "None"}
           </span>
         }
@@ -1162,7 +1162,7 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
         title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
         icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
         badge={
-          <span className="text-[10px] text-muted-foreground font-mono">
+          <span className="text-[10px] text-muted-foreground font-mono truncate max-w-full block">
             {ttsBlacklist.length > 0 ? ttsBlacklist.join(", ") : "None"}
           </span>
         }
@@ -1266,7 +1266,7 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
         title="4. Default Language (Translation Source)"
         icon={<Languages className="w-4 h-4 text-primary" />}
         badge={
-          <span className="text-[10px] bg-primary/10 text-primary font-medium px-2 py-0.5 rounded-full">
+          <span className="text-[10px] bg-primary/10 text-primary font-medium px-2 py-0.5 rounded-full truncate max-w-full inline-block">
             {baseLanguage ? `${baseLanguage.toUpperCase()} • Synced` : "Synchronized"}
           </span>
         }

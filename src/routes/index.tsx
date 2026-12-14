@@ -14688,7 +14688,7 @@ function Index() {
                             <div
                               id="stage-2-learning-goals-card"
                               data-testid="stage-2-learning-goals-card"
-                              className="rounded-xl border-2 border-primary/30 bg-primary/5 p-3.5 space-y-3 mb-4 shadow-sm [overflow-anchor:none]"
+                              className="min-w-0 max-w-full rounded-xl border-2 border-primary/30 bg-primary/5 p-3.5 space-y-3 mb-4 shadow-sm [overflow-anchor:none]"
                             >
                               <div className="flex items-center justify-between border-b border-primary/20 pb-2">
                                 <div className="flex items-center gap-2">
@@ -14795,7 +14795,7 @@ function Index() {
                                       title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}
                                       icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
                                       badge={
-                                        <span className="text-muted-foreground text-[10px] font-mono truncate max-w-44 block">
+                                        <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-44 block">
                                           {targetLanguages.join(", ") || "None"}
                                         </span>
                                       }
@@ -15051,7 +15051,7 @@ function Index() {
                                       title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
                                       icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
                                       badge={
-                                        <span className="text-[10px] text-muted-foreground font-mono">
+                                        <span className="text-[10px] text-muted-foreground font-mono truncate max-w-full block">
                                           {ttsBlacklist.length > 0
                                             ? `${ttsBlacklist.join(", ")} (Skip sentence, allow word)`
                                             : "Blacklisted (Skip sentence, allow word)"}
@@ -16255,9 +16255,9 @@ function Index() {
                                       title="4. Default Source Language"
                                       icon={<Globe className="h-3.5 w-3.5 text-primary" />}
                                       badge={
-                                        <span className="text-primary font-mono text-[11px] font-medium flex items-center gap-1">
-                                          <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                                          <span>
+                                        <span className="text-primary font-mono text-[11px] font-medium inline-flex items-center gap-1 max-w-full min-w-0">
+                                          <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
+                                          <span className="truncate">
                                             {LANGS.find((l) => l.code === baseLanguage)?.name ||
                                               baseLanguage ||
                                               "Awaiting fetch"}
