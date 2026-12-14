@@ -110,6 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-upon refresh the list of target langs disapear (tested on web)
+language goals - the titles of the sub-sections such as blacklisted are not fit into smaller screen (tested on android)
 ```
+
 

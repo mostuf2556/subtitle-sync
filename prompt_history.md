@@ -2980,3 +2980,42 @@ upon refresh the list of target langs disapear (tested on web)
 ```
 
 
+
+
+---
+
+### Prompt 244: Pre-Calculate and Skip Short Video Pauses Without TTS-Play
+```
+it happends that there is a short pause of the video which isnt follows by tts-play section. can this short paused be calculated before hand and be skipped? why it happend anyway ?
+```
+```
+sure
+```
+
+
+---
+
+### Prompt 245: Continue (No Remaining Tasks)
+```
+go on
+```
+
+---
+
+### Prompt 246: Hotfix — Dev Server Pre-Warming Failure & App Errors
+```
+Fix the errors in the app
+[AIS_METADATA_SECTION_START]
+fix_it_trigger: manual
+error 0: Pre-warming failed: dev server process died. > subtitle-sync@2.1.151 dev > vite --port 3000 --host 0.0.0.0 VITE v8.1.5  ready in 1958 ms ➜  Local:   http://localhost:3000/ ➜  Network: http://169.254.8.1:3000/ ➜  Network: http://169.254.9.1:3000/ ➜  Network: http://169.254.169.1:3000/
+[AIS_METADATA_SECTION_END]
+```
+
+
+---
+
+### Prompt 247: Fix Language Goals Sub-Section Titles Overflow / Clipping on Small Screens (Android)
+
+```
+language goals - the titles of the sub-sections such as blacklisted are not fit into smaller screen (tested on android)
+```

@@ -12605,4 +12605,98 @@
   - `npm run test:route-app-state-sync` — PASS
   - `npm run test:share-link-target-lang` — PASS (including live Chromium E2E)
 
+### Sub-task 481.2 (Prompt 243): Verify Web Refresh Target-Langs Persistence & Bump Version (`v2.1.150`) (`scripts/verify-target-langs-refresh-persistence.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `src/routes/index.tsx`)
+- **Changes**:
+  - Added and registered `scripts/verify-target-langs-refresh-persistence.ts` (`npm run test:target-langs-refresh-persistence`), testing `syncAppStateToUrl` multi-language `targetLangs` serialization, static persistence contracts in `src/routes/index.tsx`, and live Chromium web-refresh E2E across 3 scenarios (shared `subtitles_url` + multi `target_lang`, manual selection + `subtitles_url` without `target_lang`, and `WebDemoUrlsInput` sample fixtures load + page reload).
+  - Bumped and synced single-source version `v2.1.150` (`code 20250`) across `package.json` and `android-shell/app/build.gradle.kts`.
+  - Formatted `src/routes/index.tsx` and `scripts/verify-target-langs-refresh-persistence.ts` to resolve Prettier/ESLint errors.
+- **Verification**:
+  - `npm run test:target-langs-refresh-persistence` — PASS (unit, static contracts, and live Chromium web-refresh E2E across all 3 scenarios with 0 errors)
+  - `npm run test:route-app-state-sync` — PASS
+  - `npm run test:share-link-target-lang` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:minimal-share-url` — PASS
+  - `npm run test:shared-language-tagging` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.150`, code `20250`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint scripts/verify-target-langs-refresh-persistence.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
 
+
+### Sub-task 482.1 (Prompt 244): Pre-Calculate Speakability & Skip Empty TTS Video Pauses (`src/utils/ttsEligibilityPrecheck.ts`, `src/routes/index.tsx`)
+- **Changes**:
+  - Created `src/utils/ttsEligibilityPrecheck.ts` with pure pre-calculation & lazy-pause helpers: `hasSpeakableTtsText`, `canResolveWordModeTts`, `hasUsableTtsEngineForLanguage`, `isRowLanguageSpeakableForTts`, and `prepareRowSpeechPlan` (pre-resolves Word-mode translations & filters empty/sound-cue utterances before pausing).
+  - Updated `src/routes/index.tsx`:
+    - Updated `getEligibleLangs` (including its fallback path) to filter out languages whose row text is empty/non-speakable (`[Music]`, `...`, `>>`), unresolvable in Word mode, or lacking a usable TTS engine.
+    - Added `preparePlayableLangsBeforePause` and wired it into `triggerImmediateCurrentRowTtsRef` and both `tts-first` and `video-first` playback branches BEFORE calling `p.pauseVideo()`.
+    - Guarded `speakRow` against non-speakable Sentence-mode text and reused pre-computed Word-mode utterances (`preparedPlan`) so empty/non-speakable rows never pause playback.
+- **Verification**:
+  - `npx tsc --noEmit` — PASS
+  - `npm run test:tts-target-language-fallback` — PASS
+  - `npm run test:tts-playback-coordination` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:learning-goals-word-pronounce-before-translation` — PASS
+
+### Sub-task 482.2 (Prompt 244): Verify Empty-TTS Pause Skip & Bump Version (`v2.1.151`) (`scripts/verify-skip-empty-tts-pauses.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `docs/files.md`)
+- **Changes**:
+  - Added and registered `scripts/verify-skip-empty-tts-pauses.ts` (`npm run test:skip-empty-tts-pauses`) covering unit tests (`hasSpeakableTtsText`, `canResolveWordModeTts`, `hasUsableTtsEngineForLanguage`, `isRowLanguageSpeakableForTts`, `prepareRowSpeechPlan`), static contracts in `src/routes/index.tsx`, and live Chromium Playwright E2E verifying 0 `pauseVideo()` / `speak()` calls on `[Music]` / `...` rows and 1 normal pause + TTS playback on speakable rows.
+  - Bumped and synced single-source version `v2.1.151` (`code 20251`) across `package.json` and `android-shell/app/build.gradle.kts`.
+  - Registered `src/utils/ttsEligibilityPrecheck.ts` and `scripts/verify-skip-empty-tts-pauses.ts` in `docs/files.md`.
+- **Verification**:
+  - `npm run test:skip-empty-tts-pauses` — PASS (unit tests, static contracts, and live Chromium E2E)
+  - `npm run test:word-translation-language-override` — PASS
+  - `npm run test:default-native-tts-cold-start` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.151`, code `20251`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/utils/ttsEligibilityPrecheck.ts scripts/verify-skip-empty-tts-pauses.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+
+### Hotfix: Dev Server Pre-Warming Failure & App Errors (`v2.1.152`) (`vite.config.ts`, `src/components/WebDemoUrlsInput.tsx`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Updated `vite.config.ts` to set `server.hmr: false` (matching the disabled-HMR AI Studio runtime) and expanded `server.watch.ignored` across non-app directories (`cypress`, `.storybook`, `.aistudio`, `.github`, `docker`, `supabase`, `drizzle`, `playwright-report`, `test-results`, `gh-pages-staging`, `node_modules/.vite`) to eliminate cold-start watcher/WebSocket pressure during pre-warming.
+  - Replaced explicit `any` catch parameter in `src/components/WebDemoUrlsInput.tsx` with `err: unknown` (`err instanceof Error ? err.message : String(err)`).
+  - Bumped and synced single-source version `v2.1.152` (`code 20252`) across `package.json` and `android-shell/app/build.gradle.kts`, and restarted the dev server cleanly.
+- **Verification**:
+  - `restart_dev_server` — PASS
+  - `npm run test:dev-server-prewarming-hotfix` — PASS
+  - `npm run test:dev-server-stability` — PASS
+  - `npm run test:client-pretransform-health` — PASS
+  - `npm run test:vite-reload-modules` — PASS
+  - `npm run test:skip-empty-tts-pauses` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.152`, code `20252`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/components/WebDemoUrlsInput.tsx vite.config.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+
+### Task 483: Fix Language Goals Sub-Section Titles Fit on Small Screens (Android, `v2.1.153`) (`src/components/LearningGoalAccordion.tsx`, `src/components/LearningGoalAccordion.stories.tsx`, `src/routes/index.tsx`, `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`, `scripts/verify-learning-goals-mobile-titles-fit.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Updated `src/components/LearningGoalAccordion.tsx` `<summary>` layout to wrap badges and auto-fold countdown timers onto a subtle second row on small mobile screens (`< sm`), freeing full row width for wrapped sub-section titles (`whitespace-normal break-words sm:truncate`, `data-testid="learning-goal-title-${id}"`) with the pin button cleanly anchored at top-right (`order-2 sm:order-3 ml-auto sm:ml-0`), while preserving the compact single-row header layout on desktop (`sm+`).
+  - Bounded long un-truncated badges (especially `"Blacklisted (Skip sentence, allow word)"`, approved targets list, and default source badge) with `max-w-full truncate` and added `min-w-0 max-w-full` container guards identically across Advanced Mode (`src/routes/index.tsx`) and Beginner Mode (`src/components/beginner/tabs/BeginnerPreferencesTab.tsx`).
+  - Added `MobileNarrowLongTitleAndBadge` story to `src/components/LearningGoalAccordion.stories.tsx` and dedicated Playwright suite `scripts/verify-learning-goals-mobile-titles-fit.ts` (`test:learning-goals-mobile-titles-fit`).
+  - Bumped and synced single-source version `v2.1.153` (`code 20253`) across `package.json` and `android-shell/app/build.gradle.kts`.
+- **Verification**:
+  - `npm run test:learning-goals-mobile-titles-fit` — PASS (`360x800` & `390x844` Android portrait Advanced 9/9 & Beginner 6/6 sub-sections, plus `1280x800` desktop single-row check)
+  - `npm run test:android-portrait-elements-visible` — PASS
+  - `npm run test:learning-goals-accordions` — PASS
+  - `npm run test:language-goals-importance-order` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.153`, code `20253`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/components/LearningGoalAccordion.tsx src/components/LearningGoalAccordion.stories.tsx src/components/beginner/tabs/BeginnerPreferencesTab.tsx src/routes/index.tsx scripts/verify-learning-goals-mobile-titles-fit.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)

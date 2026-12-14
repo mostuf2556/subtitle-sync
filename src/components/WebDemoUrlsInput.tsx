@@ -262,11 +262,11 @@ export function WebDemoUrlsInput({
             { url: entry.url, lang: entry.lang },
           );
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         failedLangs.push(entry.lang);
         emitSubtitleFetchLog(
           "error",
-          `[Quick Loader] Error fetching '${entry.lang}': ${err?.message || String(err)}`,
+          `[Quick Loader] Error fetching '${entry.lang}': ${err instanceof Error ? err.message : String(err)}`,
           entry.url,
           { url: entry.url, lang: entry.lang },
         );

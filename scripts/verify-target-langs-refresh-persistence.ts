@@ -68,7 +68,9 @@ async function runUrlSyncUnitChecks() {
 }
 
 function runStaticPersistenceChecks() {
-  console.log("\n[Test 2] Static persistence & non-clobbering contracts in src/routes/index.tsx...");
+  console.log(
+    "\n[Test 2] Static persistence & non-clobbering contracts in src/routes/index.tsx...",
+  );
   const indexSrc = fs.readFileSync(path.join(process.cwd(), "src/routes/index.tsx"), "utf8");
 
   assert.ok(
@@ -220,10 +222,24 @@ async function runLiveWebRefreshE2E() {
     await page3.evaluate(() => localStorage.clear());
     await page3.reload({ waitUntil: "networkidle" });
 
+    const quickLoaderBtn = page3.getByTestId("quick-loader-button header-quick-loader-button");
+    if ((await quickLoaderBtn.count()) > 0) {
+      const drawerToggleVisible = await page3
+        .locator('[data-testid="toggle-web-demo-subtitles-drawer"]')
+        .isVisible()
+        .catch(() => false);
+      if (!drawerToggleVisible) {
+        await quickLoaderBtn.click();
+        await page3.waitForTimeout(250);
+      }
+    }
     await page3.locator('[data-testid="toggle-web-demo-subtitles-drawer"]').click();
     await page3.locator("text=Load Sample Fixtures").click();
     await page3.locator('[data-testid="fetch-web-demo-subtitles-button"]').click();
-    await page3.locator('[data-testid="web-demo-status-banner"]').waitFor({ state: "visible" });
+    await page3
+      .locator('[data-testid="web-demo-status-banner"]', { hasText: "Successfully loaded" })
+      .first()
+      .waitFor({ state: "visible" });
     await page3.waitForTimeout(400);
 
     await page3.reload({ waitUntil: "networkidle" });

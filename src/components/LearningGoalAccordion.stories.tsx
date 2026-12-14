@@ -58,9 +58,56 @@ export const PinnedStaysOpen: Story = {
     defaultOpen: true,
     autoTimeout: false,
     children: (
-      <div className="p-2 bg-muted/40 rounded text-xs">
-        Pinned open: will not auto-fold.
-      </div>
+      <div className="p-2 bg-muted/40 rounded text-xs">Pinned open: will not auto-fold.</div>
     ),
   },
+};
+
+export const MobileNarrowLongTitleAndBadge: Story = {
+  render: () => (
+    <div className="w-[300px] space-y-2 border border-dashed border-border p-2 rounded-lg bg-background">
+      <LearningGoalAccordion
+        id="mobile-approved"
+        title="1. Language Targets & Approved Languages (3)"
+        icon={<BookOpen className="h-3.5 w-3.5" />}
+        badge={
+          <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-44 block">
+            en, es, he, ar, fr
+          </span>
+        }
+        defaultOpen={false}
+        autoTimeout={false}
+      >
+        <div className="p-2 bg-muted/40 rounded text-xs">Language targets content.</div>
+      </LearningGoalAccordion>
+      <LearningGoalAccordion
+        id="mobile-blacklist"
+        title="2. Blacklisted Languages (1)"
+        icon={<Sliders className="h-3.5 w-3.5" />}
+        badge={
+          <span className="text-[10px] text-muted-foreground font-mono truncate max-w-full block">
+            en (Skip sentence, allow word)
+          </span>
+        }
+        defaultOpen={false}
+        autoTimeout={false}
+      >
+        <div className="p-2 bg-muted/40 rounded text-xs">Blacklist content.</div>
+      </LearningGoalAccordion>
+      <LearningGoalAccordion
+        id="mobile-default"
+        title="4. Default Language (Translation Source)"
+        icon={<Globe className="h-3.5 w-3.5" />}
+        badge={
+          <span className="text-[10px] bg-primary/10 text-primary font-medium px-2 py-0.5 rounded-full truncate max-w-full inline-block">
+            EN • Synced
+          </span>
+        }
+        defaultOpen={true}
+        autoTimeout={true}
+      >
+        <div className="p-2 bg-muted/40 rounded text-xs">Default source content.</div>
+      </LearningGoalAccordion>
+    </div>
+  ),
 };
