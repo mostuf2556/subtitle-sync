@@ -12626,3 +12626,56 @@
   - `compile_applet` (`npm run build`) — PASS
   - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
 
+
+### Sub-task 482.1 (Prompt 244): Pre-Calculate Speakability & Skip Empty TTS Video Pauses (`src/utils/ttsEligibilityPrecheck.ts`, `src/routes/index.tsx`)
+- **Changes**:
+  - Created `src/utils/ttsEligibilityPrecheck.ts` with pure pre-calculation & lazy-pause helpers: `hasSpeakableTtsText`, `canResolveWordModeTts`, `hasUsableTtsEngineForLanguage`, `isRowLanguageSpeakableForTts`, and `prepareRowSpeechPlan` (pre-resolves Word-mode translations & filters empty/sound-cue utterances before pausing).
+  - Updated `src/routes/index.tsx`:
+    - Updated `getEligibleLangs` (including its fallback path) to filter out languages whose row text is empty/non-speakable (`[Music]`, `...`, `>>`), unresolvable in Word mode, or lacking a usable TTS engine.
+    - Added `preparePlayableLangsBeforePause` and wired it into `triggerImmediateCurrentRowTtsRef` and both `tts-first` and `video-first` playback branches BEFORE calling `p.pauseVideo()`.
+    - Guarded `speakRow` against non-speakable Sentence-mode text and reused pre-computed Word-mode utterances (`preparedPlan`) so empty/non-speakable rows never pause playback.
+- **Verification**:
+  - `npx tsc --noEmit` — PASS
+  - `npm run test:tts-target-language-fallback` — PASS
+  - `npm run test:tts-playback-coordination` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:learning-goals-word-pronounce-before-translation` — PASS
+
+### Sub-task 482.2 (Prompt 244): Verify Empty-TTS Pause Skip & Bump Version (`v2.1.151`) (`scripts/verify-skip-empty-tts-pauses.ts`, `package.json`, `android-shell/app/build.gradle.kts`, `docs/files.md`)
+- **Changes**:
+  - Added and registered `scripts/verify-skip-empty-tts-pauses.ts` (`npm run test:skip-empty-tts-pauses`) covering unit tests (`hasSpeakableTtsText`, `canResolveWordModeTts`, `hasUsableTtsEngineForLanguage`, `isRowLanguageSpeakableForTts`, `prepareRowSpeechPlan`), static contracts in `src/routes/index.tsx`, and live Chromium Playwright E2E verifying 0 `pauseVideo()` / `speak()` calls on `[Music]` / `...` rows and 1 normal pause + TTS playback on speakable rows.
+  - Bumped and synced single-source version `v2.1.151` (`code 20251`) across `package.json` and `android-shell/app/build.gradle.kts`.
+  - Registered `src/utils/ttsEligibilityPrecheck.ts` and `scripts/verify-skip-empty-tts-pauses.ts` in `docs/files.md`.
+- **Verification**:
+  - `npm run test:skip-empty-tts-pauses` — PASS (unit tests, static contracts, and live Chromium E2E)
+  - `npm run test:word-translation-language-override` — PASS
+  - `npm run test:default-native-tts-cold-start` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.151`, code `20251`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/utils/ttsEligibilityPrecheck.ts scripts/verify-skip-empty-tts-pauses.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+
+### Hotfix: Dev Server Pre-Warming Failure & App Errors (`v2.1.152`) (`vite.config.ts`, `src/components/WebDemoUrlsInput.tsx`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Updated `vite.config.ts` to set `server.hmr: false` (matching the disabled-HMR AI Studio runtime) and expanded `server.watch.ignored` across non-app directories (`cypress`, `.storybook`, `.aistudio`, `.github`, `docker`, `supabase`, `drizzle`, `playwright-report`, `test-results`, `gh-pages-staging`, `node_modules/.vite`) to eliminate cold-start watcher/WebSocket pressure during pre-warming.
+  - Replaced explicit `any` catch parameter in `src/components/WebDemoUrlsInput.tsx` with `err: unknown` (`err instanceof Error ? err.message : String(err)`).
+  - Bumped and synced single-source version `v2.1.152` (`code 20252`) across `package.json` and `android-shell/app/build.gradle.kts`, and restarted the dev server cleanly.
+- **Verification**:
+  - `restart_dev_server` — PASS
+  - `npm run test:dev-server-prewarming-hotfix` — PASS
+  - `npm run test:dev-server-stability` — PASS
+  - `npm run test:client-pretransform-health` — PASS
+  - `npm run test:vite-reload-modules` — PASS
+  - `npm run test:skip-empty-tts-pauses` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS (69 Markdown files)
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.152`, code `20252`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/components/WebDemoUrlsInput.tsx vite.config.ts` — PASS (0 errors)
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)

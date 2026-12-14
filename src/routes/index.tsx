@@ -82,6 +82,12 @@ import {
   shouldAbortQueuedSectionResume,
   type PendingSeekTarget,
 } from "@/lib/playback-seek-coordinator";
+import {
+  hasSpeakableTtsText,
+  isRowLanguageSpeakableForTts,
+  prepareRowSpeechPlan,
+  type PreparedRowSpeechPlan,
+} from "@/utils/ttsEligibilityPrecheck";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
@@ -8365,6 +8371,21 @@ function Index() {
       const targetRow = rowIdx >= 0 ? rows[rowIdx] : undefined;
       if (!targetRow || playedTtsRecords.current.has(getPlaybackSectionId(targetRow))) return [];
       const baseText = st.current.rows[rowIdx]?.texts[st.current.baseLanguage] ?? "";
+      const subtitlesSourceLang = currentBaseLanguage || "en";
+      const effectiveWordBaseLang = resolveEffectiveWordTranslationLanguage(
+        subtitlesSourceLang,
+        st.current.wordTranslationLanguage,
+      );
+      const useAltTts = typeof window !== "undefined" && getUseAlternativeTts();
+      const fallbackOrder =
+        typeof window !== "undefined" ? getTtsFallbackOrder() : DEFAULT_TTS_FALLBACK_ORDER;
+      const canFallbackToTts3 = useAltTts || fallbackOrder !== "native_only";
+      const hasAndroidBridge =
+        typeof window !== "undefined" && Boolean(window.AndroidNativeShell?.speak);
+      const hasWebSpeech =
+        typeof window !== "undefined" &&
+        "speechSynthesis" in window &&
+        Boolean(window.speechSynthesis);
       const hasSpeakableSelection = hasSpeakableTtsSelection(
         orderedLangs.map((language) => language.code),
         spoken,
@@ -8384,6 +8405,20 @@ function Index() {
           skipIncompleteRef.current,
         );
         if (langSkipIncomplete && !isCompleteSentence(baseText)) return false;
+        if (
+          !isRowLanguageSpeakableForTts({
+            targetSentence: targetRow.texts?.[l.code],
+            baseSentence: targetRow.texts?.[effectiveWordBaseLang],
+            fallbackBaseSentence: targetRow.texts?.[subtitlesSourceLang],
+            isZeroKnowledge: getZeroKnowledgeInLang(l.code),
+            isAudioTrackMode,
+            canFallbackToTts3,
+            hasAndroidBridge,
+            hasWebSpeech,
+          })
+        ) {
+          return false;
+        }
 
         return (
           !isLanguageTtsBlacklisted(l.code, currentTtsBlacklist) &&
@@ -8412,12 +8447,22 @@ function Index() {
       }
       // In beginner mode or default playback, use the first available target subtitle when none are selected.
       if (eligibleLanguages.length === 0 && !hasSpeakableSelection && orderedLangs.length > 0) {
+        const isCandidateFallbackSpeakable = (l: (typeof orderedLangs)[number]) =>
+          !isLanguageTtsBlacklisted(l.code, currentTtsBlacklist) &&
+          isRowLanguageSpeakableForTts({
+            targetSentence: targetRow.texts?.[l.code],
+            baseSentence: targetRow.texts?.[effectiveWordBaseLang],
+            fallbackBaseSentence: targetRow.texts?.[subtitlesSourceLang],
+            isZeroKnowledge: getZeroKnowledgeInLang(l.code),
+            isAudioTrackMode,
+            canFallbackToTts3,
+            hasAndroidBridge,
+            hasWebSpeech,
+          });
         const fallbackLang =
           orderedLangs.find(
-            (l) =>
-              l.code !== currentBaseLanguage &&
-              !isLanguageTtsBlacklisted(l.code, currentTtsBlacklist),
-          ) || orderedLangs.find((l) => !isLanguageTtsBlacklisted(l.code, currentTtsBlacklist));
+            (l) => l.code !== currentBaseLanguage && isCandidateFallbackSpeakable(l),
+          ) || orderedLangs.find((l) => isCandidateFallbackSpeakable(l));
         if (
           fallbackLang &&
           isSubtitleInstanceEligibleForTTS(
@@ -8504,7 +8549,12 @@ function Index() {
       }
     };
 
-    const speakRow = async (rowIdx: number, requestedOrder: SectionOrder, runEpoch: number) => {
+    const speakRow = async (
+      rowIdx: number,
+      requestedOrder: SectionOrder,
+      runEpoch: number,
+      preparedPlan?: PreparedRowSpeechPlan<(typeof st.current.orderedLangs)[number]>,
+    ) => {
       const {
         rows,
         spoken,
@@ -8522,7 +8572,9 @@ function Index() {
       const p = player.current || multiVideoPlayerRegistry.get("primary");
       const targetRow = rowIdx >= 0 ? rows[rowIdx] : undefined;
       if (!targetRow || playedTtsRecords.current.has(getPlaybackSectionId(targetRow))) return;
-      const langs = getEligibleLangs(rowIdx, requestedOrder);
+      const langs = preparedPlan
+        ? preparedPlan.playableLangs
+        : getEligibleLangs(rowIdx, requestedOrder);
       if (langs.length === 0) return;
       // On active TTS service usage, prefetch up to X=7 upcoming eligible sentences on demand
       if (!isAudioTrackMode && isTtsServiceActivelyUsed()) {
@@ -8597,54 +8649,68 @@ function Index() {
               const rawText = rows[rowIdx]?.texts[l.code] ?? "";
               const isZeroKnowledge = getZeroKnowledgeInLang(l.code);
               if (isZeroKnowledge) {
-                const strategy = getPickWordStrategy(l.code);
+                const preResolved = preparedPlan?.wordEntriesByLang.get(l.code);
+                const strategy = preResolved?.strategy ?? getPickWordStrategy(l.code);
                 const subtitlesSourceLang = currentBaseLanguage || "en";
-                const effectiveBaseLang = resolveEffectiveWordTranslationLanguage(
-                  subtitlesSourceLang,
-                  currentWordTranslationLanguage,
-                );
-                const baseSentenceText = rows[rowIdx]?.texts?.[effectiveBaseLang] ?? "";
-                const fallbackSourceSentenceText = rows[rowIdx]?.texts?.[subtitlesSourceLang] ?? "";
-                let prepickedBaseWord = rowPickedBaseWordsByStrategy.get(strategy);
-                if (!prepickedBaseWord && baseSentenceText.trim().length > 0) {
-                  prepickedBaseWord = pickWordFromSentence(baseSentenceText, strategy);
-                  if (prepickedBaseWord) {
-                    rowPickedBaseWordsByStrategy.set(strategy, prepickedBaseWord);
-                  }
-                }
-                let prepickedFallbackWord = rowPickedFallbackWordsByStrategy.get(strategy);
-                if (
-                  !prepickedBaseWord &&
-                  !prepickedFallbackWord &&
-                  fallbackSourceSentenceText.trim().length > 0 &&
-                  subtitlesSourceLang.toLowerCase() !== effectiveBaseLang.toLowerCase()
-                ) {
-                  prepickedFallbackWord = pickWordFromSentence(
-                    fallbackSourceSentenceText,
-                    strategy,
+                const effectiveBaseLang =
+                  preResolved?.effectiveBaseLang ??
+                  resolveEffectiveWordTranslationLanguage(
+                    subtitlesSourceLang,
+                    currentWordTranslationLanguage,
                   );
-                  if (prepickedFallbackWord) {
-                    rowPickedFallbackWordsByStrategy.set(strategy, prepickedFallbackWord);
+                const baseSentenceText =
+                  preResolved?.baseSentenceText ?? rows[rowIdx]?.texts?.[effectiveBaseLang] ?? "";
+                const fallbackSourceSentenceText =
+                  preResolved?.fallbackSourceSentenceText ??
+                  rows[rowIdx]?.texts?.[subtitlesSourceLang] ??
+                  "";
+                let resolvedPair = preResolved?.resolvedPair;
+                let utterances = preResolved?.utterances;
+                let nextLastSpokenSourceWord = preResolved?.nextLastSpokenSourceWord ?? null;
+                if (!resolvedPair || !utterances) {
+                  let prepickedBaseWord = rowPickedBaseWordsByStrategy.get(strategy);
+                  if (!prepickedBaseWord && baseSentenceText.trim().length > 0) {
+                    prepickedBaseWord = pickWordFromSentence(baseSentenceText, strategy);
+                    if (prepickedBaseWord) {
+                      rowPickedBaseWordsByStrategy.set(strategy, prepickedBaseWord);
+                    }
                   }
-                }
-                const resolvedPair = await resolveZeroKnowledgeWordTranslation({
-                  baseSentence: baseSentenceText,
-                  targetSentence: rawText,
-                  baseLang: effectiveBaseLang,
-                  targetLang: l.code,
-                  strategy,
-                  prepickedBaseWord,
-                  fallbackBaseSentence: fallbackSourceSentenceText,
-                  fallbackBaseLang: subtitlesSourceLang,
-                  prepickedFallbackWord,
-                  translateFn: getWordTranslation,
-                });
-                if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
+                  let prepickedFallbackWord = rowPickedFallbackWordsByStrategy.get(strategy);
+                  if (
+                    !prepickedBaseWord &&
+                    !prepickedFallbackWord &&
+                    fallbackSourceSentenceText.trim().length > 0 &&
+                    subtitlesSourceLang.toLowerCase() !== effectiveBaseLang.toLowerCase()
+                  ) {
+                    prepickedFallbackWord = pickWordFromSentence(
+                      fallbackSourceSentenceText,
+                      strategy,
+                    );
+                    if (prepickedFallbackWord) {
+                      rowPickedFallbackWordsByStrategy.set(strategy, prepickedFallbackWord);
+                    }
+                  }
+                  resolvedPair = await resolveZeroKnowledgeWordTranslation({
+                    baseSentence: baseSentenceText,
+                    targetSentence: rawText,
+                    baseLang: effectiveBaseLang,
+                    targetLang: l.code,
+                    strategy,
+                    prepickedBaseWord,
+                    fallbackBaseSentence: fallbackSourceSentenceText,
+                    fallbackBaseLang: subtitlesSourceLang,
+                    prepickedFallbackWord,
+                    translateFn: getWordTranslation,
+                  });
+                  if (!busy.current || playbackSeekEpochRef.current !== runEpoch) break;
 
-                const { utterances, nextLastSpokenSourceWord } = buildWordTranslationUtterances(
-                  resolvedPair,
-                  lastSpokenWordSource,
-                );
+                  const built = buildWordTranslationUtterances(resolvedPair, lastSpokenWordSource);
+                  utterances = built.utterances;
+                  nextLastSpokenSourceWord = built.nextLastSpokenSourceWord;
+                }
+                if (utterances.length === 0) {
+                  continue;
+                }
                 const sourceUtterance = utterances.find((u) => u.role === "source_word");
                 const translationUtterance = utterances.find((u) => u.role === "translation");
                 const pickedWord = resolvedPair.sourceWord || resolvedPair.translatedWord;
@@ -8750,6 +8816,9 @@ function Index() {
                   lastSpokenWordSource = nextLastSpokenSourceWord;
                 }
               } else {
+                if (!hasSpeakableTtsText(rawText)) {
+                  continue;
+                }
                 lastSpokenWordSource = null;
                 recordTtsPlayHistory({
                   videoId,
@@ -8889,6 +8958,41 @@ function Index() {
       playKickTimersRef.current.push(resumeKick1, resumeKick2);
     };
 
+    const preparePlayableLangsBeforePause = async (
+      rowIdx: number,
+      candidateLangs: (typeof st.current.orderedLangs)[number][],
+      runEpoch: number,
+    ): Promise<PreparedRowSpeechPlan<(typeof st.current.orderedLangs)[number]> | null> => {
+      if (candidateLangs.length === 0) return null;
+      const rowObj = st.current.rows[rowIdx];
+      if (!rowObj) return null;
+      const needsAsyncWordResolution =
+        !st.current.audioTrackMode && candidateLangs.some((l) => getZeroKnowledgeInLang(l.code));
+      if (!needsAsyncWordResolution) {
+        return {
+          hasPlayableOutput: true,
+          playableLangs: candidateLangs,
+          wordEntriesByLang: new Map(),
+        };
+      }
+      return prepareRowSpeechPlan({
+        langs: candidateLangs,
+        rowTexts: rowObj.texts,
+        subtitlesSourceLang: st.current.baseLanguage || "en",
+        wordTranslationLanguage: st.current.wordTranslationLanguage,
+        isAudioTrackMode: st.current.audioTrackMode,
+        isZeroKnowledgeLang: (code) => getZeroKnowledgeInLang(code),
+        getStrategy: (code) => getPickWordStrategy(code),
+        resolveEffectiveBaseLang: resolveEffectiveWordTranslationLanguage,
+        isCancelled: () =>
+          !busy.current ||
+          playbackSeekEpochRef.current !== runEpoch ||
+          !st.current.isTtsPlayEnabled ||
+          st.current.isSetupPaused ||
+          userExplicitlyPausedRef.current,
+      });
+    };
+
     triggerImmediateCurrentRowTtsRef.current = async (preferredRowIdx?: number) => {
       const p = player.current || multiVideoPlayerRegistry.get("primary");
       if (!st.current.isTtsPlayEnabled || !st.current.pauseMode || st.current.isSetupPaused) return;
@@ -8919,19 +9023,48 @@ function Index() {
 
       const ttsFirstLangs = getEligibleLangs(targetIdx, "tts-first");
       const videoFirstLangs = getEligibleLangs(targetIdx, "video-first");
-      const allEligible = [...ttsFirstLangs, ...videoFirstLangs];
-      if (allEligible.length === 0) return;
+      if (ttsFirstLangs.length === 0 && videoFirstLangs.length === 0) return;
 
       const wasVideoPlaying = p?.getPlayerState?.() === 1 || isVideoPlayingRef.current;
       const runEpoch = playbackSeekEpochRef.current;
       handledTtsFirstSections.current.add(sectionId);
       handledVideoFirstSections.current.add(sectionId);
       busy.current = true;
+      const preparedTtsFirst = await preparePlayableLangsBeforePause(
+        targetIdx,
+        ttsFirstLangs,
+        runEpoch,
+      );
+      const preparedVideoFirst = await preparePlayableLangsBeforePause(
+        targetIdx,
+        videoFirstLangs,
+        runEpoch,
+      );
+      const allPlayable = [
+        ...(preparedTtsFirst?.playableLangs ?? []),
+        ...(preparedVideoFirst?.playableLangs ?? []),
+      ];
+      if (
+        allPlayable.length === 0 ||
+        !busy.current ||
+        playbackSeekEpochRef.current !== runEpoch ||
+        !st.current.isTtsPlayEnabled ||
+        st.current.isSetupPaused ||
+        userExplicitlyPausedRef.current
+      ) {
+        if (playbackSeekEpochRef.current === runEpoch) {
+          busy.current = false;
+          isPausedForTtsRef.current = false;
+          setPauseReason(null);
+        }
+        return;
+      }
+
       isPausedForTtsRef.current = true;
       programmaticPauseTimestampRef.current = Date.now();
       setActive(targetIdx);
       lastRow.current = targetIdx;
-      const langLabels = allEligible.map((l) => l.name || l.code).join(", ");
+      const langLabels = allPlayable.map((l) => l.name || l.code).join(", ");
       setPauseReason(`Speaking translation (${langLabels})`);
       if (wasVideoPlaying) {
         try {
@@ -8941,17 +9074,17 @@ function Index() {
         }
       }
       try {
-        if (ttsFirstLangs.length > 0) {
-          await speakRow(targetIdx, "tts-first", runEpoch);
+        if (preparedTtsFirst?.hasPlayableOutput) {
+          await speakRow(targetIdx, "tts-first", runEpoch, preparedTtsFirst);
         }
         if (
-          videoFirstLangs.length > 0 &&
+          preparedVideoFirst?.hasPlayableOutput &&
           busy.current &&
           playbackSeekEpochRef.current === runEpoch &&
           st.current.isTtsPlayEnabled &&
           !st.current.isSetupPaused
         ) {
-          await speakRow(targetIdx, "video-first", runEpoch);
+          await speakRow(targetIdx, "video-first", runEpoch, preparedVideoFirst);
         }
       } catch (err) {
         console.warn("[TTS] Error during immediate TTS-Play speech:", err);
@@ -9177,57 +9310,80 @@ function Index() {
             const runEpoch = playbackSeekEpochRef.current;
             handledTtsFirstSections.current.add(sectionId);
             busy.current = true;
-            isPausedForTtsRef.current = true;
-            programmaticPauseTimestampRef.current = Date.now();
-            const langLabels = eligibleLangs.map((l) => l.name || l.code).join(", ");
-            setPauseReason(`Waiting for speech synthesis (${langLabels}) before playing`);
-            try {
-              p.pauseVideo();
-            } catch {
-              // ignore
-            }
-            try {
-              await speakRow(idx, "tts-first", runEpoch);
-            } catch (err) {
-              console.warn("[TTS] Error during tts-first speech:", err);
-            }
-            const wasCancelled = !busy.current || playbackSeekEpochRef.current !== runEpoch;
-            if (playbackSeekEpochRef.current === runEpoch) {
-              setPauseReason(null);
-              busy.current = false;
-              isPausedForTtsRef.current = false;
-            }
+            const preparedPlan = await preparePlayableLangsBeforePause(
+              idx,
+              eligibleLangs,
+              runEpoch,
+            );
             if (
-              shouldAbortQueuedSectionResume({
-                runEpoch,
-                currentEpoch: playbackSeekEpochRef.current,
-                wasCancelled,
-                isSetupPaused: st.current.isSetupPaused,
-                userExplicitlyPaused: userExplicitlyPausedRef.current,
-              })
+              playbackSeekEpochRef.current !== runEpoch ||
+              st.current.isSetupPaused ||
+              userExplicitlyPausedRef.current
             ) {
-              if (wasCancelled || st.current.isSetupPaused || userExplicitlyPausedRef.current)
-                return;
-            }
-            const livePlayerSec = p.getCurrentTime?.();
-            if (
-              typeof livePlayerSec === "number" &&
-              Number.isFinite(livePlayerSec) &&
-              !isAwaitingPendingSeek(livePlayerSec, pendingSeekTargetRef.current, Date.now()) &&
-              Math.abs(livePlayerSec * 1000 - lastMs.current) > 1500
-            ) {
-              const liveMs = livePlayerSec * 1000;
-              const liveIdx = findRowIndexAtTimeMs(rows, liveMs);
-              lastMs.current = liveMs;
-              lastRow.current = liveIdx;
-              setActive(liveIdx);
-              setPlaybackCurrentTime(livePlayerSec);
-              safelyResumePrimaryVideo();
+              if (playbackSeekEpochRef.current === runEpoch) {
+                busy.current = false;
+                isPausedForTtsRef.current = false;
+                setPauseReason(null);
+              }
               return;
             }
-            const targetSec = (rows[idx]?.start ?? 0) / 1000;
-            lastMs.current = targetSec * 1000;
-            safelyResumePrimaryVideo(targetSec);
+            if (!preparedPlan?.hasPlayableOutput || !busy.current || !st.current.isTtsPlayEnabled) {
+              busy.current = false;
+              isPausedForTtsRef.current = false;
+              setPauseReason(null);
+            } else {
+              isPausedForTtsRef.current = true;
+              programmaticPauseTimestampRef.current = Date.now();
+              const langLabels = preparedPlan.playableLangs.map((l) => l.name || l.code).join(", ");
+              setPauseReason(`Waiting for speech synthesis (${langLabels}) before playing`);
+              try {
+                p.pauseVideo();
+              } catch {
+                // ignore
+              }
+              try {
+                await speakRow(idx, "tts-first", runEpoch, preparedPlan);
+              } catch (err) {
+                console.warn("[TTS] Error during tts-first speech:", err);
+              }
+              const wasCancelled = !busy.current || playbackSeekEpochRef.current !== runEpoch;
+              if (playbackSeekEpochRef.current === runEpoch) {
+                setPauseReason(null);
+                busy.current = false;
+                isPausedForTtsRef.current = false;
+              }
+              if (
+                shouldAbortQueuedSectionResume({
+                  runEpoch,
+                  currentEpoch: playbackSeekEpochRef.current,
+                  wasCancelled,
+                  isSetupPaused: st.current.isSetupPaused,
+                  userExplicitlyPaused: userExplicitlyPausedRef.current,
+                })
+              ) {
+                if (wasCancelled || st.current.isSetupPaused || userExplicitlyPausedRef.current)
+                  return;
+              }
+              const livePlayerSec = p.getCurrentTime?.();
+              if (
+                typeof livePlayerSec === "number" &&
+                Number.isFinite(livePlayerSec) &&
+                !isAwaitingPendingSeek(livePlayerSec, pendingSeekTargetRef.current, Date.now()) &&
+                Math.abs(livePlayerSec * 1000 - lastMs.current) > 1500
+              ) {
+                const liveMs = livePlayerSec * 1000;
+                const liveIdx = findRowIndexAtTimeMs(rows, liveMs);
+                lastMs.current = liveMs;
+                lastRow.current = liveIdx;
+                setActive(liveIdx);
+                setPlaybackCurrentTime(livePlayerSec);
+                safelyResumePrimaryVideo();
+                return;
+              }
+              const targetSec = (rows[idx]?.start ?? 0) / 1000;
+              lastMs.current = targetSec * 1000;
+              safelyResumePrimaryVideo(targetSec);
+            }
           }
         }
 
@@ -9253,9 +9409,29 @@ function Index() {
             const runEpoch = playbackSeekEpochRef.current;
             handledVideoFirstSections.current.add(candidateSectionId);
             busy.current = true;
+            const preparedPlan = await preparePlayableLangsBeforePause(
+              candidateRow,
+              eligibleLangs,
+              runEpoch,
+            );
+            if (
+              !preparedPlan?.hasPlayableOutput ||
+              !busy.current ||
+              playbackSeekEpochRef.current !== runEpoch ||
+              !st.current.isTtsPlayEnabled ||
+              st.current.isSetupPaused ||
+              userExplicitlyPausedRef.current
+            ) {
+              if (playbackSeekEpochRef.current === runEpoch) {
+                busy.current = false;
+                isPausedForTtsRef.current = false;
+                setPauseReason(null);
+              }
+              return;
+            }
             isPausedForTtsRef.current = true;
             programmaticPauseTimestampRef.current = Date.now();
-            const langLabels = eligibleLangs.map((l) => l.name || l.code).join(", ");
+            const langLabels = preparedPlan.playableLangs.map((l) => l.name || l.code).join(", ");
             setPauseReason(`Section complete: speaking translation (${langLabels})`);
             try {
               p.pauseVideo();
@@ -9263,7 +9439,7 @@ function Index() {
               // ignore
             }
             try {
-              await speakRow(candidateRow, "video-first", runEpoch);
+              await speakRow(candidateRow, "video-first", runEpoch, preparedPlan);
             } catch (err) {
               console.warn("[TTS] Error during video-first speech:", err);
             }
