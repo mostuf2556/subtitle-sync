@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-Fix the errors in the app
+u can support all options mantioned to make viewing the logs easy to grasp
 ```
 
 
