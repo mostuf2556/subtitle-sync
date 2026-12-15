@@ -186,11 +186,7 @@ export function estimateWordDurationMs(word: string, rate: number): number {
     .replace(/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/g, "")
     .replace(/[.,!?;:"'()[\]{}…—–-]/g, "");
   const effectiveChars = Math.max(2, cleanNonCjk.length + cjkCount * 2.6);
-  const punctPauseMs = /[.!?…。！？]$/.test(word)
-    ? 220
-    : /[,;:、，—–-]$/.test(word)
-      ? 120
-      : 0;
+  const punctPauseMs = /[.!?…。！？]$/.test(word) ? 220 : /[,;:、，—–-]$/.test(word) ? 120 : 0;
   const rawMs = (effectiveChars * 62 + 85 + punctPauseMs) / normalizedRate;
   return Math.max(95, Math.min(2400, Math.round(rawMs)));
 }
