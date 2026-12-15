@@ -12734,3 +12734,23 @@
   - `./node_modules/.bin/tsc --noEmit` — PASS
   - `./node_modules/.bin/eslint src/utils/ttsSpeechProgress.ts src/components/HighlightedSubtitle.tsx src/components/SubtitleRow.tsx src/lib/alternative-tts.ts src/routes/index.tsx scripts/verify-native-tts-sync-highlight.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
 
+### Hotfix: Dev Server Pre-Warming Failure & Lint/Prettier Errors (`v2.1.156`) (`vite.config.ts`, `src/routes/index.tsx`, `src/utils/ttsSpeechProgress.ts`, `scripts/verify-native-tts-sync-highlight.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Fixed the `lint_applet` (`eslint src/lib src/routes`) Prettier error at `src/routes/index.tsx:918`, formatted `estimateWordDurationMs` in `src/utils/ttsSpeechProgress.ts`, and formatted `scripts/verify-native-tts-sync-highlight.ts` with zero ESLint/Prettier errors.
+  - Hardened `vite.config.ts` by pre-including runtime UI dependencies (`clsx`, `tailwind-merge`, `class-variance-authority`, `@radix-ui/react-dialog`, `@radix-ui/react-slider`, `@radix-ui/react-slot`, `@radix-ui/react-switch`) in `optimizeDeps.include` and expanding `server.watch.ignored` (`public/assets`, `public/fixtures`, `public/android`, `public/api-docs`, root markdown/tracking files, `bun.lock`) to prevent cold-start dependency re-discovery and watcher churn during pre-warming.
+  - Bumped and synced single-source version `v2.1.156` (`code 20256`) across `package.json` and `android-shell/app/build.gradle.kts`, and restarted the dev server cleanly.
+- **Verification**:
+  - `npm run test:dev-server-prewarming-hotfix` — PASS
+  - `npm run test:dev-server-stability` — PASS
+  - `npm run test:client-pretransform-health` — PASS
+  - `npm run test:vite-reload-modules` — PASS
+  - `npm run test:native-tts-sync-highlight` — PASS
+  - `npm run test:agents-all` — PASS
+  - `npm run test:no-duplicate-md` — PASS
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.156`, code `20256`)
+  - `./node_modules/.bin/tsc --noEmit` — PASS
+  - `compile_applet` (`npm run build`) — PASS
+  - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+  - Live Playwright Chromium check on `/` and `/storybook` — PASS (0 `pageerror`, 0 `console.error`, 0 HTTP >= 400 errors)
+

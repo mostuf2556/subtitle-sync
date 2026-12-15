@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-what the reason native tts doesnt highlight the text in sync ? try to fix it
+Fix the errors in the app
 ```
 
 

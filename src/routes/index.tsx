@@ -915,8 +915,7 @@ function executeSingleSpeech(
           row,
           onProgress: safeProgress,
           shouldContinue: () =>
-            !isCancelled() &&
-            (currentJobId === undefined || currentJobId === activeSpeechJobId),
+            !isCancelled() && (currentJobId === undefined || currentJobId === activeSpeechJobId),
         });
 
       const activeVid =

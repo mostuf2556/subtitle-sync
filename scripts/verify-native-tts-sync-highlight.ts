@@ -42,7 +42,10 @@ assert.equal(rtlTokens.length, 3);
 assert.equal(rtlTokens[0].word, "שלום");
 
 const cjkTokens = tokenizeSpeechWords("こんにちは世界です");
-assert.ok(cjkTokens.length >= 2, "Unspaced CJK sentence must segment into multiple highlight chunks");
+assert.ok(
+  cjkTokens.length >= 2,
+  "Unspaced CJK sentence must segment into multiple highlight chunks",
+);
 
 // Boundary range resolution for Android onRangeStart(start, end) and Web Speech onboundary
 const androidWord2 = resolveBoundaryRange(latinSentence, 7, { endIndex: 12 }, latinTokens);
@@ -171,12 +174,15 @@ const altViewSrc = fs.readFileSync(
 const altTtsSrc = fs.readFileSync(path.join(root, "src/lib/alternative-tts.ts"), "utf8");
 
 assert.ok(
-  mainActivitySrc.includes("override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int)") &&
-    mainActivitySrc.includes("window.onNativeTTSBoundary($uidLiteral, $start, $end)"),
+  mainActivitySrc.includes(
+    "override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int)",
+  ) && mainActivitySrc.includes("window.onNativeTTSBoundary($uidLiteral, $start, $end)"),
   "MainActivity.kt must override onRangeStart and forward boundaries to window.onNativeTTSBoundary",
 );
 assert.ok(
-  typesSrc.includes("onNativeTTSBoundary?: (utteranceId: string, charIndex: number, endIndex?: number) => void;"),
+  typesSrc.includes(
+    "onNativeTTSBoundary?: (utteranceId: string, charIndex: number, endIndex?: number) => void;",
+  ),
   "src/types.ts must declare endIndex on window.onNativeTTSBoundary",
 );
 assert.ok(
@@ -190,8 +196,9 @@ assert.ok(
 );
 assert.equal(
   (
-    indexSrc.match(/doesSpeechProgressMatchLang\(\s*speechProgress\.lang,\s*speakingLang,?\s*\)/g) ||
-    []
+    indexSrc.match(
+      /doesSpeechProgressMatchLang\(\s*speechProgress\.lang,\s*speakingLang,?\s*\)/g,
+    ) || []
   ).length,
   2,
   "Both Beginner and Advanced subtitle overlays must use doesSpeechProgressMatchLang",
@@ -203,7 +210,9 @@ assert.ok(
   "SubtitleRow, AlternativeVideoPlayerView, and alternative-tts must propagate boundary & language sync",
 );
 
-console.log("✅ Step 2 PASS: Static Android/Kotlin, types, and Beginner/Advanced parity contracts verified.");
+console.log(
+  "✅ Step 2 PASS: Static Android/Kotlin, types, and Beginner/Advanced parity contracts verified.",
+);
 
 // ---------------------------------------------------------------------------
 // 3. Live Playwright Chromium E2E Tests
@@ -249,7 +258,12 @@ function buildScenarioInitScript(options: {
   omitWebBoundaries?: boolean;
   omitBoundaryEventName?: boolean;
 }) {
-  const { mode, androidBoundaries = false, omitWebBoundaries = false, omitBoundaryEventName = false } = options;
+  const {
+    mode,
+    androidBoundaries = false,
+    omitWebBoundaries = false,
+    omitBoundaryEventName = false,
+  } = options;
   return `(() => {
     if (!window.sessionStorage.getItem("__seeded_once_485")) {
       window.sessionStorage.setItem("__seeded_once_485", "1");
@@ -428,9 +442,7 @@ try {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
     await installCommonRoutes(page);
-    await page.addInitScript(
-      buildScenarioInitScript({ mode: "expert", androidBoundaries: true }),
-    );
+    await page.addInitScript(buildScenarioInitScript({ mode: "expert", androidBoundaries: true }));
     await page.goto(`${APP_URL}/?v=L2Ryrr6txwA&mode=expert&stage=2`, {
       waitUntil: "domcontentloaded",
     });
@@ -440,10 +452,16 @@ try {
     await page.waitForTimeout(450);
 
     const row0Text = (
-      await page.getByTestId("subtitle-cell-0-he").locator("[data-testid='sentence-text-wrapper']").innerText()
+      await page
+        .getByTestId("subtitle-cell-0-he")
+        .locator("[data-testid='sentence-text-wrapper']")
+        .innerText()
     ).trim();
     const row0WordCount = row0Text.split(/\s+/).filter(Boolean).length;
-    assert.ok(row0WordCount >= 2, `Expected multi-word fixture cell in row 0 he, got "${row0Text}"`);
+    assert.ok(
+      row0WordCount >= 2,
+      `Expected multi-word fixture cell in row 0 he, got "${row0Text}"`,
+    );
 
     await installMarkObserver(page, "[data-testid='subtitle-cell-0-he']");
     await page.getByTestId("btn-speak-cell-0-he").click();
@@ -458,9 +476,13 @@ try {
       seenMarks.every((m) => m.length < row0Text.length),
       `Android Native TTS marks should highlight individual words rather than whole sentence "${row0Text}", saw ${JSON.stringify(seenMarks)}`,
     );
-    const remainingMarkCount = await page.locator("[data-testid='subtitle-cell-0-he'] mark").count();
+    const remainingMarkCount = await page
+      .locator("[data-testid='subtitle-cell-0-he'] mark")
+      .count();
     assert.equal(remainingMarkCount, 0, "Highlight <mark> must clear after utterance finishes");
-    console.log(`✅ Step 3A PASS: Android Native onRangeStart/onNativeTTSBoundary highlighted words in sync: ${seenMarks.join(" -> ")}`);
+    console.log(
+      `✅ Step 3A PASS: Android Native onRangeStart/onNativeTTSBoundary highlighted words in sync: ${seenMarks.join(" -> ")}`,
+    );
     await context.close();
   }
 
@@ -473,9 +495,7 @@ try {
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
     await installCommonRoutes(page);
-    await page.addInitScript(
-      buildScenarioInitScript({ mode: "expert", omitWebBoundaries: true }),
-    );
+    await page.addInitScript(buildScenarioInitScript({ mode: "expert", omitWebBoundaries: true }));
     await page.goto(`${APP_URL}/?v=L2Ryrr6txwA&mode=expert&stage=2`, {
       waitUntil: "domcontentloaded",
     });
@@ -485,7 +505,10 @@ try {
     await page.waitForTimeout(450);
 
     const row0Text = (
-      await page.getByTestId("subtitle-cell-0-he").locator("[data-testid='sentence-text-wrapper']").innerText()
+      await page
+        .getByTestId("subtitle-cell-0-he")
+        .locator("[data-testid='sentence-text-wrapper']")
+        .innerText()
     ).trim();
     await installMarkObserver(page, "[data-testid='subtitle-cell-0-he']");
     await page.getByTestId("btn-speak-cell-0-he").click();
@@ -496,7 +519,9 @@ try {
       seenMarks.length >= 2,
       `Web Speech voice without onboundary must step word highlights progressively (saw: ${JSON.stringify(seenMarks)} for "${row0Text}")`,
     );
-    console.log(`✅ Step 3B PASS: Web Speech silent-onboundary fallback stepped words in sync: ${seenMarks.join(" -> ")}`);
+    console.log(
+      `✅ Step 3B PASS: Web Speech silent-onboundary fallback stepped words in sync: ${seenMarks.join(" -> ")}`,
+    );
     await context.close();
   }
 
@@ -531,7 +556,9 @@ try {
       seenMarks.length >= 2,
       `Beginner Mode with empty event.name onboundary must highlight word-by-word (saw: ${JSON.stringify(seenMarks)})`,
     );
-    console.log(`✅ Step 3C PASS: Beginner Mode & unnamed onboundary events synced cleanly: ${seenMarks.join(" -> ")}`);
+    console.log(
+      `✅ Step 3C PASS: Beginner Mode & unnamed onboundary events synced cleanly: ${seenMarks.join(" -> ")}`,
+    );
     await context.close();
   }
 } finally {
