@@ -10,6 +10,7 @@ import {
 } from "@/lib/playback-preferences";
 import { HighlightedSubtitle, type SpeechProgress } from "@/components/HighlightedSubtitle";
 import { getLanguageColorPalette } from "@/utils/languageColors";
+import { doesSpeechProgressMatchLang } from "@/utils/ttsSpeechProgress";
 
 export interface SubtitleColumn {
   code: string;
@@ -177,7 +178,8 @@ export const SubtitleRow = memo(function SubtitleRow({
                   <HighlightedSubtitle
                     text={columnText}
                     progress={
-                      speechProgress?.row === actualIndex && speechProgress.lang === l.code
+                      speechProgress?.row === actualIndex &&
+                      doesSpeechProgressMatchLang(speechProgress.lang, l.code)
                         ? speechProgress
                         : null
                     }

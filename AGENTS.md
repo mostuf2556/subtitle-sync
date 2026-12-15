@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-language goals - the titles of the sub-sections such as blacklisted are not fit into smaller screen (tested on android)
+what the reason native tts doesnt highlight the text in sync ? try to fix it
 ```
 
 

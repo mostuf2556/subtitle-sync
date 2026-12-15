@@ -1,3 +1,3 @@
 # Active Todo
 
-_No active items._
+*(No active todo items.)*

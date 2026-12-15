@@ -54,6 +54,7 @@ export interface SubtitlesTablePanelProps {
   subtitlesPage: number;
   setSubtitlesPage: React.Dispatch<React.SetStateAction<number>>;
   active: number;
+  speakingRow?: number;
   allFavoritesAligned: boolean;
   targetLanguages: string[];
   speechProgress: SpeechProgress;
@@ -93,6 +94,7 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
   subtitlesPage,
   setSubtitlesPage,
   active,
+  speakingRow = -1,
   allFavoritesAligned,
   targetLanguages,
   speechProgress,
@@ -172,21 +174,43 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
     hasLanguageMaxWords ||
     hasLanguageSkipIncomplete;
 
+  const rowIndexMap = React.useMemo(() => {
+    const map = new Map<Row, number>();
+    rows.forEach((r, idx) => map.set(r, idx));
+    return map;
+  }, [rows]);
+
+  const highlightedRowIndex =
+    typeof speakingRow === "number" && speakingRow >= 0 ? speakingRow : active;
+
   // Filter or show all subtitle rows based on criteriaMatchAction ("filter" vs "highlight")
-  const effectiveDisplayedRows = React.useMemo(() => {
+  // Preserve each row's true index in `rows` so highlighting and auto-scroll targets remain exact.
+  const effectiveDisplayedRowEntries = React.useMemo(() => {
+    const pageOffset = isAndroid && subtitlesLimit > 0 ? (subtitlesPage - 1) * subtitlesLimit : 0;
+    const indexedRows = displayedRows.map((row, idx) => ({
+      row,
+      actualIndex: rowIndexMap.get(row) ?? pageOffset + idx,
+    }));
     if (activeCriteriaMatchAction === "highlight") {
-      return displayedRows;
+      return indexedRows;
     }
-    return filterSubtitleRowsByCriteria(
-      displayedRows,
-      defaultLang,
-      activeParserConfig?.maxWordsPerSentence,
-      Boolean(activeParserConfig?.skipIncompleteSentences),
-      languageMaxWords,
-      languageSkipIncomplete,
+    const filteredSet = new Set(
+      filterSubtitleRowsByCriteria(
+        displayedRows,
+        defaultLang,
+        activeParserConfig?.maxWordsPerSentence,
+        Boolean(activeParserConfig?.skipIncompleteSentences),
+        languageMaxWords,
+        languageSkipIncomplete,
+      ),
     );
+    return indexedRows.filter((entry) => filteredSet.has(entry.row));
   }, [
     displayedRows,
+    rowIndexMap,
+    isAndroid,
+    subtitlesLimit,
+    subtitlesPage,
     defaultLang,
     activeCriteriaMatchAction,
     activeParserConfig?.maxWordsPerSentence,
@@ -194,6 +218,11 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
     languageMaxWords,
     languageSkipIncomplete,
   ]);
+
+  const effectiveDisplayedRows = React.useMemo(
+    () => effectiveDisplayedRowEntries.map((entry) => entry.row),
+    [effectiveDisplayedRowEntries],
+  );
 
   const activeColumnExplanation = React.useMemo(() => {
     if (!explainedColumn) return null;
@@ -800,9 +829,7 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
                   </td>
                 </tr>
               ) : (
-                effectiveDisplayedRows.map((r, i) => {
-                  const actualIndex =
-                    isAndroid && subtitlesLimit > 0 ? (subtitlesPage - 1) * subtitlesLimit + i : i;
+                effectiveDisplayedRowEntries.map(({ row: r, actualIndex }) => {
                   const isMatched = hasActiveCriteria
                     ? isSubtitleRowMatchingCriteria(
                         r,
@@ -818,7 +845,7 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
                       key={actualIndex}
                       r={r}
                       actualIndex={actualIndex}
-                      isActive={actualIndex === active}
+                      isActive={actualIndex === highlightedRowIndex}
                       cols={cols}
                       baseLanguage={baseLanguage}
                       speechProgress={speechProgress}
@@ -989,11 +1016,7 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
                               </td>
                             </tr>
                           ) : (
-                            effectiveDisplayedRows.map((r, i) => {
-                              const actualIndex =
-                                isAndroid && subtitlesLimit > 0
-                                  ? (subtitlesPage - 1) * subtitlesLimit + i
-                                  : i;
+                            effectiveDisplayedRowEntries.map(({ row: r, actualIndex }) => {
                               const isMatched = hasActiveCriteria
                                 ? isSubtitleRowMatchingCriteria(
                                     r,
@@ -1009,7 +1032,7 @@ export const SubtitlesTablePanel = React.memo(function SubtitlesTablePanel({
                                   key={actualIndex}
                                   r={r}
                                   actualIndex={actualIndex}
-                                  isActive={actualIndex === active}
+                                  isActive={actualIndex === highlightedRowIndex}
                                   cols={[col]}
                                   baseLanguage={baseLanguage}
                                   speechProgress={speechProgress}

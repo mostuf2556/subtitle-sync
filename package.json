@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.153",
+  "version": "2.1.155",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -466,6 +466,8 @@
     "test:target-langs-refresh-persistence": "tsx scripts/verify-target-langs-refresh-persistence.ts",
     "test:skip-empty-tts-pauses": "tsx scripts/verify-skip-empty-tts-pauses.ts",
     "test:learning-goals-mobile-titles-fit": "tsx scripts/verify-learning-goals-mobile-titles-fit.ts",
+    "test:subtitles-table-autoscroll-highlight": "tsx scripts/verify-subtitles-table-autoscroll-highlight.ts",
+    "test:native-tts-sync-highlight": "tsx scripts/verify-native-tts-sync-highlight.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {

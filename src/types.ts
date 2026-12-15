@@ -191,7 +191,7 @@ declare global {
     __onNativeFetchTimedTextResult?: (requestId: string, payloadJson: string) => void;
     onNativeTTSStart?: (utteranceId: string) => void;
     onNativeTTSDone?: (utteranceId: string) => void;
-    onNativeTTSBoundary?: (utteranceId: string, charIndex: number) => void;
+    onNativeTTSBoundary?: (utteranceId: string, charIndex: number, endIndex?: number) => void;
     onNativeTTSError?: (utteranceId: string, errorMsg?: string) => void;
     onNativeSharedLinkReceived?: (sharedLink: string) => void;
     onNativeMediaCommand?: (action: string, data?: number) => void;

@@ -3215,6 +3215,8 @@ export async function executeTtsFallbackSequence(
     tts3Voice?: string;
     isAnonymous?: boolean;
     onNativeSpeak?: () => Promise<boolean>;
+    onNativeStart?: () => void;
+    onNativeBoundary?: (charIndex: number, charLength?: number) => void;
     volume?: number;
   },
 ): Promise<"tts3" | "native" | "none"> {
@@ -3373,12 +3375,16 @@ export async function executeTtsFallbackSequence(
                       clearTimeout(startWatchdog);
                       startWatchdog = null;
                     }
+                    options?.onNativeStart?.();
                   };
-                  u.onboundary = () => {
+                  u.onboundary = (event) => {
                     hasStarted = true;
                     if (startWatchdog) {
                       clearTimeout(startWatchdog);
                       startWatchdog = null;
+                    }
+                    if (!event.name || event.name === "word") {
+                      options?.onNativeBoundary?.(event.charIndex, event.charLength);
                     }
                   };
                   u.onend = () => {
@@ -3398,6 +3404,7 @@ export async function executeTtsFallbackSequence(
                         if (hasStarted || settled) return;
                         if (synth?.speaking) {
                           hasStarted = true;
+                          options?.onNativeStart?.();
                           return;
                         }
                         if (synth?.pending && !pendingGraceUsed && order !== "tts3_native") {

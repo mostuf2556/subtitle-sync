@@ -12700,3 +12700,37 @@
   - `npx eslint src/components/LearningGoalAccordion.tsx src/components/LearningGoalAccordion.stories.tsx src/components/beginner/tabs/BeginnerPreferencesTab.tsx src/routes/index.tsx scripts/verify-learning-goals-mobile-titles-fit.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
   - `compile_applet` (`npm run build`) — PASS
   - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
+
+### Task 484: Fix Subtitles Table Highlighted Record When Auto-Scroll Is On (`v2.1.154`) (`src/components/SubtitlesTablePanel.tsx`, `src/routes/index.tsx`, `scripts/verify-subtitles-table-autoscroll-highlight.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Updated `src/components/SubtitlesTablePanel.tsx` to accept optional `speakingRow?: number`, compute `rowIndexMap` (`Map<Row, number>`) + `highlightedRowIndex` (`speakingRow >= 0 ? speakingRow : active`), and map `effectiveDisplayedRowEntries` with each row's true index in `rows` across both Single Table and Multiple Tables modes so Row Criteria filtering never shifts `data-row`, `isActive`, or scroll targets.
+  - Updated `src/routes/index.tsx` to pass `speakingRow={speakingRow}` to both Beginner and Advanced `<SubtitlesTablePanel />` instances, prioritize `speakingRow >= 0 ? speakingRow : active` in `handleScrollToActivePosition`, auto-scroll `useLayoutEffect`, and Android pagination `useEffect`, include `subtitlesPage`/`subtitlesLimit`/filter deps in `useLayoutEffect`, center rows below sticky `thead` height, and guard `<= 0.15s` `seekTo` undershoot + `candidateRow` `video-first` boundary jitter.
+  - Added and registered `scripts/verify-subtitles-table-autoscroll-highlight.ts` (`test:subtitles-table-autoscroll-highlight`) and synced single-source version `v2.1.154` (`code 20254`).
+- **Verification**:
+  - `npm run test:subtitles-table-autoscroll-highlight` — PASS (static parity + live Chromium E2E across filtered Advanced rows, `speakingRow` vs `active`, Android portrait pagination, and Beginner Mode parity)
+  - `npm run test:auto-scroll` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:agents-all` — PASS
+  - `npm run test:no-duplicate-md` — PASS
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.154`, code `20254`)
+  - `npx tsc --noEmit` — PASS
+  - `npx eslint src/components/SubtitlesTablePanel.tsx src/routes/index.tsx scripts/verify-subtitles-table-autoscroll-highlight.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
+
+### Task 485: Fix Native TTS In-Sync Text Highlighting (`v2.1.155`) (`src/utils/ttsSpeechProgress.ts`, `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt`, `src/types.ts`, `src/routes/index.tsx`, `src/lib/alternative-tts.ts`, `src/components/SubtitleRow.tsx`, `src/components/HighlightedSubtitle.tsx`, `src/components/AlternativeVideoPlayerView.tsx`, `scripts/verify-native-tts-sync-highlight.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Overrode `UtteranceProgressListener.onRangeStart(utteranceId, start, end, frame)` in `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt` to invoke `window.onNativeTTSBoundary(uid, start, end)` synchronously during Android native TTS playback, and extended `src/types.ts` with optional `endIndex?: number`.
+  - Created `src/utils/ttsSpeechProgress.ts` with `createSpeechWordSyncController` (immediate first-word highlight on start, real boundary sync yielding any synthetic timer on `onRangeStart`/`onboundary`, rate-scaled progressive word-stepping fallback when native engines/voices omit boundary callbacks, word-weighted audio percent progression, unspaced CJK segmentation, Zero-Knowledge word range offset mapping via `findSpokenTextRangeInSentence`, and canonical/regional language matcher `doesSpeechProgressMatchLang`).
+  - Updated `src/routes/index.tsx`, `src/lib/alternative-tts.ts`, `src/components/HighlightedSubtitle.tsx`, `src/components/SubtitleRow.tsx`, and `src/components/AlternativeVideoPlayerView.tsx` to wire `window.onNativeTTSBoundary`, remove static full-sentence pre-highlights and `lang.slice(0, 2)` truncation (preserving `"pt-BR"`, `"zh-CN"`, `"iw"`/`"he"`), forward unnamed Web Speech `onboundary` events cleanly, and enforce full Beginner/Advanced overlay & table parity.
+  - Added and registered `scripts/verify-native-tts-sync-highlight.ts` (`test:native-tts-sync-highlight`), registered new files in `docs/files.md`, and synced single-source version `v2.1.155` (`code 20255`).
+- **Verification**:
+  - `npm run test:native-tts-sync-highlight` — PASS (unit tests, Kotlin/TS/parity contracts, and live Playwright Chromium E2E across Android `onRangeStart`/`onNativeTTSBoundary`, Web Speech silent-`onboundary` progressive fallback, and Beginner Mode parity)
+  - `npm run test:subtitles-table-autoscroll-highlight` — PASS
+  - `npm run test:same-components-parity-policy` — PASS
+  - `npm run test:agents-all` — PASS (24/24)
+  - `npm run test:no-duplicate-md` — PASS
+  - `npm run test:lean-tokens` — PASS
+  - `npm run check-version` — PASS (`v2.1.155`, code `20255`)
+  - `./node_modules/.bin/tsc --noEmit` — PASS
+  - `./node_modules/.bin/eslint src/utils/ttsSpeechProgress.ts src/components/HighlightedSubtitle.tsx src/components/SubtitleRow.tsx src/lib/alternative-tts.ts src/routes/index.tsx scripts/verify-native-tts-sync-highlight.ts` — PASS (0 errors, 3 pre-existing hook warnings in `src/routes/index.tsx`)
+

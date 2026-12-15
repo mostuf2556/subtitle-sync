@@ -992,6 +992,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 }
 
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    if (utteranceId != null && start >= 0 && end >= start) {
+                        val uidLiteral = JSONObject.quote(utteranceId)
+                        mainHandler.post {
+                            webView.evaluateJavascript(
+                                "if (window.onNativeTTSBoundary) { window.onNativeTTSBoundary($uidLiteral, $start, $end); }",
+                                null
+                            )
+                        }
+                    }
+                }
+
                 override fun onDone(utteranceId: String?) {
                     Log.d(TAG, "Native TTS finished utterance: $utteranceId")
                     if (utteranceId != null) {

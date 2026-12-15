@@ -232,6 +232,11 @@ import {
   getSampleTextForLanguage,
 } from "@/utils/speechVoiceUtils";
 import {
+  createSpeechWordSyncController,
+  doesSpeechProgressMatchLang,
+  resolveSpeechProgressLang,
+} from "@/utils/ttsSpeechProgress";
+import {
   getUseAlternativeTts,
   setUseAlternativeTts,
   getAlternativeTtsMode,
@@ -793,6 +798,11 @@ async function waitForSpeechSynthesisVoices(
   });
 }
 
+export interface SpeakOptions {
+  progressLang?: string;
+  sentenceText?: string;
+}
+
 function speak(
   text: string,
   lang: string,
@@ -801,6 +811,7 @@ function speak(
   row: number,
   onProgress: (value: SpeechProgress) => void,
   volume?: number,
+  options?: SpeakOptions,
 ): Promise<void> {
   const currentJobId = ++activeSpeechJobId;
   const currentGeneration = speechQueueGeneration;
@@ -824,6 +835,7 @@ function speak(
         currentJobId,
         currentGeneration,
         enqueuedAt,
+        options,
       );
     });
 
@@ -842,6 +854,7 @@ function executeSingleSpeech(
   currentJobId?: number,
   currentGeneration?: number,
   enqueuedAt: number = Date.now(),
+  options?: SpeakOptions,
 ): Promise<void> {
   return new Promise<void>((res) => {
     void (async () => {
@@ -891,6 +904,20 @@ function executeSingleSpeech(
       const altProvider = typeof window !== "undefined" ? getLovableTtsProvider() : "auto";
       const isCancelled = () =>
         currentGeneration !== undefined && currentGeneration !== speechQueueGeneration;
+      const resolvedProgressLang = resolveSpeechProgressLang(lang, options?.progressLang);
+      const createStepSync = () =>
+        createSpeechWordSyncController({
+          text,
+          lang,
+          progressLang: resolvedProgressLang,
+          sentenceText: options?.sentenceText,
+          rate: normalizedRate,
+          row,
+          onProgress: safeProgress,
+          shouldContinue: () =>
+            !isCancelled() &&
+            (currentJobId === undefined || currentJobId === activeSpeechJobId),
+        });
 
       const activeVid =
         (typeof window !== "undefined" &&
@@ -1008,20 +1035,16 @@ function executeSingleSpeech(
             return false;
           }
           return new Promise<boolean>((resolveNative) => {
+            const nativeSync = createStepSync();
             try {
               engineUsed = "android-native";
-              safeProgress({
-                lang: lang.slice(0, 2),
-                row,
-                start: 0,
-                end: text.length,
-              });
               let settled = false;
               let nativeStarted = false;
               let timer: ReturnType<typeof setTimeout> | null = null;
               let nativeStartWatchdog: ReturnType<typeof setTimeout> | null = null;
               const prevStart = window.onNativeTTSStart;
               const prevDone = window.onNativeTTSDone;
+              const prevBoundary = window.onNativeTTSBoundary;
               const prevErr = window.onNativeTTSError;
               const restoreNativeHandlers = () => {
                 if (window.onNativeTTSStart === handleNativeStart) {
@@ -1030,6 +1053,9 @@ function executeSingleSpeech(
                 if (window.onNativeTTSDone === wrappedDone) {
                   window.onNativeTTSDone = prevDone;
                 }
+                if (window.onNativeTTSBoundary === handleNativeBoundary) {
+                  window.onNativeTTSBoundary = prevBoundary;
+                }
                 if (window.onNativeTTSError === handleNativeErr) {
                   window.onNativeTTSError = prevErr;
                 }
@@ -1037,6 +1063,7 @@ function executeSingleSpeech(
               const finishNative = (ok: boolean, reason?: string) => {
                 if (settled) return;
                 settled = true;
+                nativeSync.stop();
                 if (timer) clearTimeout(timer);
                 if (nativeStartWatchdog) clearTimeout(nativeStartWatchdog);
                 restoreNativeHandlers();
@@ -1051,8 +1078,22 @@ function executeSingleSpeech(
                     nativeStartWatchdog = null;
                   }
                   markSpeechStarted("android-native");
+                  nativeSync.onStart();
                 } else if (prevStart) {
                   prevStart(uid);
+                }
+              };
+              const handleNativeBoundary = (uid: string, charIndex: number, endIndex?: number) => {
+                if (uid === utteranceId) {
+                  nativeStarted = true;
+                  if (nativeStartWatchdog) {
+                    clearTimeout(nativeStartWatchdog);
+                    nativeStartWatchdog = null;
+                  }
+                  markSpeechStarted("android-native");
+                  nativeSync.onBoundary(charIndex, { endIndex });
+                } else if (prevBoundary) {
+                  prevBoundary(uid, charIndex, endIndex);
                 }
               };
               const handleNativeDone = (uid: string) => {
@@ -1071,6 +1112,7 @@ function executeSingleSpeech(
               };
               window.onNativeTTSStart = handleNativeStart;
               const wrappedDone = (window.onNativeTTSDone = (uid: string) => handleNativeDone(uid));
+              window.onNativeTTSBoundary = handleNativeBoundary;
               window.onNativeTTSError = handleNativeErr;
               if (canFallbackToTts3) {
                 nativeStartWatchdog = setTimeout(() => {
@@ -1115,13 +1157,8 @@ function executeSingleSpeech(
             }
           });
         };
+        const altSync = createStepSync();
         try {
-          safeProgress({
-            lang: lang.slice(0, 2),
-            row,
-            start: 0,
-            end: text.length,
-          });
           const outcome = await executeTtsFallbackSequence(
             text,
             lang,
@@ -1129,12 +1166,7 @@ function executeSingleSpeech(
             fallbackOrder,
             (pct) => {
               markSpeechStarted("alternative-tts");
-              safeProgress({
-                lang: lang.slice(0, 2),
-                row,
-                start: 0,
-                end: Math.round((pct / 100) * text.length),
-              });
+              altSync.onPercentProgress(pct);
             },
             {
               tts3Provider: altProvider,
@@ -1144,9 +1176,18 @@ function executeSingleSpeech(
                 typeof window !== "undefined" && window.AndroidNativeShell?.speak
                   ? speakAndroidNativeStep
                   : undefined,
+              onNativeStart: () => {
+                markSpeechStarted("webspeech");
+                altSync.onStart();
+              },
+              onNativeBoundary: (charIndex, charLength) => {
+                markSpeechStarted("webspeech");
+                altSync.onBoundary(charIndex, { charLength });
+              },
             },
           );
           if (outcome !== "none" || isCancelled()) {
+            altSync.stop();
             engineUsed =
               outcome === "tts3"
                 ? "alternative-tts"
@@ -1159,6 +1200,8 @@ function executeSingleSpeech(
           }
         } catch (err) {
           console.warn("Alternative TTS sequence error, continuing to Web Speech:", err);
+        } finally {
+          altSync.stop();
         }
       }
 
@@ -1206,18 +1249,15 @@ function executeSingleSpeech(
           }
           if (handled) {
             engineUsed = "android-native";
-            safeProgress({
-              lang: lang.slice(0, 2),
-              row,
-              start: 0,
-              end: text.length,
-            });
+            const nativeSync = createStepSync();
+            let fallbackAudioSync: ReturnType<typeof createStepSync> | null = null;
             let resolved = false;
             let nativeStarted = false;
             let timer: ReturnType<typeof setTimeout> | null = null;
             let nativeStartWatchdog: ReturnType<typeof setTimeout> | null = null;
             const prevStart = window.onNativeTTSStart;
             const prevDone = window.onNativeTTSDone;
+            const prevBoundary = window.onNativeTTSBoundary;
             const prevErr = window.onNativeTTSError;
             const restoreNativeHandlers = () => {
               if (window.onNativeTTSStart === handleNativeStart) {
@@ -1226,6 +1266,9 @@ function executeSingleSpeech(
               if (window.onNativeTTSDone === wrappedDone) {
                 window.onNativeTTSDone = prevDone;
               }
+              if (window.onNativeTTSBoundary === handleNativeBoundary) {
+                window.onNativeTTSBoundary = prevBoundary;
+              }
               if (window.onNativeTTSError === handleNativeErr) {
                 window.onNativeTTSError = prevErr;
               }
@@ -1233,6 +1276,8 @@ function executeSingleSpeech(
             const finish = (outcome: string = "completed", reason?: string) => {
               if (resolved) return;
               resolved = true;
+              nativeSync.stop();
+              fallbackAudioSync?.stop();
               if (timer) clearTimeout(timer);
               if (nativeStartWatchdog) clearTimeout(nativeStartWatchdog);
               restoreNativeHandlers();
@@ -1248,8 +1293,22 @@ function executeSingleSpeech(
                   nativeStartWatchdog = null;
                 }
                 markSpeechStarted("android-native");
+                nativeSync.onStart();
               } else if (prevStart) {
                 prevStart(uid);
+              }
+            };
+            const handleNativeBoundary = (uid: string, charIndex: number, endIndex?: number) => {
+              if (uid === utteranceId) {
+                nativeStarted = true;
+                if (nativeStartWatchdog) {
+                  clearTimeout(nativeStartWatchdog);
+                  nativeStartWatchdog = null;
+                }
+                markSpeechStarted("android-native");
+                nativeSync.onBoundary(charIndex, { endIndex });
+              } else if (prevBoundary) {
+                prevBoundary(uid, charIndex, endIndex);
               }
             };
             const handleNativeDone = (uid: string) => {
@@ -1261,6 +1320,7 @@ function executeSingleSpeech(
             };
             const handleNativeErr = (uid: string, err?: string) => {
               if (uid === utteranceId) {
+                nativeSync.stop();
                 console.warn("Android native TTS error, falling back to Google TTS audio:", err);
                 stallReason = err || "android-native-error";
                 if (!canFallbackToTts3) {
@@ -1268,6 +1328,7 @@ function executeSingleSpeech(
                   return;
                 }
                 void (async () => {
+                  fallbackAudioSync = createStepSync();
                   try {
                     const played = await playAlternativeTtsAudio(
                       text,
@@ -1275,12 +1336,7 @@ function executeSingleSpeech(
                       altSpeed,
                       (pct) => {
                         markSpeechStarted("alternative-tts");
-                        safeProgress({
-                          lang: lang.slice(0, 2),
-                          row,
-                          start: 0,
-                          end: Math.round((pct / 100) * text.length),
-                        });
+                        fallbackAudioSync?.onPercentProgress(pct);
                       },
                       altEngine,
                       {
@@ -1301,6 +1357,8 @@ function executeSingleSpeech(
                   } catch (fallbackErr) {
                     console.warn("Fallback to Google TTS failed after Android error:", fallbackErr);
                     finish("android-error-fallback-exception", stallReason);
+                  } finally {
+                    fallbackAudioSync?.stop();
                   }
                 })();
               } else if (prevErr) {
@@ -1309,10 +1367,12 @@ function executeSingleSpeech(
             };
             window.onNativeTTSStart = handleNativeStart;
             const wrappedDone = (window.onNativeTTSDone = (uid: string) => handleNativeDone(uid));
+            window.onNativeTTSBoundary = handleNativeBoundary;
             window.onNativeTTSError = handleNativeErr;
             if (canFallbackToTts3) {
               nativeStartWatchdog = setTimeout(() => {
                 if (resolved || nativeStarted || isCancelled()) return;
+                nativeSync.stop();
                 stallReason = "android-native-start-timeout";
                 logWarn(
                   "TTS-Play",
@@ -1330,6 +1390,7 @@ function executeSingleSpeech(
                   // ignore stop error
                 }
                 void (async () => {
+                  fallbackAudioSync = createStepSync();
                   try {
                     const played = await playAlternativeTtsAudio(
                       text,
@@ -1337,12 +1398,7 @@ function executeSingleSpeech(
                       altSpeed,
                       (pct) => {
                         markSpeechStarted("alternative-tts");
-                        safeProgress({
-                          lang: lang.slice(0, 2),
-                          row,
-                          start: 0,
-                          end: Math.round((pct / 100) * text.length),
-                        });
+                        fallbackAudioSync?.onPercentProgress(pct);
                       },
                       altEngine,
                       {
@@ -1362,6 +1418,8 @@ function executeSingleSpeech(
                     );
                   } catch {
                     finish("android-stall-fallback-exception", stallReason);
+                  } finally {
+                    fallbackAudioSync?.stop();
                   }
                 })();
               }, 1800);
@@ -1385,25 +1443,15 @@ function executeSingleSpeech(
               "Android native TTS unhandled/not ready, falling back to Google TTS audio",
             );
             if (canFallbackToTts3 && !isCancelled()) {
+              const notReadySync = createStepSync();
               try {
-                safeProgress({
-                  lang: lang.slice(0, 2),
-                  row,
-                  start: 0,
-                  end: text.length,
-                });
                 const played = await playAlternativeTtsAudio(
                   text,
                   lang,
                   altSpeed,
                   (pct) => {
                     markSpeechStarted("alternative-tts");
-                    safeProgress({
-                      lang: lang.slice(0, 2),
-                      row,
-                      start: 0,
-                      end: Math.round((pct / 100) * text.length),
-                    });
+                    notReadySync.onPercentProgress(pct);
                   },
                   altEngine,
                   {
@@ -1418,6 +1466,7 @@ function executeSingleSpeech(
                   markTtsServiceSessionActive(true);
                 }
                 if (played || isCancelled()) {
+                  notReadySync.stop();
                   engineUsed = played ? "alternative-tts" : "none";
                   finalizeStepTelemetry(
                     isCancelled() ? "cancelled" : "android-not-ready-alt-fallback",
@@ -1428,6 +1477,8 @@ function executeSingleSpeech(
                 }
               } catch (fallbackErr) {
                 console.warn("Direct Google TTS fallback failed:", fallbackErr);
+              } finally {
+                notReadySync.stop();
               }
             }
           }
@@ -1443,25 +1494,15 @@ function executeSingleSpeech(
         altFallbackAttempted = true;
         if (reason) stallReason = reason;
         if (canFallbackToTts3) {
+          const fbSync = createStepSync();
           try {
-            safeProgress({
-              lang: lang.slice(0, 2),
-              row,
-              start: 0,
-              end: text.length,
-            });
             const played = await playAlternativeTtsAudio(
               text,
               lang,
               altSpeed,
               (pct) => {
                 markSpeechStarted("alternative-tts");
-                safeProgress({
-                  lang: lang.slice(0, 2),
-                  row,
-                  start: 0,
-                  end: Math.round((pct / 100) * text.length),
-                });
+                fbSync.onPercentProgress(pct);
               },
               altEngine,
               {
@@ -1473,6 +1514,7 @@ function executeSingleSpeech(
               },
             );
             if (played) {
+              fbSync.stop();
               markTtsServiceSessionActive(true);
               engineUsed = "alternative-tts";
               finalizeStepTelemetry("alternative-tts-fallback", stallReason || undefined);
@@ -1482,6 +1524,8 @@ function executeSingleSpeech(
             }
           } catch (altErr) {
             console.warn("Alternative TTS fallback error:", altErr);
+          } finally {
+            fbSync.stop();
           }
         }
         return false;
@@ -1551,6 +1595,7 @@ function executeSingleSpeech(
         let safetyTimer: ReturnType<typeof setTimeout> | null = null;
         let startWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
         let activeUtteranceRef: SpeechSynthesisUtterance | null = null;
+        let webSync = createStepSync();
 
         const clearStartWatchdog = () => {
           if (startWatchdogTimer) {
@@ -1568,6 +1613,7 @@ function executeSingleSpeech(
               if (window.speechSynthesis?.speaking) {
                 hasStarted = true;
                 markSpeechStarted("webspeech");
+                webSync.onStart();
                 return;
               }
               if (
@@ -1615,22 +1661,17 @@ function executeSingleSpeech(
             hasStarted = true;
             markSpeechStarted("webspeech");
             clearStartWatchdog();
+            webSync.onStart();
           };
           utterance.onboundary = (event) => {
             hasStarted = true;
             markSpeechStarted("webspeech");
             clearStartWatchdog();
-            if (event.name !== "word") return;
-            const remainder = text.slice(event.charIndex);
-            const wordLength = event.charLength || remainder.match(/^\S+/)?.[0].length || 1;
-            safeProgress({
-              lang: lang.slice(0, 2),
-              row,
-              start: event.charIndex,
-              end: event.charIndex + wordLength,
-            });
+            if (event.name && event.name !== "word") return;
+            webSync.onBoundary(event.charIndex, { charLength: event.charLength });
           };
           utterance.onend = () => {
+            webSync.stop();
             const spokeDurationMs = Date.now() - utteranceQueuedAt;
             if (
               !hasStarted &&
@@ -1660,6 +1701,8 @@ function executeSingleSpeech(
                     if (window.speechSynthesis.paused) {
                       window.speechSynthesis.resume();
                     }
+                    webSync.stop();
+                    webSync = createStepSync();
                     const retryUtterance = createSpeechUtterance();
                     activeUtteranceRef = retryUtterance;
                     (
@@ -1689,6 +1732,7 @@ function executeSingleSpeech(
         const done = async (isError?: boolean, errorDetail?: string) => {
           if (resolved) return;
           resolved = true;
+          webSync.stop();
           clearStartWatchdog();
           if (safetyTimer) {
             clearTimeout(safetyTimer);
@@ -2957,7 +3001,19 @@ function Index() {
             const uRate = rates[utterance.lang] ?? 0.8;
             const uVoice = voiceSelections[utterance.lang] ?? "";
             const uVol = getLanguageTtsVolume(ttsVolumes, utterance.lang);
-            await speak(utterance.text, uTtsLang, uRate, uVoice, -1, () => {}, uVol);
+            await speak(
+              utterance.text,
+              uTtsLang,
+              uRate,
+              uVoice,
+              effectiveRowIdx,
+              effectiveRowIdx >= 0 ? setSpeechProgress : () => {},
+              uVol,
+              {
+                progressLang: utterance.lang,
+                sentenceText: rowObj?.texts?.[utterance.lang] ?? text,
+              },
+            );
           }
         })();
       } else {
@@ -2976,7 +3032,16 @@ function Index() {
           source: "subtitle_table_cue",
         });
         const vol = getLanguageTtsVolume(ttsVolumes, lang);
-        void speak(text, lang, rate, voice, -1, () => {}, vol);
+        void speak(
+          text,
+          lang,
+          rate,
+          voice,
+          effectiveRowIdx,
+          effectiveRowIdx >= 0 ? setSpeechProgress : () => {},
+          vol,
+          { progressLang: lang, sentenceText: rowObj?.texts?.[lang] ?? text },
+        );
       }
     },
     [rates, voiceSelections, baseLanguage, wordTranslationLang, isAndroid, ttsVolumes],
@@ -7757,7 +7822,12 @@ function Index() {
         ttsProvider: getActiveTtsProviderLabel(),
         source: "learning_or_alternative_view",
       });
-      return speak(textToSpeak, ttsLang, rate, voice, rowIdx, setSpeechProgress, volume);
+      return speak(textToSpeak, ttsLang, rate, voice, rowIdx, setSpeechProgress, volume, {
+        progressLang: langCode,
+        sentenceText:
+          rowObj?.texts?.[langCode] ??
+          (langCode === baseLanguage ? currentAlternativeSentence : currentAlternativeTranslation),
+      });
     },
     [
       speakingRow,
@@ -7794,6 +7864,7 @@ function Index() {
         entry.rowIndex >= 0 ? entry.rowIndex : -1,
         setSpeechProgress,
         volume,
+        { progressLang: entry.spokenLang, sentenceText: entry.sentence },
       );
     },
     [isAndroid, rates, voiceSelections, ttsVolumes],
@@ -8764,6 +8835,10 @@ function Index() {
                     rowIdx,
                     setSpeechProgress,
                     baseVol,
+                    {
+                      progressLang: sourceUtterance.lang,
+                      sentenceText: rows[rowIdx]?.texts?.[sourceUtterance.lang] ?? baseSentenceText,
+                    },
                   );
                   const wordSpeed = Math.max(0.25, baseRate || 1.0);
                   const wordWaitMs = Math.max(
@@ -8800,6 +8875,10 @@ function Index() {
                     rowIdx,
                     setSpeechProgress,
                     transVol,
+                    {
+                      progressLang: l.code,
+                      sentenceText: rawText,
+                    },
                   );
                   const transSpeed = Math.max(0.25, transRate || 1.0);
                   const transWaitMs = Math.max(
@@ -8843,6 +8922,7 @@ function Index() {
                   rowIdx,
                   setSpeechProgress,
                   rowVol,
+                  { progressLang: l.code },
                 );
                 const textSpeed = Math.max(0.25, rates[l.code] ?? 1.0);
                 const textWaitMs = Math.max(
@@ -9139,11 +9219,17 @@ function Index() {
         lastTickWallTimeRef.current = tickNow;
         return;
       }
+      const settledPlayerSec =
+        pendingSeekTargetRef.current &&
+        rawPlayerSec < pendingSeekTargetRef.current.targetSec &&
+        pendingSeekTargetRef.current.targetSec - rawPlayerSec <= 0.15
+          ? pendingSeekTargetRef.current.targetSec
+          : rawPlayerSec;
       if (pendingSeekTargetRef.current) {
         pendingSeekTargetRef.current = null;
       }
 
-      const ms = rawPlayerSec * 1000;
+      const ms = settledPlayerSec * 1000;
       const wallElapsedMs =
         lastTickWallTimeRef.current > 0 ? tickNow - lastTickWallTimeRef.current : 150;
       lastTickWallTimeRef.current = tickNow;
@@ -9393,7 +9479,8 @@ function Index() {
           prev >= 0 &&
           prev < rows.length &&
           rows[prev] &&
-          (idx !== prev || ms >= rows[prev].end - 80)
+          ms >= rows[prev].start &&
+          (idx === -1 || idx > prev || ms >= rows[prev].end - 80)
             ? prev
             : -1;
         const candidateSectionId =
@@ -9622,22 +9709,27 @@ function Index() {
   // Dedicated handler to auto-scroll to position ONLY when clicking the dedicated button
   const handleScrollToActivePosition = useCallback(() => {
     recordUserInteraction(Date.now());
-    if (active < 0) return;
+    const targetRowIdx = speakingRow >= 0 ? speakingRow : active;
+    if (targetRowIdx < 0) return;
     const panel = document.getElementById("subtitles-table-panel");
-    const rowEl = (panel?.querySelector(`[data-row="${active}"]`) ||
-      document.querySelector(`[data-row="${active}"]`)) as HTMLElement | null;
+    const rowEl = (panel?.querySelector(`[data-row="${targetRowIdx}"]`) ||
+      document.querySelector(`[data-row="${targetRowIdx}"]`)) as HTMLElement | null;
     if (panel && rowEl) {
       const panelRect = panel.getBoundingClientRect();
       const rowRect = rowEl.getBoundingClientRect();
-      panel.scrollTop += rowRect.top - panelRect.top - panel.clientHeight / 2 + rowRect.height / 2;
+      const theadHeight =
+        (panel.querySelector("thead") as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+      const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
+      const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
+      panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;
     } else if (rowEl) {
       rowEl.scrollIntoView({ block: "center", behavior: "smooth" });
     }
-  }, [active]);
+  }, [active, speakingRow]);
 
   useLayoutEffect(() => {
     if (disableScrolling || !autoFocus || isSetupPaused) return;
-    const targetRowIdx = active >= 0 ? active : speakingRow;
+    const targetRowIdx = speakingRow >= 0 ? speakingRow : active;
     if (targetRowIdx < 0) return;
 
     const scrollPanelToTargetRow = () => {
@@ -9678,8 +9770,11 @@ function Index() {
       if (panel && rowEl && panel.clientHeight > 0 && panel.scrollHeight > panel.clientHeight) {
         const panelRect = panel.getBoundingClientRect();
         const rowRect = rowEl.getBoundingClientRect();
-        panel.scrollTop +=
-          rowRect.top - panelRect.top - panel.clientHeight / 2 + rowRect.height / 2;
+        const theadHeight =
+          (panel.querySelector("thead") as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+        const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
+        const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
+        panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;
       }
     };
 
@@ -9706,7 +9801,12 @@ function Index() {
     beginnerActiveTab,
     workflowMode,
     rows.length,
+    subtitlesPage,
+    subtitlesLimit,
     tableDisplayMode,
+    criteriaMatchAction,
+    languageMaxWords,
+    languageSkipIncomplete,
     autoScrollCooldownEpoch,
   ]);
 
@@ -9994,7 +10094,7 @@ function Index() {
   }, [rows, isAndroid, subtitlesLimit, subtitlesPage]);
 
   useEffect(() => {
-    const currentActive = active >= 0 ? active : speakingRow;
+    const currentActive = speakingRow >= 0 ? speakingRow : active;
     if (isAndroid && autoFocus && !isSetupPaused && currentActive >= 0 && subtitlesLimit > 0) {
       const targetPage = Math.floor(currentActive / subtitlesLimit) + 1;
       if (targetPage !== subtitlesPage) {
@@ -11135,7 +11235,7 @@ function Index() {
                               text={rows[speakingRow]?.texts?.[speakingLang] ?? ""}
                               progress={
                                 speechProgress?.row === speakingRow &&
-                                speechProgress.lang === speakingLang
+                                doesSpeechProgressMatchLang(speechProgress.lang, speakingLang)
                                   ? speechProgress
                                   : null
                               }
@@ -11410,6 +11510,7 @@ function Index() {
                 subtitlesPage={subtitlesPage}
                 setSubtitlesPage={setSubtitlesPage}
                 active={active}
+                speakingRow={speakingRow}
                 allFavoritesAligned={allFavoritesAligned}
                 targetLanguages={targetLanguages}
                 speechProgress={speechProgress}
@@ -12245,7 +12346,10 @@ function Index() {
                                                         }
                                                         progress={
                                                           speechProgress?.row === speakingRow &&
-                                                          speechProgress.lang === speakingLang
+                                                          doesSpeechProgressMatchLang(
+                                                            speechProgress.lang,
+                                                            speakingLang,
+                                                          )
                                                             ? speechProgress
                                                             : null
                                                         }
@@ -17324,6 +17428,7 @@ function Index() {
                               subtitlesPage={subtitlesPage}
                               setSubtitlesPage={setSubtitlesPage}
                               active={active}
+                              speakingRow={speakingRow}
                               allFavoritesAligned={allFavoritesAligned}
                               targetLanguages={targetLanguages}
                               speechProgress={speechProgress}

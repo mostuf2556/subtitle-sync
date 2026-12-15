@@ -3019,3 +3019,20 @@ error 0: Pre-warming failed: dev server process died. > subtitle-sync@2.1.151 de
 ```
 language goals - the titles of the sub-sections such as blacklisted are not fit into smaller screen (tested on android)
 ```
+
+
+---
+
+### Prompt 248: Fix Subtitles Table Highlighted Record When Auto-Scroll Is On
+
+```
+subtitles table - in case scroll to position is set on - the highlighted record is not correct
+```
+
+---
+
+### Prompt 249: Fix Native TTS In-Sync Text Highlighting
+
+```
+what the reason native tts doesnt highlight the text in sync ? try to fix it
+```

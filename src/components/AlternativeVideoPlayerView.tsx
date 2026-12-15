@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { RTL } from "@/lib/subtitles";
 import type { SpeechProgress } from "@/components/HighlightedSubtitle";
+import { doesSpeechProgressMatchLang } from "@/utils/ttsSpeechProgress";
 
 interface WordToken {
   word: string;
@@ -187,7 +188,12 @@ export const AlternativeVideoPlayerView: React.FC<AlternativeVideoPlayerViewProp
   const activeBaseWordIndex = useMemo(() => {
     if (baseWords.length === 0) return -1;
     // When TTS is speaking base language:
-    if (isSpeaking && speakingLang === baseLanguage && speechProgress) {
+    if (
+      isSpeaking &&
+      speechProgress &&
+      (doesSpeechProgressMatchLang(speakingLang, baseLanguage) ||
+        doesSpeechProgressMatchLang(speechProgress.lang, baseLanguage))
+    ) {
       return baseWords.findIndex(
         (w) => speechProgress.start >= w.start && speechProgress.start < w.end,
       );
@@ -206,7 +212,12 @@ export const AlternativeVideoPlayerView: React.FC<AlternativeVideoPlayerViewProp
   // Compute active word index for target translation when TTS is speaking
   const activeTranslationWordIndex = useMemo(() => {
     if (translationWords.length === 0) return -1;
-    if (isSpeaking && speakingLang === targetTtsLang && speechProgress) {
+    if (
+      isSpeaking &&
+      speechProgress &&
+      (doesSpeechProgressMatchLang(speakingLang, targetTtsLang) ||
+        doesSpeechProgressMatchLang(speechProgress.lang, targetTtsLang))
+    ) {
       return translationWords.findIndex(
         (w) => speechProgress.start >= w.start && speechProgress.start < w.end,
       );

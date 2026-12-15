@@ -26,13 +26,18 @@ export function HighlightedSubtitle({
     }
     return <>{text}</>;
   }
+  const safeStart = Math.max(0, Math.min(text.length, progress.start));
+  const safeEnd = Math.max(safeStart, Math.min(text.length, progress.end));
+  if (safeEnd <= safeStart) {
+    return <>{text}</>;
+  }
   return (
     <>
-      {text.slice(0, progress.start)}
+      {text.slice(0, safeStart)}
       <mark className="rounded-sm bg-highlight px-0.5 text-highlight-foreground">
-        {text.slice(progress.start, progress.end)}
+        {text.slice(safeStart, safeEnd)}
       </mark>
-      {text.slice(progress.end)}
+      {text.slice(safeEnd)}
     </>
   );
 }
