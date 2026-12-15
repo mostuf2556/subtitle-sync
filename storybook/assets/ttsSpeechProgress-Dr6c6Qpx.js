@@ -1,0 +1,1 @@
+import{a as e,i as t,r as n}from"./speechVoiceUtils-CPYDAypu.js";import{n as r}from"./rolldown-runtime-DkW27tQK.js";function i(n,r){if(!n||!r)return!1;let i=e(n),a=e(r);if(i===a)return!0;let[,o]=i.split(`-`),[,s]=a.split(`-`);return o&&s&&o!==s?!1:t(i,a)}function a(){return(a=r((()=>{n()})))()}export{a as n,i as t};
