@@ -12754,3 +12754,31 @@
   - `lint_applet` (`npm run lint`) — PASS (0 errors, 3 pre-existing hook warnings)
   - Live Playwright Chromium check on `/` and `/storybook` — PASS (0 `pageerror`, 0 `console.error`, 0 HTTP >= 400 errors)
 
+### Task 486: Log View — Folded Messages, Group by Type to Hide Noise, and Spot Issues & Surrounding Records (`v2.1.157`) (`src/utils/logViewerHelpers.ts`, `src/components/BottomLogViewer.tsx`, `src/components/BottomLogViewer.stories.tsx`, `scripts/verify-log-viewer-grouping-folding-context.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Created `src/utils/logViewerHelpers.ts` with pure helpers (`filterLogViewerEntries`, `groupLogEntriesByType`, `getLogContextWindow`, `hasExpandableLogPayload`, `formatLogPreviewLine`, `isNoisyLogEntry`) ordering issue levels (`ERROR`, `WARN`) first and separating noisy operational chatter (`INFO`, `SYNC`, `TTS`, `SUBTITLES`, `SUCCESS`, and 2xx/3xx `NETWORK`).
+  - Updated `src/components/BottomLogViewer.tsx` so log records start **folded by default** into compact 1-line summaries with per-record `Details`/`Fold` toggles and a global `Unfold All` / `Fold All` switch (while auto-unfolding alert-focused records and context targets), added a **`Group by Type`** view (pinning `ERROR` and `WARN` expanded at the top and collapsing noise groups by default, with `Expand All Groups` / `Collapse Noise`), added a **`Hide Noise`** toggle, an **`Issues (N)`** filter tab, keyword search, an **Issues Spotlight bar** (`Prev` / `Next` / `View Around Latest Issue`), and an inline **`Around (±8)`** chronological context window (`Widen (±8/+4)` / `Back to All Logs`), plus responsive header wrapping and bottom scroll clearance (`pb-14`) for Android mobile viewports.
+  - Updated `src/components/BottomLogViewer.stories.tsx` with `Collapsed`, `ExpandedWithRecords`, `GroupedByTypeNoiseHidden`, and `ContextAroundIssue` stories, added and registered `scripts/verify-log-viewer-grouping-folding-context.ts` (`test:log-viewer-grouping-folding-context`), registered new files in `docs/files.md`, and synced single-source version `v2.1.157` (`code 20257`).
+- **Verification**:
+  - `npm run test:log-viewer-grouping-folding-context` — PASS (unit tests + live Playwright Chromium E2E across Advanced Desktop, Beginner Desktop, and Android Portrait `390x844`)
+  - `npm run test:floating-alert-leads-to-log` — PASS
+  - `npm run test:log-error-copy-modes` — PASS
+  - `npm run test:log-viewer-toggle-visibility` — PASS
+  - `tsx scripts/verify-state-machine-log-actions-copy-clear.ts` & `tsx scripts/verify-universal-bottom-log.ts` — PASS
+  - `./node_modules/.bin/eslint src/utils/logViewerHelpers.ts src/components/BottomLogViewer.tsx src/components/BottomLogViewer.stories.tsx scripts/verify-log-viewer-grouping-folding-context.ts` — PASS (0 errors)
+  - `./node_modules/.bin/tsc --noEmit` — PASS
+  - `npm run test:agents-all`, `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `npm run check-version`, `compile_applet`, and `lint_applet` — PASS
+
+
+### Task 487: Log View — Routine Action Noise Filtering, Consecutive Repeat Collapsing (`×N`), and Grouping by Level / Category / Event (`v2.1.158`) (`src/utils/logViewerHelpers.ts`, `src/components/BottomLogViewer.tsx`, `src/components/BottomLogViewer.stories.tsx`, `scripts/verify-log-viewer-grouping-folding-context.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Extended `src/utils/logViewerHelpers.ts` with `isAnomalyActionEntry` + updated `isNoisyLogEntry` so `Hide Noise` filters out routine `ACTION` chatter (e.g., `PLAYER_STATE_CHANGED`, `PLAYBACK_PAUSE_REQUESTED`, `TTS_SECTION_STARTED`, `TTS3 provider request`) alongside `INFO`, `SYNC`, `TTS`, `SUBTITLES`, `SUCCESS`, and 2xx/3xx `NETWORK`, while preserving `ERROR`, `WARN`, failed `NETWORK` (`status >= 400`), and anomaly `ACTION` records (`TTS_UNJUSTIFIED_DELAY`, `UNEXPECTED_PLAYER_PAUSE`, `SPURIOUS_MEDIA_PAUSE_IGNORED`, `/DELAY|UNEXPECTED|FAIL|ERROR|TIMEOUT|STALL|SPURIOUS/i`).
+  - Added `collapseConsecutiveRepeatedEntries` (`×N` repeat count + earliest-to-latest time range + focused-record promotion), `groupLogEntriesByCategory` (issue-bearing categories prioritized & expanded by default, noise-only categories collapsed), and `groupLogEntriesByMessage` (Event grouping across all occurrences with total `×N` badge).
+  - Updated `src/components/BottomLogViewer.tsx` and `src/components/BottomLogViewer.stories.tsx` with the **`Collapse Repeats`** toggle (enabled by default, with clickable `×N` badges showing inline timestamped occurrences), a **`Level | Category | Event`** grouping dimension switcher alongside `Group by Type`, hidden-noise/collapsed-repeat count badges, and new Storybook stories (`CollapsedRepeatsAndNoiseHidden`, `GroupedByCategory`, `GroupedByEventMessage`).
+  - Expanded `scripts/verify-log-viewer-grouping-folding-context.ts` and synced single-source version `v2.1.158` (`code 20258`).
+- **Verification**:
+  - `npm run test:log-viewer-grouping-folding-context` — PASS (unit tests + live Playwright Chromium E2E across Advanced Desktop, Beginner Desktop, and Android Portrait `390x844`)
+  - `npm run test:floating-alert-leads-to-log`, `npm run test:log-error-copy-modes`, `npm run test:log-viewer-toggle-visibility`, `npm run test:state-machine-log-actions-copy-clear`, `tsx scripts/verify-universal-bottom-log.ts` — PASS
+  - `./node_modules/.bin/eslint` on touched files — PASS (0 errors)
+  - `./node_modules/.bin/tsc --noEmit` — PASS
+  - `npm run check-version`, `npm run test:agents-all`, `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `compile_applet`, and `lint_applet` — PASS

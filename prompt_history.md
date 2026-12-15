@@ -3056,3 +3056,27 @@ fix_it_trigger: manual
 error 0: Pre-warming failed: dev server process died. > subtitle-sync@2.1.155 dev > vite --port 3000 --host 0.0.0.0 VITE v8.1.5  ready in 2110 ms ➜  Local:   http://localhost:3000/ ➜  Network: http://169.254.8.1:3000/ ➜  Network: http://169.254.9.1:3000/ ➜  Network: http://169.254.169.1:3000/
 [AIS_METADATA_SECTION_END]
 ```
+
+---
+
+### Prompt 252: Log View — Folded Messages, Group by Type to Hide Noise, and Spot Issues & Surrounding Records
+
+```
+log view - is not presenting the logs in a manner which is easy to spot issues and the records around them. it unfolds all messages and doesnt have option to group messages by type to hide noise and identify issues.
+```
+
+---
+
+### Prompt 253: Question — Clarifying What "Noise" Means in Log View
+
+```
+do u understand what i meaned by refering the "noise" ?
+```
+
+---
+
+### Prompt 254: Support All Log Noise-Hiding, Repeat-Collapsing & Multi-Dimension Grouping Options
+
+```
+u can support all options mantioned to make viewing the logs easy to grasp
+```

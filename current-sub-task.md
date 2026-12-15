@@ -1,3 +1,3 @@
 # Current Sub-Task
 
-*(No active sub-task.)*
+_Idle — no active sub-task._

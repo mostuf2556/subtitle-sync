@@ -1,3 +1,3 @@
 # Active Tasks
 
-*(No active tasks.)*
+_No active tasks._
