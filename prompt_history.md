@@ -3080,3 +3080,11 @@ do u understand what i meaned by refering the "noise" ?
 ```
 u can support all options mantioned to make viewing the logs easy to grasp
 ```
+
+
+---
+
+### Prompt 255: Developer Mode / User Mode Toggle & Thin App-Store-Grade User Mode
+```
+a toggle to switch between developer mode and user mode. user mode should be very thin and intuitive for using and whould look like a real appstore app
+```

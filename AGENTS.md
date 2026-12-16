@@ -110,7 +110,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-u can support all options mantioned to make viewing the logs easy to grasp
+a toggle to switch between developer mode and user mode. user mode should be very thin and intuitive for using and whould look like a real appstore app
 ```
 
 

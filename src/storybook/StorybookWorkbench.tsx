@@ -25,6 +25,7 @@ import {
   History,
   Key,
   MessageSquarePlus,
+  Smartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +49,7 @@ import { ListeningGamePanel } from "@/components/ListeningGamePanel";
 import { TtsPlayHistoryPanel } from "@/components/TtsPlayHistoryPanel";
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
 import { OpenRouterSentenceGamePanel } from "@/components/OpenRouterSentenceGamePanel";
+import { UserModeView } from "@/components/user-mode/UserModeView";
 import type { TtsPlayHistoryEntry } from "@/utils/ttsPlayHistory";
 import {
   addExternalTtsAuditRecord,
@@ -76,7 +78,8 @@ type ComponentKey =
   | "alternative_player_view"
   | "listening_game"
   | "openrouter_sentence_game"
-  | "tts_history";
+  | "tts_history"
+  | "user_mode";
 
 export const StorybookWorkbench: React.FC = () => {
   const [selectedComponent, setSelectedComponent] = useState<ComponentKey>("tts_service");
@@ -349,6 +352,7 @@ export const StorybookWorkbench: React.FC = () => {
             { id: "listening_game", label: "Listening Game", icon: Headphones },
             { id: "openrouter_sentence_game", label: "AI Game (5x)", icon: MessageSquarePlus },
             { id: "tts_history", label: "TTS History", icon: History },
+            { id: "user_mode", label: "User Mode", icon: Smartphone },
           ].map((c) => {
             const Icon = c.icon;
             const isSelected = selectedComponent === c.id;
@@ -554,6 +558,7 @@ export const StorybookWorkbench: React.FC = () => {
                 {selectedComponent === "alternative_player_view" && "AlternativeVideoPlayerView"}
                 {selectedComponent === "listening_game" && "ListeningGamePanel"}
                 {selectedComponent === "tts_history" && "TtsPlayHistoryPanel"}
+                {selectedComponent === "user_mode" && "UserModeView"}
               </h1>
               <p className="text-xs text-muted-foreground">
                 Active Component Catalog:{" "}
@@ -1068,6 +1073,74 @@ export const StorybookWorkbench: React.FC = () => {
                     {historyActionNote}
                   </div>
                 )}
+              </div>
+            )}
+
+            {selectedComponent === "user_mode" && (
+              <div className="rounded-2xl overflow-hidden border border-border shadow-md">
+                <UserModeView
+                  surfaceMode="user"
+                  onSurfaceModeChange={() => {}}
+                  videoId="L2Ryrr6txwA"
+                  videoTitle="Guitar Lesson · Clean User Mode"
+                  videoAuthor="JustinGuitar"
+                  playerSlot={
+                    <div className="h-full w-full flex items-center justify-center bg-slate-900 text-white/80 text-xs">
+                      YouTube Player Surface
+                    </div>
+                  }
+                  isVideoPlaying={isPlaying}
+                  currentTimeSec={currentTimeSec}
+                  durationSec={180}
+                  onTogglePlay={() => setIsPlaying((p) => !p)}
+                  onSeekSec={setCurrentTimeSec}
+                  onPrevSentence={() => {}}
+                  onNextSentence={() => {}}
+                  onReplaySentence={() => {}}
+                  rows={[
+                    {
+                      start: 0,
+                      end: 4500,
+                      texts: {
+                        en: "Tap any word to hear pronunciation right away.",
+                        es: "Toca cualquier palabra para escuchar la pronunciación de inmediato.",
+                      },
+                    },
+                  ]}
+                  activeRowIndex={0}
+                  baseLanguage="en"
+                  baseLanguageName="English"
+                  activeTargetLanguage="es"
+                  activeTargetLanguageName="Spanish"
+                  availableTargetLanguages={[{ code: "es", name: "Spanish" }]}
+                  allLanguageCatalog={[
+                    { code: "es", name: "Spanish" },
+                    { code: "he", name: "Hebrew" },
+                  ]}
+                  selectedTargetLanguages={["es"]}
+                  onSelectActiveTargetLanguage={() => {}}
+                  onToggleLearningLanguage={() => {}}
+                  speechProgress={{ lang: "es", row: 0, start: 5, end: 14 }}
+                  speakingLang="es"
+                  speakingRow={0}
+                  isTtsPlayEnabled={true}
+                  onToggleTtsPlay={() => {}}
+                  activeTtsRate={1.0}
+                  onCycleTtsRate={() => {}}
+                  onSpeakText={() => {}}
+                  libraryVideos={[
+                    {
+                      id: "L2Ryrr6txwA",
+                      originalUrl: "https://www.youtube.com/watch?v=L2Ryrr6txwA",
+                      title: "Guitar Lesson · Clean User Mode",
+                      cues: [],
+                      timestamp: Date.now(),
+                    },
+                  ]}
+                  onSelectVideo={() => {}}
+                  theme="light"
+                  onToggleTheme={() => {}}
+                />
               </div>
             )}
           </div>

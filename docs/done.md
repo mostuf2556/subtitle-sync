@@ -12782,3 +12782,18 @@
   - `./node_modules/.bin/eslint` on touched files — PASS (0 errors)
   - `./node_modules/.bin/tsc --noEmit` — PASS
   - `npm run check-version`, `npm run test:agents-all`, `npm run test:no-duplicate-md`, `npm run test:lean-tokens`, `compile_applet`, and `lint_applet` — PASS
+
+
+### Task 488: Developer Mode / User Mode Toggle & Thin App-Store-Grade User Mode (`v2.1.159`) (`src/utils/surfaceMode.ts`, `src/components/user-mode/SurfaceModeToggle.tsx`, `src/components/user-mode/UserModeView.tsx`, `src/components/user-mode/UserModeView.stories.tsx`, `src/storybook/StorybookWorkbench.tsx`, `src/routes/index.tsx`, `scripts/verify-user-developer-mode.ts`, `package.json`, `android-shell/app/build.gradle.kts`)
+- **Changes**:
+  - Added `src/utils/surfaceMode.ts` (`AppSurfaceMode = "user" | "developer"`, URL query override resolution `?surface=user|developer` / `?ui=user|developer`, `localStorage` persistence `yt_app_surface_mode_v1`, preserving Developer Mode default for existing E2E routes).
+  - Created `src/components/user-mode/SurfaceModeToggle.tsx` (single-line segmented switch between `User Mode` and `Developer`, wired in both Developer Mode sticky header and User Mode sticky header).
+  - Created modular consumer `src/components/user-mode/UserModeView.tsx` (plus `src/components/user-mode/UserModeView.stories.tsx` and StorybookWorkbench registration) featuring a thin App-Store-style sticky header, responsive video player with interactive timeline scrubber, synced bilingual subtitle spotlight card with tap-to-pronounce word buttons and RTL support, language switcher, voice auto-speak & rate cycle controls, thumb-friendly Prev / Replay / Play-Pause / Next / Speak transport dock, searchable Transcript panel, and clean Videos & Languages sheet while hiding Developer Mode accordions, network inspector, floating tools, and log panels.
+  - Wired `appSurfaceMode` in `src/routes/index.tsx` cleanly above the conditional so switching between Developer Mode and User Mode preserves video ID, playback timestamp, play/pause state, subtitles, languages, and TTS preferences.
+  - Added & registered `scripts/verify-user-developer-mode.ts` (`test:user-developer-mode`), registered new files in `docs/files.md`, and synced single-source version `v2.1.159` (`code 20259`).
+- **Verification**:
+  - `npm run test:user-developer-mode` — PASS (unit checks, static isolation checks, desktop `1280x820` E2E, mobile portrait `390x844` E2E, Storybook `/storybook` preview)
+  - `npm run test:same-components-parity-policy`, `npm run test:native-tts-sync-highlight`, `npm run test:design-preservation` — PASS
+  - `./node_modules/.bin/tsc --noEmit` & `./node_modules/.bin/eslint` on touched files — PASS (0 errors)
+  - `npm run check-version`, `npm run test:agents-all` (24/24), `npm run test:no-duplicate-md`, `npm run test:lean-tokens` — PASS
+  - `compile_applet` and `lint_applet` — PASS
