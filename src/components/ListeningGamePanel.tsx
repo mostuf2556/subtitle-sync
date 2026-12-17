@@ -128,7 +128,7 @@ export const ListeningGamePanel: React.FC<ListeningGamePanelProps> = ({
   initialWithTranslations = true,
   onWithTranslationsChange,
   initialMinLetters = 4,
-  initialMaxWords = 8,
+  initialMaxWords = 10,
   initialListFilter = "words",
   onCreateSentencesWithOpenRouter,
   onPlaybackStateChange,

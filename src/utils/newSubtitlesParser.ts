@@ -61,7 +61,7 @@ export function isDotAbbreviationBoundary(
   if (dotIndex < 0 || dotIndex >= text.length || text[dotIndex] !== ".") return false;
 
   const prefix = text.slice(0, dotIndex + 1);
-  const match = prefix.match(/(?:^|[\s(\[])(([a-z][a-z'.-]{0,15}))\.$/i);
+  const match = prefix.match(/(?:^|[\s([])(([a-z][a-z'.-]{0,15}))\.$/i);
   if (!match) return false;
 
   const normalized = match[1]!.toLowerCase().replace(/[^a-z]/g, "");
@@ -157,7 +157,7 @@ export function buildSplitRegex(config: SimpleParserConfig): RegExp | null {
 
   if (config.customDelimiters && config.customDelimiters.trim().length > 0) {
     for (const ch of config.customDelimiters.trim()) {
-      const escaped = ch.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&");
+      const escaped = ch.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
       if (!escapedChars.includes(escaped)) {
         escapedChars.push(escaped);
       }
@@ -201,7 +201,7 @@ export function isSentenceWithinWordLimit(text: string, maxWords: number): boole
  */
 export function isCompleteSentence(text: string): boolean {
   if (!text || !text.trim()) return false;
-  const cleaned = text.trim().replace(/[\s"'”’»\)\]\}]+$/, "");
+  const cleaned = text.trim().replace(/[\s"'”’»)\]}]+$/, "");
   return /[,.?!]$/.test(cleaned);
 }
 
@@ -322,19 +322,84 @@ export function splitCuesIntoSentences(
 
 /**
  * Extracts overlapping text from a target language track for a given time window [start, end].
+ * Prefers segments with substantial overlap or midpoint containment and avoids concatenating
+ * multiple adjacent segments past `maxWords` when a word limit is active.
  */
-function getTextInWindow(cues: Cue[], start: number, end: number): string {
+function getTextInWindow(
+  cues: Cue[],
+  start: number,
+  end: number,
+  maxWords: number = 0,
+): string {
   if (!cues || cues.length === 0) return "";
-  const overlapping: string[] = [];
+  const overlapping = cues
+    .map((c, idx) => {
+      if (!(c.start < end && c.end > start)) return null;
+      const ov = Math.min(c.end, end) - Math.max(c.start, start);
+      const cDur = Math.max(1, c.end - c.start);
+      const wDur = Math.max(1, end - start);
+      const cMid = (c.start + c.end) / 2;
+      const wMid = (start + end) / 2;
+      const strongOverlap =
+        ov / cDur >= 0.35 ||
+        ov / wDur >= 0.35 ||
+        (cMid >= start && cMid <= end) ||
+        (wMid >= c.start && wMid <= c.end);
+      return { cue: c, idx, ov, strongOverlap };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  for (const c of cues) {
-    // If cue overlaps with [start, end]
-    if (c.start < end && c.end > start) {
-      overlapping.push(c.text.trim());
+  if (overlapping.length === 0) return "";
+
+  const strongMatches = overlapping.filter((entry) => entry.strongOverlap);
+  const candidates = strongMatches.length > 0 ? strongMatches : overlapping;
+
+  const fullJoined = candidates
+    .map((entry) => entry.cue.text.trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (maxWords <= 0 || candidates.length === 1 || countWords(fullJoined) <= maxWords) {
+    return fullJoined;
+  }
+
+  // Pick the highest-overlap segment and expand chronologically only while within maxWords
+  let bestPos = 0;
+  for (let i = 1; i < candidates.length; i++) {
+    if (candidates[i]!.ov > candidates[bestPos]!.ov) {
+      bestPos = i;
     }
   }
 
-  return overlapping.join(" ").replace(/\s+/g, " ").trim();
+  const chosenIndices = new Set<number>([bestPos]);
+  let currentWords = countWords(candidates[bestPos]!.cue.text);
+  let left = bestPos - 1;
+  let right = bestPos + 1;
+
+  while (left >= 0 || right < candidates.length) {
+    const leftOv = left >= 0 ? candidates[left]!.ov : -1;
+    const rightOv = right < candidates.length ? candidates[right]!.ov : -1;
+    const pickRight = rightOv >= leftOv;
+    const nextPos = pickRight ? right : left;
+    if (nextPos < 0 || nextPos >= candidates.length) break;
+    const candidateWords = countWords(candidates[nextPos]!.cue.text);
+    if (currentWords + candidateWords <= maxWords) {
+      chosenIndices.add(nextPos);
+      currentWords += candidateWords;
+    }
+    if (pickRight) right++;
+    else left--;
+  }
+
+  return candidates
+    .filter((_, pos) => chosenIndices.has(pos))
+    .map((entry) => entry.cue.text.trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -384,6 +449,29 @@ export function simpleAlign(
     }
   }
 
+  const targetSegmentLimit =
+    config.enabled &&
+    typeof config.maxWordsPerSentence === "number" &&
+    config.maxWordsPerSentence > 0
+      ? config.maxWordsPerSentence
+      : 0;
+
+  // Split target track cues by sentence boundaries so overlapping windows don't pull entire multi-sentence cues
+  const alignedTargetTracks: Record<string, Cue[]> = {};
+  for (const [code, cues] of Object.entries(parsedTracks)) {
+    if (code === effectiveBaseLang || code === baseLanguage) continue;
+    if (config.enabled && config.splitIntraCue && cues.length > 0) {
+      const splitTarget = splitCuesIntoSentences(cues, {
+        ...config,
+        maxWordsPerSentence: 0,
+        skipIncompleteSentences: false,
+      });
+      alignedTargetTracks[code] = splitTarget.length > 0 ? splitTarget : cues;
+    } else {
+      alignedTargetTracks[code] = cues;
+    }
+  }
+
   // Formulate rows aligned across all tracks
   const rows: Row[] = segments.map((seg) => {
     const texts: Record<string, string> = {
@@ -393,9 +481,8 @@ export function simpleAlign(
       texts[baseLanguage] = seg.text;
     }
 
-    for (const [code, cues] of Object.entries(parsedTracks)) {
-      if (code === effectiveBaseLang || code === baseLanguage) continue;
-      texts[code] = getTextInWindow(cues, seg.start, seg.end);
+    for (const [code, cues] of Object.entries(alignedTargetTracks)) {
+      texts[code] = getTextInWindow(cues, seg.start, seg.end, targetSegmentLimit);
     }
 
     return {

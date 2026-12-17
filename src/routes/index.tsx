@@ -4474,9 +4474,15 @@ function Index() {
     setSimpleParserConfig((prev) => ({
       ...prev,
       maxWordsPerSentence:
-        typeof settings?.maxWordsPerSentence === "number"
+        typeof settings?.maxWordsPerSentence === "number" &&
+        Number.isFinite(settings.maxWordsPerSentence) &&
+        settings.maxWordsPerSentence > 0
           ? settings.maxWordsPerSentence
-          : (savedMaxWords ?? prev.maxWordsPerSentence),
+          : savedMaxWords > 0
+            ? savedMaxWords
+            : prev.maxWordsPerSentence > 0
+              ? prev.maxWordsPerSentence
+              : 10,
       skipIncompleteSentences:
         typeof settings?.skipIncompleteSentences === "boolean"
           ? settings.skipIncompleteSentences
@@ -4517,7 +4523,11 @@ function Index() {
     setAudioTrackMode(enabled);
   };
   const [disableScrolling, setDisableScrollingState] = useState(() =>
-    typeof window !== "undefined" ? getDisableScrollingSetting() : true,
+    typeof window !== "undefined"
+      ? getAutoScrollSetting()
+        ? false
+        : getDisableScrollingSetting()
+      : true,
   );
   const onDisableScrollingChange = (disabled: boolean) => {
     setDisableScrollingState(disabled);
@@ -9785,26 +9795,36 @@ function Index() {
     if (targetRowIdx < 0) return;
 
     const scrollPanelToTargetRow = () => {
-      // Never auto-scroll or shift focus away if user is editing a form field or interacting inside setup/settings
+      // Never auto-scroll or shift focus away while user is actively editing a visible text/number/select field
       const activeEl =
         typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-      const isFormInputFocused = Boolean(
+      const activeInputType =
+        activeEl && activeEl.tagName === "INPUT"
+          ? ((activeEl as HTMLInputElement).type || "text").toLowerCase()
+          : "";
+      const isVisibleFocusedEl = Boolean(
         activeEl &&
-        (activeEl.tagName === "INPUT" ||
+        activeEl !== document.body &&
+        activeEl !== document.documentElement &&
+        activeEl.getClientRects().length > 0,
+      );
+      const isFormInputFocused = Boolean(
+        isVisibleFocusedEl &&
+        activeEl &&
+        ((activeEl.tagName === "INPUT" &&
+          !["checkbox", "radio", "button", "submit", "reset", "range"].includes(activeInputType)) ||
           activeEl.tagName === "TEXTAREA" ||
           activeEl.tagName === "SELECT" ||
           activeEl.isContentEditable),
       );
       const isInSetupOrSettingsFocus = Boolean(
+        isFormInputFocused &&
         activeEl?.closest?.(
           '#stage-2-learning-goals-card, #language-boxes-grid, [data-testid="learning-goals-filters-panel"], [data-testid="settings-accordion-panel"], [data-testid="beginner-preferences-tab"]',
         ),
       );
       const isUserFocusActive = Boolean(
-        activeEl &&
-        activeEl !== document.body &&
-        activeEl !== document.documentElement &&
-        (isFormInputFocused || isInSetupOrSettingsFocus),
+        isVisibleFocusedEl && (isFormInputFocused || isInSetupOrSettingsFocus),
       );
       if (isUserFocusActive) {
         return;
@@ -9822,8 +9842,10 @@ function Index() {
       if (panel && rowEl && panel.clientHeight > 0 && panel.scrollHeight > panel.clientHeight) {
         const panelRect = panel.getBoundingClientRect();
         const rowRect = rowEl.getBoundingClientRect();
+        const rowThead = rowEl.closest("table")?.querySelector("thead") as HTMLElement | null;
         const theadHeight =
-          (panel.querySelector("thead") as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
+          (rowThead ?? (panel.querySelector("thead") as HTMLElement | null))?.getBoundingClientRect()
+            .height ?? 0;
         const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
         const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
         panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;

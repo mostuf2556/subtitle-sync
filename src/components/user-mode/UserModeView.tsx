@@ -276,13 +276,17 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
   useEffect(() => {
     if (focusedRowIndex < 0 || !transcriptContainerRef.current) return;
     const container = transcriptContainerRef.current;
+    if (container.scrollHeight <= container.clientHeight) return;
     const activeEl = container.querySelector<HTMLElement>(
       `[data-user-transcript-row="${focusedRowIndex}"]`,
     );
     if (!activeEl) return;
-    const targetTop = activeEl.offsetTop - container.clientHeight / 2 + activeEl.clientHeight / 2;
+    const containerRect = container.getBoundingClientRect();
+    const activeRect = activeEl.getBoundingClientRect();
+    const desiredTop = (container.clientHeight - activeRect.height) / 2;
+    const delta = activeRect.top - containerRect.top - desiredTop;
     container.scrollTo({
-      top: Math.max(0, targetTop),
+      top: Math.max(0, container.scrollTop + delta),
       behavior: "smooth",
     });
   }, [focusedRowIndex]);
@@ -685,7 +689,7 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
             <div
               ref={transcriptContainerRef}
               data-testid="user-mode-transcript-list"
-              className="flex-1 overflow-y-auto divide-y divide-border/50 max-h-[420px] lg:max-h-none"
+              className="relative flex-1 overflow-y-auto divide-y divide-border/50 max-h-[420px] lg:max-h-none"
             >
               {filteredTranscriptRows.length > 0 ? (
                 filteredTranscriptRows.map(({ row, idx }) => {

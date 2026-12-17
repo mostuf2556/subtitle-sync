@@ -601,8 +601,18 @@ export const LearningGoalsFiltersPanel: React.FC<LearningGoalsFiltersPanelProps>
                                       {rec.languageText ? (
                                         <span>{rec.languageText}</span>
                                       ) : (
-                                        <span className="italic text-muted-foreground">
-                                          {rec.evaluatedText} (default fallback)
+                                        <span
+                                          data-testid={`learning-goals-lang-eligible-untranslated-${lang.code}-${rec.index}`}
+                                          className="inline-flex items-center gap-1.5 align-middle select-none"
+                                          title={`No ${lang.name} subtitle text calculated for this row yet (evaluated against ${effectiveDefaultLang ? effectiveDefaultLang.toUpperCase() : "default"} criteria)`}
+                                        >
+                                          <span
+                                            aria-hidden="true"
+                                            className="inline-block h-2.5 w-14 rounded-xs border border-amber-500/25 bg-[repeating-linear-gradient(-45deg,transparent,transparent_3px,rgba(245,158,11,0.18)_3px,rgba(245,158,11,0.18)_6px)]"
+                                          />
+                                          <span className="text-[10px] italic text-muted-foreground/80">
+                                            Not calculated
+                                          </span>
                                         </span>
                                       )}
                                     </td>

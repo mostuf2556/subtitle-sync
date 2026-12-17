@@ -1,6 +1,7 @@
 // json3 subtitle parsing + parallel sentence alignment strategies.
 import { removeAngleBrackets } from "../utils/captionParser";
 import { isInsidePairedWrapper } from "../utils/newSubtitlesParser";
+import { subtitleLanguageIdentity } from "../utils/subtitleLanguageColumns";
 
 export type Json3 = {
   wireMagic?: string;
@@ -26,6 +27,17 @@ export function subtitleColumnName(languageCode: string, name: string): string {
 }
 
 export function subtitleTextForColumn(row: Row, languageCode: string): string {
+  if (!row?.texts || !languageCode) return "";
+  if (Object.prototype.hasOwnProperty.call(row.texts, languageCode)) {
+    const exact = row.texts[languageCode] ?? "";
+    if (exact.trim().length > 0) return exact;
+  }
+  const targetIdentity = subtitleLanguageIdentity(languageCode);
+  for (const [key, value] of Object.entries(row.texts)) {
+    if (value && value.trim().length > 0 && subtitleLanguageIdentity(key) === targetIdentity) {
+      return value;
+    }
+  }
   return Object.prototype.hasOwnProperty.call(row.texts, languageCode)
     ? (row.texts[languageCode] ?? "")
     : "";

@@ -29,6 +29,7 @@ export type AppStateProvider = () => any;
 class LogRingBuffer {
   private buffer: LogEntry[] = [];
   private subscribers: Set<() => void> = new Set();
+  private notifyTimer: ReturnType<typeof setTimeout> | null = null;
   private appStateProvider: AppStateProvider | null = null;
 
   public registerAppStateProvider(provider: AppStateProvider): void {
@@ -547,11 +548,15 @@ class LogRingBuffer {
   }
 
   private notify(): void {
-    this.subscribers.forEach((cb) => {
-      try {
-        cb();
-      } catch {}
-    });
+    if (this.notifyTimer !== null) return;
+    this.notifyTimer = setTimeout(() => {
+      this.notifyTimer = null;
+      this.subscribers.forEach((cb) => {
+        try {
+          cb();
+        } catch {}
+      });
+    }, 16);
   }
 }
 

@@ -460,6 +460,27 @@ try {
     );
     console.log(`✅ Step 3A.4 PASS: 5s cooldown held manual scroll=0 and resumed automatically (scrollTop=${Math.round(scrollAfterCooldown)}).`);
 
+    // Residual focus on Learning Goals filters button must NOT permanently block post-cooldown auto-scroll
+    await page.getByTestId("btn-criteria-action-highlight").click();
+    await page.evaluate(() => {
+      const panel = document.getElementById("subtitles-table-panel")!;
+      panel.scrollTop = 0;
+    });
+    const row36Sec = await getRowTiming(page, 36);
+    await page.evaluate((sec) => {
+      const p = (window as unknown as { __mockYtPlayer: { seekTo: (s: number) => void } }).__mockYtPlayer;
+      p.seekTo(sec);
+    }, row36Sec);
+    await page.waitForTimeout(5200);
+    const scrollWithFilterFocus = await page.evaluate(
+      () => document.getElementById("subtitles-table-panel")!.scrollTop,
+    );
+    assert.ok(
+      scrollWithFilterFocus > 150,
+      `Residual focus on learning-goals-filters-panel button must NOT permanently block auto-scroll after cooldown (scrollTop=${scrollWithFilterFocus})`,
+    );
+    console.log(`✅ Step 3A.5 PASS: Auto-scroll resumed cleanly despite focus remaining on filters panel button (scrollTop=${Math.round(scrollWithFilterFocus)}).`);
+
     assert.equal(pageErrors.length, 0, `Expected 0 pageerrors in Advanced mode, got: ${pageErrors.join("; ")}`);
     assert.equal(
       await page.getByTestId("floating-error-button").count(),
@@ -556,6 +577,12 @@ try {
 
     // Verify Beginner Preferences tab Disable Scrolling checkbox synced cleanly
     await page.getByTestId("beginner-tab-preferences").click();
+    const globalFeaturesAcc = page.getByTestId("learning-goal-accordion-beginner-global-features");
+    await globalFeaturesAcc.waitFor({ state: "visible", timeout: 10000 });
+    const isGlobalOpen = await globalFeaturesAcc.evaluate((el) => (el as HTMLDetailsElement).open);
+    if (!isGlobalOpen) {
+      await page.getByTestId("learning-goal-summary-beginner-global-features").click();
+    }
     await page.waitForSelector('[data-testid="beginner-disable-scrolling-toggle"]', { timeout: 10000 });
     const disableScrollingChecked = await page
       .getByTestId("beginner-disable-scrolling-toggle")
@@ -574,6 +601,55 @@ try {
     );
 
     console.log(`✅ Step 3B PASS: Beginner Mode auto-scrolled on row 16 (${Math.round(begScrollAfterEnable)}) -> row 30 (${Math.round(begScrollRow30)}) with synced preferences parity.`);
+    await context.close();
+  }
+
+  // =========================================================================
+  // 3C. User Mode Transcript Auto-Scroll Accuracy
+  // =========================================================================
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.route("**/youtube.com/iframe_api*", (route) => {
+      route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: "/* mocked youtube iframe_api */",
+      });
+    });
+
+    await page.addInitScript(mockPlayerInitScript("expert"));
+    await page.goto(`${APP_URL}/?v=L2Ryrr6txwA&surface=user`, {
+      waitUntil: "domcontentloaded",
+    });
+
+    await page.waitForSelector('[data-testid="user-mode-transcript-list"] [data-user-transcript-row="25"]', {
+      timeout: 25000,
+    });
+    await page.locator('[data-user-transcript-row="25"]').click();
+    await page.waitForFunction(
+      () => (document.querySelector('[data-testid="user-mode-transcript-list"]')?.scrollTop ?? 0) > 100,
+      undefined,
+      { timeout: 3000 },
+    );
+
+    const userScrollState = await page.evaluate(() => {
+      const container = document.querySelector('[data-testid="user-mode-transcript-list"]') as HTMLElement;
+      const row = container.querySelector('[data-user-transcript-row="25"]') as HTMLElement;
+      const cRect = container.getBoundingClientRect();
+      const rRect = row.getBoundingClientRect();
+      return {
+        scrollTop: container.scrollTop,
+        visibleInContainer: rRect.top >= cRect.top - 5 && rRect.bottom <= cRect.bottom + 5,
+      };
+    });
+    assert.ok(userScrollState.scrollTop > 100, `User Mode transcript must scroll (scrollTop=${userScrollState.scrollTop})`);
+    assert.ok(userScrollState.visibleInContainer, "Row 25 must be centered/visible inside user-mode-transcript-list");
+    assert.equal(pageErrors.length, 0, `Expected 0 pageerrors in User Mode, got: ${pageErrors.join("; ")}`);
+    console.log(`✅ Step 3C PASS: User Mode transcript auto-scrolled row 25 cleanly into container (scrollTop=${Math.round(userScrollState.scrollTop)}).`);
     await context.close();
   }
 } finally {

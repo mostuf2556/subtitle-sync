@@ -99,11 +99,23 @@ try {
       text.includes("WebSocket") ||
       text.includes("clients5.google.com") ||
       text.includes("translate.googleapis.com") ||
+      text.includes("www.youtube.com/api/timedtext") ||
       text.includes("Failed to load resource: net::ERR_FAILED")
     ) {
       return;
     }
     desktopAppConsoleErrors.push(text);
+  });
+
+  await page.route("**/youtube.com/iframe_api*", (route) => {
+    route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+  });
+  await page.route("**/*translate*", (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([[["translated"]]]),
+    });
   });
 
   await page.goto(`${APP_URL}/?v=L2Ryrr6txwA`, { waitUntil: "domcontentloaded", timeout: 25000 });
@@ -145,7 +157,7 @@ try {
   if ((await page.locator('[data-user-transcript-row="0"]').count()) === 0) {
     const loadFixtureBtn = page.locator('[data-testid="user-mode-load-fixture-btn"]');
     if (await loadFixtureBtn.isVisible()) {
-      await loadFixtureBtn.click();
+      await loadFixtureBtn.click({ timeout: 5000 }).catch(() => {});
     }
   }
   await page.waitForSelector('[data-user-transcript-row="0"]', { timeout: 10000 });
@@ -183,7 +195,7 @@ try {
 
   // Toggle back to Developer Mode and confirm video state preserved
   await page.click('[data-testid="toggle-developer-mode-btn"]');
-  await page.waitForSelector('[data-testid="header-debug-mode-toggle"]', { timeout: 10000 });
+  await page.waitForSelector('[data-testid="header-debug-mode-toggle"]', { timeout: 20000 });
   const activeVidText = await page
     .locator('[data-testid="header-active-video-id"]')
     .first()

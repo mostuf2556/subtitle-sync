@@ -30,11 +30,11 @@ console.log("✅ PASS: countWords correctly calculates word counts.");
 
 const routeContent = fs.readFileSync(path.join(process.cwd(), "src/routes/index.tsx"), "utf8");
 assert.ok(
-  /isSentenceWithinWordLimit\(\s*sourceSentences\[idx\]\s*\|\|\s*""/.test(routeContent),
+  /isSentenceWithinWordLimit\(\s*(sent|sourceSentences\[idx\]\s*\|\|\s*"")/.test(routeContent),
   "On-demand translations must skip source sentences exceeding the parser word limit",
 );
 assert.ok(
-  routeContent.includes("isSentenceWithinWordLimit(baseText, maxTtsWordsRef.current)"),
+  /isSentenceWithinWordLimit\(baseText,\s*(langMaxWords|maxTtsWordsRef\.current)\)/.test(routeContent),
   "Playback TTS must skip base sentences exceeding the parser word limit",
 );
 
@@ -159,12 +159,62 @@ const tracks = {
     ],
   },
 };
+assert.strictEqual(
+  DEFAULT_SIMPLE_PARSER_CONFIG.maxWordsPerSentence,
+  10,
+  "DEFAULT_SIMPLE_PARSER_CONFIG.maxWordsPerSentence must default to 10",
+);
 const alignedRows = simpleAlign(tracks, "en", configLimit5);
 assert.strictEqual(alignedRows.length, sentencesLimit5.length, "Aligned rows match discarded sentence count");
 for (const row of alignedRows) {
   assert.ok(countWords(row.texts["en"]) <= 5, "Every base language row respects maxWordsPerSentence");
 }
-console.log("✅ PASS: simpleAlign respects maxWordsPerSentence filtering.");
+
+// Target tracks with multi-sentence cues must also split and avoid concatenating past maxWordsPerSentence
+const multiSentenceTargetTracks = {
+  en: {
+    events: [
+      { tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "First short part." }] },
+      { tStartMs: 2000, dDurationMs: 2000, segs: [{ utf8: "Second short part." }] },
+    ],
+  },
+  es: {
+    events: [
+      {
+        tStartMs: 0,
+        dDurationMs: 4000,
+        segs: [
+          {
+            utf8: "Primera parte corta aquí ahora. Segunda parte corta también aquí ahora.",
+          },
+        ],
+      },
+    ],
+  },
+};
+const alignedTargetSplit = simpleAlign(multiSentenceTargetTracks, "en", {
+  ...DEFAULT_SIMPLE_PARSER_CONFIG,
+  maxWordsPerSentence: 10,
+});
+assert.strictEqual(alignedTargetSplit.length, 2, "Expected 2 aligned rows");
+assert.ok(
+  countWords(alignedTargetSplit[0]!.texts["es"] || "") <= 10,
+  `Expected aligned row 0 target text <= 10 words, got '${alignedTargetSplit[0]!.texts["es"]}'`,
+);
+assert.ok(
+  countWords(alignedTargetSplit[1]!.texts["es"] || "") <= 10,
+  `Expected aligned row 1 target text <= 10 words, got '${alignedTargetSplit[1]!.texts["es"]}'`,
+);
+
+const listeningGameContent = fs.readFileSync(
+  path.join(process.cwd(), "src/components/ListeningGamePanel.tsx"),
+  "utf-8",
+);
+assert.ok(
+  listeningGameContent.includes("initialMaxWords = 10"),
+  "ListeningGamePanel must default initialMaxWords to 10",
+);
+console.log("✅ PASS: simpleAlign respects maxWordsPerSentence filtering and target-track splitting.");
 
 // 4. Test shared component & usage in Advanced and Beginner modes
 console.log("4. Testing shared MaxWordsPerSentenceInput component integration...");
