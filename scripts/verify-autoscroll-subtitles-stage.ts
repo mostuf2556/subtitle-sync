@@ -481,6 +481,35 @@ try {
     );
     console.log(`✅ Step 3A.5 PASS: Auto-scroll resumed cleanly despite focus remaining on filters panel button (scrollTop=${Math.round(scrollWithFilterFocus)}).`);
 
+    // Multiple Tables mode must also auto-scroll #subtitles-table-panel accurately
+    await page.getByTestId("btn-table-mode-multiple").click();
+    await page.waitForSelector('[data-testid="subtitles-multiple-tables-container"]', {
+      timeout: 5000,
+    });
+    await page.evaluate(() => {
+      const panel = document.getElementById("subtitles-table-panel")!;
+      panel.scrollTop = 0;
+    });
+    const row42Sec = await getRowTiming(page, 42);
+    if (row42Sec > 0) {
+      await page.evaluate((sec) => {
+        const p = (window as unknown as { __mockYtPlayer: { seekTo: (s: number) => void } })
+          .__mockYtPlayer;
+        p.seekTo(sec);
+      }, row42Sec);
+      await page.waitForTimeout(5200);
+      const scrollInMultipleMode = await page.evaluate(
+        () => document.getElementById("subtitles-table-panel")!.scrollTop,
+      );
+      assert.ok(
+        scrollInMultipleMode > 150,
+        `Multiple-tables mode must auto-scroll #subtitles-table-panel to active row (scrollTop=${scrollInMultipleMode})`,
+      );
+      console.log(
+        `✅ Step 3A.6 PASS: Multiple-tables mode auto-scrolled #subtitles-table-panel (scrollTop=${Math.round(scrollInMultipleMode)}).`,
+      );
+    }
+
     assert.equal(pageErrors.length, 0, `Expected 0 pageerrors in Advanced mode, got: ${pageErrors.join("; ")}`);
     assert.equal(
       await page.getByTestId("floating-error-button").count(),

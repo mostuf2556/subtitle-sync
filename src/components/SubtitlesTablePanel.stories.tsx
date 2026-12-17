@@ -91,12 +91,35 @@ const InteractiveWrapper: React.FC<Partial<SubtitlesTablePanelProps>> = (props) 
   );
 };
 
+const rowsWithUncalculatedCells: Row[] = [
+  ...sampleRows,
+  {
+    start: 11.0,
+    end: 15.0,
+    texts: {
+      en: "Cells without calculated text show a muted color pattern.",
+      es: "",
+      he: "",
+    },
+  },
+];
+
 export const SingleTableMode: Story = {
   render: () => <InteractiveWrapper tableDisplayMode="single" />,
 };
 
 export const MultipleTablesMode: Story = {
   render: () => <InteractiveWrapper tableDisplayMode="multiple" />,
+};
+
+export const WithUncalculatedCells: Story = {
+  render: () => (
+    <InteractiveWrapper
+      tableDisplayMode="single"
+      rows={rowsWithUncalculatedCells}
+      displayedRows={rowsWithUncalculatedCells}
+    />
+  ),
 };
 
 export const HighlightCriteriaMode: Story = {
@@ -106,4 +129,3 @@ export const HighlightCriteriaMode: Story = {
 export const Interactive: Story = {
   render: () => <InteractiveWrapper />,
 };
-

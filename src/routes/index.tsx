@@ -4535,6 +4535,11 @@ function Index() {
     if (disabled) {
       setAutoFocusState(false);
       setAutoScrollSetting(false);
+    } else if (!disableAutoFocus) {
+      autoScrollToggleBypassUntilRef.current = Date.now() + 800;
+      resetUserInteractionTimestamp();
+      setAutoFocusState(true);
+      setAutoScrollSetting(true);
     }
   };
   const [disableAutoFocus, setDisableAutoFocusState] = useState(() =>
@@ -4546,6 +4551,11 @@ function Index() {
     if (disabled) {
       setAutoFocusState(false);
       setAutoScrollSetting(false);
+    } else if (!disableScrolling) {
+      autoScrollToggleBypassUntilRef.current = Date.now() + 800;
+      resetUserInteractionTimestamp();
+      setAutoFocusState(true);
+      setAutoScrollSetting(true);
     }
   };
   const autoScrollToggleBypassUntilRef = useRef<number>(0);
@@ -9844,8 +9854,9 @@ function Index() {
         const rowRect = rowEl.getBoundingClientRect();
         const rowThead = rowEl.closest("table")?.querySelector("thead") as HTMLElement | null;
         const theadHeight =
-          (rowThead ?? (panel.querySelector("thead") as HTMLElement | null))?.getBoundingClientRect()
-            .height ?? 0;
+          (
+            rowThead ?? (panel.querySelector("thead") as HTMLElement | null)
+          )?.getBoundingClientRect().height ?? 0;
         const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
         const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
         panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;

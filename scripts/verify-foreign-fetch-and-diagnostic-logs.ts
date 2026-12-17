@@ -89,18 +89,20 @@ async function runVerification() {
   );
   console.log("  ✓ On-demand translation manager contains mirror fallback endpoints and foreign track logging.");
 
-  // 5. Verify SubtitleRow Pending Translation Indicator
-  console.log("\n[5] Verifying SubtitleRow UI Pending Translation Indicator...");
+  // 5. Verify SubtitleRow Uncalculated Cell Indicator (no misleading "Translating..." text)
+  console.log("\n[5] Verifying SubtitleRow UI Uncalculated Cell Pattern Indicator...");
   const subtitleRowFile = fs.readFileSync(path.join(process.cwd(), "src/components/SubtitleRow.tsx"), "utf8");
   assert.ok(
-    subtitleRowFile.includes("Translating..."),
-    "SubtitleRow must render 'Translating...' instead of null/blank when translation is pending",
+    !subtitleRowFile.includes("Translating...") &&
+      subtitleRowFile.includes('data-cell-status={isUncalculated ? "uncalculated" : "calculated"}') &&
+      subtitleRowFile.includes("repeating-linear-gradient"),
+    "SubtitleRow must render an uncalculated hatch color pattern instead of misleading 'Translating...' text",
   );
   assert.ok(
     subtitleRowFile.includes("sentence-pending-indicator-"),
     "SubtitleRow must include testid for sentence-pending-indicator",
   );
-  console.log("  ✓ SubtitleRow renders visible pending indicator for in-progress foreign translations.");
+  console.log("  ✓ SubtitleRow renders muted hatch pattern for uncalculated cells without 'Translating...' text.");
 
   // 6. Verify StateMachineActionLogsInspector includes full log levels and copy button
   console.log("\n[6] Verifying Action Logs Inspector Copy-to-Clipboard & Level Filters...");
