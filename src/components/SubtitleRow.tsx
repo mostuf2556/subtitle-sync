@@ -139,31 +139,47 @@ export const SubtitleRow = memo(function SubtitleRow({
         });
         const isPrimary = primaryTtsLang ? l.code === primaryTtsLang : false;
         const palette = getLanguageColorPalette(l.code);
+        const isUncalculated = !columnText || columnText.trim().length === 0;
+        const uncalculatedCellPattern =
+          "bg-[repeating-linear-gradient(-45deg,rgba(148,163,184,0.08),rgba(148,163,184,0.08)_6px,rgba(148,163,184,0.18)_6px,rgba(148,163,184,0.18)_12px)] dark:bg-[repeating-linear-gradient(-45deg,rgba(148,163,184,0.06),rgba(148,163,184,0.06)_6px,rgba(148,163,184,0.16)_6px,rgba(148,163,184,0.16)_12px)]";
         return (
           <td
             key={`${l.code}-${colIdx}`}
             dir={RTL.has(l.code) ? "rtl" : "ltr"}
             data-language-column={l.code}
             data-lang-cell={l.code}
+            data-cell-status={isUncalculated ? "uncalculated" : "calculated"}
             data-testid={`subtitle-cell-${actualIndex}-${l.code}`}
             data-tts-pronounced={isPronouncedHighlight ? "true" : undefined}
             data-tts-eligible={isEligible ? "true" : "false"}
             data-tts-role={isPrimary ? "primary" : primaryTtsLang ? "secondary" : undefined}
+            title={isUncalculated ? "Not calculated" : undefined}
             className={`px-3.5 py-2.5 text-sm leading-relaxed transition-colors min-w-[12rem] border-r border-border/40 ${
               freezeColumns && isFirstCol
                 ? `sticky left-42 z-10 ${isActive ? "bg-accent/95 backdrop-blur-xs font-medium text-foreground" : "bg-card/95"} shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]`
                 : ""
-            } ${isActive ? palette.cellActiveBg : palette.cellBg} ${
-              isPronouncedHighlight ? "ring-1 ring-inset ring-primary/40 font-medium" : ""
-            }`}
+            } ${
+              isUncalculated
+                ? uncalculatedCellPattern
+                : isActive
+                  ? palette.cellActiveBg
+                  : palette.cellBg
+            } ${isPronouncedHighlight ? "ring-1 ring-inset ring-primary/40 font-medium" : ""}`}
           >
-            {tracks && !tracks[l.code] && !columnText ? (
-              <span
+            {isUncalculated ? (
+              <div
                 data-testid={`sentence-pending-indicator-${actualIndex}-${l.code}`}
-                className="text-[11px] text-muted-foreground/50 italic select-none"
+                data-cell-status="uncalculated"
+                aria-label="Cell not calculated"
+                title="Not calculated"
+                className="flex items-center py-1 select-none"
               >
-                Translating...
-              </span>
+                <span
+                  aria-hidden="true"
+                  className="block h-3.5 w-full rounded-sm border border-slate-400/30 dark:border-slate-500/35 bg-[repeating-linear-gradient(-45deg,rgba(100,116,139,0.08),rgba(100,116,139,0.08)_4px,rgba(100,116,139,0.22)_4px,rgba(100,116,139,0.22)_8px)] dark:bg-[repeating-linear-gradient(-45deg,rgba(148,163,184,0.08),rgba(148,163,184,0.08)_4px,rgba(148,163,184,0.24)_4px,rgba(148,163,184,0.24)_8px)]"
+                />
+                <span className="sr-only">Not calculated</span>
+              </div>
             ) : (
               <div
                 data-testid={`sentence-container-${actualIndex}-${l.code}`}

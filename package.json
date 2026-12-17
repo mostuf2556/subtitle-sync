@@ -1,6 +1,6 @@
 {
   "name": "subtitle-sync",
-  "version": "2.1.159",
+  "version": "2.1.160",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -470,6 +470,7 @@
     "test:native-tts-sync-highlight": "tsx scripts/verify-native-tts-sync-highlight.ts",
     "test:log-viewer-grouping-folding-context": "tsx scripts/verify-log-viewer-grouping-folding-context.ts",
     "test:user-developer-mode": "tsx scripts/verify-user-developer-mode.ts",
+    "test:subtitles-uncalculated-cell-pattern": "tsx scripts/verify-subtitles-uncalculated-cell-pattern.ts",
     "test:android": "bash scripts/run-android-e2e.sh"
   },
   "overrides": {
