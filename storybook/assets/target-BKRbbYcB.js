@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./jsx-runtime-D5JP-aZv.js";import{n}from"./rolldown-runtime-DkW27tQK.js";var r,i;function a(){return(a=n((()=>{t(),r=[[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}],[`circle`,{cx:`12`,cy:`12`,r:`6`,key:`1vlfrh`}],[`circle`,{cx:`12`,cy:`12`,r:`2`,key:`1c9p78`}]],i=e(`target`,r)})))()}export{a as n,i as t};
