@@ -10657,6 +10657,75 @@ function Index() {
             themeWasSelectedRef.current = true;
             setTheme((prev) => (prev === "light" ? "dark-blue" : "light"));
           }}
+          languageGoals={{
+            activeCompositionId: activeRatioCompositionId,
+            compositions: storedCompositions,
+            onSelectComposition: handleSelectRatioComposition,
+            onSaveProfile: handleSaveComposition,
+            onUpdateProfile: handleUpdateRatioComposition,
+            onDeleteProfile: handleDeleteRatioComposition,
+            baseLanguage,
+            baseLanguageName,
+            primaryTtsLang,
+            targetLanguages,
+            languageOrder,
+            onMoveLanguage: moveLanguage,
+            ttsRatios,
+            onTtsRatioChange: (langCode, ratio) => {
+              setTtsRatios((current) => ({ ...current, [langCode]: ratio }));
+              saveTtsRatioPreference(langCode, ratio);
+              if (videoId) {
+                saveVideoSettings(videoId, { ttsRatios: { [langCode]: ratio } });
+              }
+            },
+            ttsRates: rates,
+            onTtsRateChange: (langCode, rate) => {
+              recordUserInteraction(Date.now());
+              setRates((current) => ({ ...current, [langCode]: rate }));
+              saveTtsRatePreference(langCode, rate);
+              if (videoId) {
+                saveVideoSettings(videoId, { ttsRates: { [langCode]: rate } });
+              }
+            },
+            ttsVolumes,
+            onTtsVolumeChange: (langCode, volume) => {
+              setTtsVolumes((current) => ({ ...current, [langCode]: volume }));
+              saveTtsVolumePreference(langCode, volume);
+              if (videoId) {
+                saveVideoSettings(videoId, { ttsVolumes: { [langCode]: volume } });
+              }
+            },
+            ttsBlacklist,
+            onToggleTtsBlacklist: handleToggleTtsBlacklist,
+            zeroKnowledgeMap,
+            onToggleZeroKnowledge: handleToggleZeroKnowledge,
+            getWordPickStrategy: getPickWordStrategy,
+            onSetWordPickStrategy: handleSetPickWordStrategy,
+            wordTranslationLang,
+            onWordTranslationLangChange: handleSetWordTranslationLang,
+            maxWordsPerSentence: simpleParserConfig.maxWordsPerSentence ?? 10,
+            onMaxWordsPerSentenceChange: (val) => {
+              handleSimpleParserConfigChange({
+                ...simpleParserConfig,
+                maxWordsPerSentence: val,
+              });
+            },
+            skipIncompleteSentences: Boolean(simpleParserConfig.skipIncompleteSentences),
+            onSkipIncompleteSentencesChange: (val) => {
+              handleSimpleParserConfigChange({
+                ...simpleParserConfig,
+                skipIncompleteSentences: val,
+              });
+            },
+            languageMaxWords,
+            onLanguageMaxWordsChange: handleLanguageMaxWordsChange,
+            languageSkipIncomplete,
+            onLanguageSkipIncompleteChange: handleLanguageSkipIncompleteChange,
+            onResetAllLanguageCriteria: handleResetAllLanguageCriteria,
+            criteriaMatchAction,
+            onCriteriaMatchActionChange: handleCriteriaMatchActionChange,
+            rows,
+          }}
         />
       ) : (
         <>

@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { UserModeView, type UserModeViewProps } from "./UserModeView";
 import type { Row } from "@/types";
 import type { AppSurfaceMode } from "@/utils/surfaceMode";
+import type { CriteriaMatchAction, PickWordStrategy } from "@/lib/playback-preferences";
+import { BUILT_IN_COMPOSITIONS } from "@/utils/ratioCompositionsManager";
 
 const SAMPLE_ROWS: Row[] = [
   {
@@ -64,6 +66,22 @@ const InteractiveStoryWrapper: React.FC<Partial<UserModeViewProps>> = (props) =>
   const [rate, setRate] = useState(1.0);
   const [theme, setTheme] = useState<"light" | "dark" | "dark-blue">("light");
   const [currentTimeSec, setCurrentTimeSec] = useState(5.4);
+  const [activeCompositionId, setActiveCompositionId] = useState(
+    BUILT_IN_COMPOSITIONS[0]?.id || "even",
+  );
+  const [languageOrder, setLanguageOrder] = useState(["en", "es", "he"]);
+  const [ttsRatios, setTtsRatios] = useState<Record<string, number>>({ en: 1, es: 2, he: 1 });
+  const [ttsRates, setTtsRates] = useState<Record<string, number>>({ en: 1.0, es: 1.0, he: 0.9 });
+  const [ttsVolumes, setTtsVolumes] = useState<Record<string, number>>({ en: 1, es: 1, he: 1 });
+  const [ttsBlacklist, setTtsBlacklist] = useState<string[]>([]);
+  const [zeroKnowledgeMap, setZeroKnowledgeMap] = useState<Record<string, boolean>>({});
+  const [wordStrategies, setWordStrategies] = useState<Record<string, PickWordStrategy>>({});
+  const [wordTranslationLang, setWordTranslationLang] = useState("");
+  const [maxWords, setMaxWords] = useState(10);
+  const [skipIncomplete, setSkipIncomplete] = useState(false);
+  const [languageMaxWords, setLanguageMaxWords] = useState<Record<string, number>>({});
+  const [languageSkipIncomplete, setLanguageSkipIncomplete] = useState<Record<string, boolean>>({});
+  const [criteriaAction, setCriteriaAction] = useState<CriteriaMatchAction>("filter");
 
   const rows = props.rows ?? SAMPLE_ROWS;
 
@@ -141,6 +159,74 @@ const InteractiveStoryWrapper: React.FC<Partial<UserModeViewProps>> = (props) =>
         onLoadDemoSubtitles={props.onLoadDemoSubtitles}
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === "light" ? "dark" : "light"))}
+        languageGoals={{
+          activeCompositionId,
+          compositions: BUILT_IN_COMPOSITIONS,
+          onSelectComposition: (comp) => setActiveCompositionId(comp.id),
+          onSaveProfile: () => {},
+          onUpdateProfile: () => {},
+          onDeleteProfile: () => {},
+          baseLanguage: "en",
+          baseLanguageName: "English",
+          targetLanguages: selectedTargetLanguages,
+          languageOrder,
+          onMoveLanguage: (code, delta) => {
+            setLanguageOrder((prev) => {
+              const idx = prev.indexOf(code);
+              const nextIdx = idx + delta;
+              if (idx < 0 || nextIdx < 0 || nextIdx >= prev.length) return prev;
+              const copy = [...prev];
+              [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+              return copy;
+            });
+          },
+          ttsRatios,
+          onTtsRatioChange: (code, ratio) => setTtsRatios((p) => ({ ...p, [code]: ratio })),
+          ttsRates,
+          onTtsRateChange: (code, nextRate) => setTtsRates((p) => ({ ...p, [code]: nextRate })),
+          ttsVolumes,
+          onTtsVolumeChange: (code, vol) => setTtsVolumes((p) => ({ ...p, [code]: vol })),
+          ttsBlacklist,
+          onToggleTtsBlacklist: (code) =>
+            setTtsBlacklist((prev) =>
+              prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+            ),
+          zeroKnowledgeMap,
+          onToggleZeroKnowledge: (code) =>
+            setZeroKnowledgeMap((prev) => ({ ...prev, [code]: !prev[code] })),
+          getWordPickStrategy: (code) => wordStrategies[code] || "longest",
+          onSetWordPickStrategy: (strategy, code) =>
+            setWordStrategies((prev) => ({ ...prev, [code]: strategy })),
+          wordTranslationLang,
+          onWordTranslationLangChange: setWordTranslationLang,
+          maxWordsPerSentence: maxWords,
+          onMaxWordsPerSentenceChange: setMaxWords,
+          skipIncompleteSentences: skipIncomplete,
+          onSkipIncompleteSentencesChange: setSkipIncomplete,
+          languageMaxWords,
+          onLanguageMaxWordsChange: (code, val) =>
+            setLanguageMaxWords((prev) => {
+              const next = { ...prev };
+              if (val === undefined) delete next[code];
+              else next[code] = val;
+              return next;
+            }),
+          languageSkipIncomplete,
+          onLanguageSkipIncompleteChange: (code, val) =>
+            setLanguageSkipIncomplete((prev) => {
+              const next = { ...prev };
+              if (val === undefined) delete next[code];
+              else next[code] = val;
+              return next;
+            }),
+          onResetAllLanguageCriteria: () => {
+            setLanguageMaxWords({});
+            setLanguageSkipIncomplete({});
+          },
+          criteriaMatchAction: criteriaAction,
+          onCriteriaMatchActionChange: setCriteriaAction,
+          rows,
+        }}
       />
     </div>
   );

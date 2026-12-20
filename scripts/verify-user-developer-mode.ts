@@ -67,7 +67,31 @@ assert.ok(
   fs.existsSync(path.join(rootDir, "src/components/user-mode/UserModeView.stories.tsx")),
   "UserModeView.stories.tsx must exist for Storybook coverage",
 );
-console.log("✅ Step 2 PASS: Static isolation & Storybook coverage verified.");
+const userGoalsPath = path.join(rootDir, "src/components/user-mode/UserModeLanguageGoalsPanel.tsx");
+assert.ok(
+  fs.existsSync(userGoalsPath),
+  "UserModeLanguageGoalsPanel.tsx must exist for User Mode Language Goals parity",
+);
+assert.ok(
+  fs.existsSync(
+    path.join(rootDir, "src/components/user-mode/UserModeLanguageGoalsPanel.stories.tsx"),
+  ),
+  "UserModeLanguageGoalsPanel.stories.tsx must exist for Storybook coverage",
+);
+const userGoalsSrc = fs.readFileSync(userGoalsPath, "utf-8");
+for (const sharedComp of [
+  "LanguageRatioCompositionSelector",
+  "WordTranslationLanguageSelector",
+  "LearningGoalsFiltersPanel",
+]) {
+  assert.ok(
+    userGoalsSrc.includes(sharedComp),
+    `UserModeLanguageGoalsPanel must reuse shared ${sharedComp} for parity with Developer Mode`,
+  );
+}
+console.log(
+  "✅ Step 2 PASS: Static isolation, Language Goals component parity & Storybook coverage verified.",
+);
 
 // 3. Live Playwright Chromium E2E checks across Desktop & Mobile Portrait
 const APP_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
@@ -104,7 +128,7 @@ try {
     ) {
       return;
     }
-    desktopAppConsoleErrors.push(text);
+    desktopAppConsoleErrors.push(`${text} [${msg.location()?.url || "unknown"}]`);
   });
 
   await page.route("**/youtube.com/iframe_api*", (route) => {
@@ -116,6 +140,9 @@ try {
       contentType: "application/json",
       body: JSON.stringify([[["translated"]]]),
     });
+  });
+  await page.route("**/tts3.lovable.app/**", (route) => {
+    route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });
 
   await page.goto(`${APP_URL}/?v=L2Ryrr6txwA`, { waitUntil: "domcontentloaded", timeout: 25000 });
@@ -179,9 +206,78 @@ try {
   await page.click('[data-testid="user-mode-open-library-btn"]');
   await page.waitForSelector('[data-testid="user-mode-library-sheet"]', { timeout: 5000 });
   await page.keyboard.press("Escape").catch(() => {});
-  await page
-    .locator('[data-testid="user-mode-library-sheet"]')
-    .click({ position: { x: 10, y: 10 } });
+  await page.waitForSelector('[data-testid="user-mode-library-sheet"]', {
+    state: "detached",
+    timeout: 5000,
+  });
+
+  // Open Language Goals in User Mode and verify full parity settings
+  await page.click('[data-testid="user-mode-open-goals-btn"]');
+  await page.waitForSelector('[data-testid="user-mode-language-goals-panel"]', { timeout: 5000 });
+  assert.equal(
+    await page.locator('[data-testid="user-mode-goals-profile-section"]').isVisible(),
+    true,
+    "User Mode Goals must include Learning Profile selector section",
+  );
+  assert.equal(
+    await page.locator('[data-testid="ratio-compositions-selector-container"]').isVisible(),
+    true,
+    "User Mode Goals must reuse LanguageRatioCompositionSelector",
+  );
+  assert.equal(
+    await page.locator('[data-testid="user-mode-goals-languages-section"]').isVisible(),
+    true,
+    "User Mode Goals must include Languages & Narration section",
+  );
+  assert.equal(
+    await page.locator('[data-testid="learning-goals-filters-panel"]').isVisible(),
+    true,
+    "User Mode Goals must reuse LearningGoalsFiltersPanel (Row Criteria)",
+  );
+
+  // Modify max words criteria inside User Mode Goals and verify live update
+  const maxWordsInput = page.locator('[data-testid="learning-goals-max-words-input"]');
+  await maxWordsInput.fill("7");
+  await maxWordsInput.dispatchEvent("change");
+  assert.equal(
+    (await maxWordsInput.inputValue()).trim(),
+    "7",
+    "Max words input inside User Mode Goals updates cleanly",
+  );
+
+  // Test per-language ratio increment inside User Mode Goals
+  const firstRatioInc = page.locator('[data-testid^="user-mode-goal-ratio-inc-"]').first();
+  if ((await firstRatioInc.count()) > 0 && (await firstRatioInc.isVisible())) {
+    const testId = (await firstRatioInc.getAttribute("data-testid")) || "";
+    const langCode = testId.replace("user-mode-goal-ratio-inc-", "");
+    const valLocator = page.locator(`[data-testid="user-mode-goal-ratio-val-${langCode}"]`);
+    const beforeRatio = (await valLocator.textContent())?.trim();
+    await firstRatioInc.click();
+    const afterRatio = (await valLocator.textContent())?.trim();
+    assert.notEqual(afterRatio, beforeRatio, "Ratio increment updates value in User Mode Goals");
+  }
+
+  // Test Sentence <-> Word granularity toggle
+  const firstGranularity = page.locator('[data-testid^="user-mode-goal-granularity-"]').first();
+  if ((await firstGranularity.count()) > 0 && (await firstGranularity.isVisible())) {
+    const beforeLabel = (await firstGranularity.textContent())?.trim();
+    await firstGranularity.click();
+    const afterLabel = (await firstGranularity.textContent())?.trim();
+    assert.notEqual(
+      afterLabel,
+      beforeLabel,
+      "Sentence/Word granularity toggle updates in User Mode Goals",
+    );
+    // restore
+    await firstGranularity.click();
+  }
+
+  // Close Goals sheet via Escape
+  await page.keyboard.press("Escape");
+  await page.waitForSelector('[data-testid="user-mode-library-sheet"]', {
+    state: "detached",
+    timeout: 5000,
+  });
 
   // Verify zero horizontal overflow on desktop
   const desktopOverflow = await page.evaluate(() => {
@@ -192,6 +288,18 @@ try {
   // Reload page and confirm User Mode persists via localStorage
   await page.reload({ waitUntil: "domcontentloaded", timeout: 25000 });
   await page.waitForSelector('[data-testid="user-mode-shell"]', { timeout: 15000 });
+
+  // Confirm max words persisted across reload in User Mode Goals
+  await page.click('[data-testid="user-mode-open-goals-btn"]');
+  await page.waitForSelector('[data-testid="learning-goals-max-words-input"]', { timeout: 5000 });
+  assert.equal(
+    (await page.locator('[data-testid="learning-goals-max-words-input"]').inputValue()).trim(),
+    "7",
+    "Max words updated in User Mode Goals must persist across reload",
+  );
+  // Restore default 10
+  await page.locator('[data-testid="learning-goals-max-words-input"]').fill("10");
+  await page.keyboard.press("Escape");
 
   // Toggle back to Developer Mode and confirm video state preserved
   await page.click('[data-testid="toggle-developer-mode-btn"]');
@@ -247,9 +355,24 @@ try {
     "User Mode mobile portrait (390x844) must have zero horizontal overflow",
   );
 
+  // Open Language Goals sheet on mobile portrait and verify zero overflow & visible panel
+  await mobilePage.click('[data-testid="user-mode-open-goals-btn"]');
+  await mobilePage.waitForSelector('[data-testid="user-mode-language-goals-panel"]', {
+    timeout: 5000,
+  });
+  const mobileGoalsOverflow = await mobilePage.evaluate(() => {
+    return document.documentElement.scrollWidth > document.documentElement.clientWidth + 2;
+  });
+  assert.equal(
+    mobileGoalsOverflow,
+    false,
+    "User Mode mobile portrait (390x844) Goals sheet must have zero horizontal overflow",
+  );
+  await mobilePage.click('[data-testid="user-mode-sheet-close-btn"]');
+
   assert.equal(mobileErrors.length, 0, `Mobile had runtime errors: ${mobileErrors.join("; ")}`);
   await mobileContext.close();
-  console.log("✅ Step 3b PASS: Mobile Portrait (390x844) App-Store layout E2E passed.");
+  console.log("✅ Step 3b PASS: Mobile Portrait (390x844) App-Store layout & Goals sheet E2E passed.");
 
   // 3c. Storybook preview check
   const sbContext = await browser.newContext({ viewport: { width: 1280, height: 820 } });

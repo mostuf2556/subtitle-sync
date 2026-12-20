@@ -16,6 +16,7 @@ import {
   Film,
   Sparkles,
   ChevronRight,
+  Target,
 } from "lucide-react";
 import type { LibraryVideoItem, Row } from "@/types";
 import type { SpeechProgress } from "@/components/HighlightedSubtitle";
@@ -24,6 +25,10 @@ import { doesSpeechProgressMatchLang } from "@/utils/ttsSpeechProgress";
 import { parseVideoId } from "@/lib/native-captions";
 import type { AppSurfaceMode } from "@/utils/surfaceMode";
 import { SurfaceModeToggle } from "./SurfaceModeToggle";
+import {
+  UserModeLanguageGoalsPanel,
+  type UserModeLanguageGoalsProps,
+} from "./UserModeLanguageGoalsPanel";
 
 export interface UserModeLanguageOption {
   code: string;
@@ -69,6 +74,7 @@ export interface UserModeViewProps {
   onLoadDemoSubtitles?: () => void;
   theme: "light" | "dark" | "dark-blue";
   onToggleTheme: () => void;
+  languageGoals?: UserModeLanguageGoalsProps;
 }
 
 interface WordSlice {
@@ -208,9 +214,10 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
   onLoadDemoSubtitles,
   theme,
   onToggleTheme,
+  languageGoals,
 }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetTab, setSheetTab] = useState<"videos" | "languages">("videos");
+  const [sheetTab, setSheetTab] = useState<"videos" | "languages" | "goals">("videos");
   const [urlDraft, setUrlDraft] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
@@ -291,6 +298,17 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
     });
   }, [focusedRowIndex]);
 
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSheetOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [sheetOpen]);
+
   const handleWatchSubmitted = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = parseVideoId(urlDraft.trim());
@@ -344,7 +362,7 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               data-testid="user-mode-open-library-btn"
@@ -352,7 +370,8 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                 setSheetTab("videos");
                 setSheetOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-card hover:bg-muted px-2.5 sm:px-3 min-h-[38px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+              aria-label="Videos"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card hover:bg-muted px-2 sm:px-3 min-h-[38px] min-w-[38px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
               title="Browse videos & learning languages"
             >
               <Film className="h-3.5 w-3.5 text-primary" />
@@ -366,12 +385,30 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                 setSheetTab("languages");
                 setSheetOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border/70 bg-card hover:bg-muted px-2.5 sm:px-3 min-h-[38px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+              aria-label="Languages"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card hover:bg-muted px-2 sm:px-3 min-h-[38px] min-w-[38px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
               title="Choose translation language"
             >
               <Languages className="h-3.5 w-3.5 text-primary" />
               <span className="hidden md:inline">{activeTargetLanguageName}</span>
             </button>
+
+            {languageGoals && (
+              <button
+                type="button"
+                data-testid="user-mode-open-goals-btn"
+                onClick={() => {
+                  setSheetTab("goals");
+                  setSheetOpen(true);
+                }}
+                aria-label="Language Goals"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-card hover:bg-muted px-2 sm:px-3 min-h-[38px] min-w-[38px] text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+                title="Language Goals: profiles, ratios, speed, volume & sentence filters"
+              >
+                <Target className="h-3.5 w-3.5 text-primary" />
+                <span className="hidden sm:inline">Goals</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -761,7 +798,9 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
           onClick={() => setSheetOpen(false)}
         >
           <div
-            className="w-full sm:max-w-lg max-h-[85vh] rounded-t-3xl sm:rounded-3xl border border-border bg-card shadow-2xl flex flex-col overflow-hidden"
+            className={`w-full max-h-[85vh] rounded-t-3xl sm:rounded-3xl border border-border bg-card shadow-2xl flex flex-col overflow-hidden ${
+              sheetTab === "goals" ? "sm:max-w-2xl" : "sm:max-w-lg"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sm:hidden w-10 h-1 rounded-full bg-muted-foreground/30 mx-auto mt-2.5" />
@@ -770,6 +809,7 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
               <div className="inline-flex rounded-xl bg-muted p-0.5">
                 <button
                   type="button"
+                  data-testid="user-mode-sheet-tab-videos"
                   onClick={() => setSheetTab("videos")}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     sheetTab === "videos"
@@ -781,6 +821,7 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  data-testid="user-mode-sheet-tab-languages"
                   onClick={() => setSheetTab("languages")}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     sheetTab === "languages"
@@ -790,10 +831,25 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                 >
                   Languages
                 </button>
+                {languageGoals && (
+                  <button
+                    type="button"
+                    data-testid="user-mode-sheet-tab-goals"
+                    onClick={() => setSheetTab("goals")}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      sheetTab === "goals"
+                        ? "bg-background text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Goals
+                  </button>
+                )}
               </div>
               <button
                 type="button"
                 aria-label="Close sheet"
+                data-testid="user-mode-sheet-close-btn"
                 onClick={() => setSheetOpen(false)}
                 className="min-h-[38px] min-w-[38px] rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground"
               >
@@ -801,8 +857,10 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4">
-              {sheetTab === "videos" ? (
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {sheetTab === "goals" && languageGoals ? (
+                <UserModeLanguageGoalsPanel {...languageGoals} />
+              ) : sheetTab === "videos" ? (
                 <>
                   <form onSubmit={handleWatchSubmitted} className="space-y-2">
                     <label

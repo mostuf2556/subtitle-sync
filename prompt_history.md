@@ -8,3 +8,9 @@
 3.auto-scroll subtitles is not working (tested on web)
 4.subtitles table - it shows "translating" in all cells while its not the actually the status - use some other color pattern to show the cell is not calculated
 ```
+
+
+### Prompt 257 (2026-12-18)
+```
+user mode vs developer mode - the user mode lacks language goals settings
+```
