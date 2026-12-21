@@ -1,0 +1,1 @@
+import{n as e,r as t}from"./jsx-runtime-qpSvr4i5.js";import{n}from"./rolldown-runtime-DkW27tQK.js";var r,i;function a(){return(a=n((()=>{t(),r=[[`rect`,{width:`18`,height:`18`,x:`3`,y:`3`,rx:`2`,key:`afitv7`}],[`path`,{d:`M12 3v18`,key:`108xh3`}]],i=e(`columns-2`,r)})))()}export{a as n,i as t};
