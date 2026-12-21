@@ -14,3 +14,14 @@
 ```
 user mode vs developer mode - the user mode lacks language goals settings
 ```
+
+### Prompt 258 (2026-12-19)
+```
+1. after subtitles were fetched - it should also tts-play is it fetched via server or via client.
+
+2. when app initiatialized - detect device's tts status and alert if there is an issue. it seems that the tts sometimes works only after running the app again - why is it? can u fix it ?
+
+3. user mode - it lacks add/remove language and comparison view.
+
+4. user mode -  show future tts-play records and signify which records already played
+```

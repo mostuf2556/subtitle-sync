@@ -47,3 +47,44 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
   - `npm run check-version` (`v2.1.160`) — PASS
   - `npx tsc --noEmit` & `npm run lint` & ESLint — PASS (0 errors)
 ### Task 493: Add Language Goals Settings to User Mode (Parity with Developer Mode, `Prompt 257`)- **Changes**:  - Created `src/components/user-mode/UserModeLanguageGoalsPanel.tsx` and `src/components/user-mode/UserModeLanguageGoalsPanel.stories.tsx` reusing `LanguageRatioCompositionSelector`, `WordTranslationLanguageSelector`, and `LearningGoalsFiltersPanel` for 100% parity with Developer Mode.  - Updated `src/components/user-mode/UserModeView.tsx` to add a `Goals` header button (`data-testid="user-mode-open-goals-btn"`), a `Goals` sheet tab (`data-testid="user-mode-sheet-tab-goals"`), Escape-key closing, and wider desktop modal sizing while preserving zero overflow on `390x844` mobile portrait.  - Wired shared Developer Mode language-goals state and handlers (profiles, language ordering, ratios, speech rates, volumes, blacklist, sentence/word granularity, word pick strategy, word translation target, row criteria & filter/highlight mode) in `src/routes/index.tsx`.  - Updated `src/components/user-mode/UserModeView.stories.tsx`, `scripts/verify-user-developer-mode.ts`, `docs/files.md`, and bumped version to `2.1.161` via `npm run sync-version`.- **Verification**:  - `npm run test:user-developer-mode` — PASS (Desktop E2E, Mobile Portrait `390x844` Goals sheet, Storybook preview)  - `npm run test:row-criteria-moved-to-subtitles-table` — PASS  - `npm run test:same-components-parity-policy` — PASS  - `npm run check-version` (`v2.1.161`) — PASS  - `./node_modules/.bin/tsc --noEmit`, ESLint on touched files, `compile_applet`, and `lint_applet` — PASS (0 errors)
+
+### Task 494: Announce Server vs Client Fetch via TTS (`Prompt 258 Item 1`)
+- **Changes**:
+  - Updated `src/utils/subtitleFetchAnnouncement.ts` with explicit `via server` vs `via client ...` wording and `getSubtitleFetchChannel()`.
+  - Updated `src/routes/index.tsx` (`handleSaveTrackFromUrl`, `handleFetchTableUrl`, and YouTube API track fetch) so every fetch completion announces whether subtitles were fetched via server or via client.
+  - Updated `scripts/verify-subtitle-fetch-tts-announcement.ts`.
+- **Verification**: `npx tsx scripts/verify-subtitle-fetch-tts-announcement.ts` — PASS.
+
+### Task 495: Startup Device TTS Detection, Alert Banner & Cold-Start Auto-Recovery (`Prompt 258 Item 2`)
+- **Changes**:
+  - Updated `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt` with `initializeTextToSpeech(forceRestart)`, automatic bounded retry on `onInit` failure (up to 2 retries with backoff), `dispatchNativeTtsInitStatus()`, `retryTtsInitialization()`, `getTtsLastInitError()`, and fixed `speak()` so a non-null unready `TextToSpeech` instance re-initializes instead of stalling until app restart.
+  - Declared bridge additions in `src/types.ts`.
+  - Created `src/utils/ttsStartupDiagnostics.ts`, `src/components/TtsStartupStatusAlert.tsx`, and `src/components/TtsStartupStatusAlert.stories.tsx`.
+  - Wired automatic startup TTS detection, `voiceschanged` & `onNativeTTSInitStatus` listeners, Web `speechSynthesis` warm-up, and `TtsStartupStatusAlert` in both User Mode and Developer Mode inside `src/routes/index.tsx`.
+- **Verification**: `npx tsx scripts/verify-prompt-258-features.ts` — PASS.
+
+### Task 496: User Mode Add/Remove Language & Comparison View (`Prompt 258 Item 3`)
+- **Changes**:
+  - Created `src/components/user-mode/UserModeComparisonView.tsx` and `src/components/user-mode/UserModeComparisonView.stories.tsx`.
+  - Updated `src/components/user-mode/UserModeView.tsx` with Selected Languages chips (`×` remove), explicit `+ Add` / `Remove` buttons on catalog cards, and a `Compare` / `Single` toggle rendering `UserModeComparisonView`.
+  - Fixed `handleToggleUserLearningLanguage` in `src/routes/index.tsx` so removing the active language falls back cleanly to the next remaining language.
+- **Verification**: `npx tsx scripts/verify-prompt-258-features.ts` — PASS.
+
+### Task 497: User Mode Future TTS-Play Queue with Played Signifiers (`Prompt 258 Item 4`)
+- **Changes**:
+  - Created `src/utils/ttsPlaybackQueue.ts` reusing the exact `isLanguageEligibleForTtsWithRole` rules and cross-referencing `ttsPlayHistory` and playback cursor.
+  - Created `src/components/user-mode/UserModeTtsQueuePanel.tsx` and `src/components/user-mode/UserModeTtsQueuePanel.stories.tsx` with `All` / `Upcoming` / `Played` filters and clear status badges.
+  - Added the `TTS Queue` tab to `src/components/user-mode/UserModeView.tsx` and wired shared settings from `src/routes/index.tsx`.
+  - Bumped version to `2.1.162` via `npm run sync-version`.
+- **Verification**: `npx tsx scripts/verify-prompt-258-features.ts`, `npx tsc --noEmit`, `compile_applet`, and `lint_applet` — PASS.
+
+### Prompt 258 (2026-12-19)
+```
+1. after subtitles were fetched - it should also tts-play is it fetched via server or via client.
+
+2. when app initiatialized - detect device's tts status and alert if there is an issue. it seems that the tts sometimes works only after running the app again - why is it? can u fix it ?
+
+3. user mode - it lacks add/remove language and comparison view.
+
+4. user mode -  show future tts-play records and signify which records already played
+```

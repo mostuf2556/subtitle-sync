@@ -1,12 +1,7 @@
 export type SubtitleFetchMethod =
-  | "server"
-  | "anon"
-  | "session"
-  | "cache"
-  | "direct"
-  | "interception"
-  | "fixture"
-  | "manual";
+  "server" | "anon" | "session" | "cache" | "direct" | "interception" | "fixture" | "manual";
+
+export type SubtitleFetchChannel = "server" | "client" | "cache" | "fixture" | "manual";
 
 export interface SubtitleFetchAnnouncementParams {
   languageName: string;
@@ -17,14 +12,30 @@ export interface SubtitleFetchAnnouncementParams {
 
 const METHOD_LABELS: Record<SubtitleFetchMethod, string> = {
   server: "via server",
-  anon: "anonymously",
-  session: "with session",
+  anon: "via client anonymously",
+  session: "via client with session",
   cache: "from cache",
-  direct: "directly",
-  interception: "from video captions",
+  direct: "via client directly",
+  interception: "via client from video captions",
   fixture: "from fixture",
   manual: "manually",
 };
+
+const METHOD_CHANNELS: Record<SubtitleFetchMethod, SubtitleFetchChannel> = {
+  server: "server",
+  anon: "client",
+  session: "client",
+  direct: "client",
+  interception: "client",
+  cache: "cache",
+  fixture: "fixture",
+  manual: "manual",
+};
+
+export function getSubtitleFetchChannel(method?: SubtitleFetchMethod): SubtitleFetchChannel | null {
+  if (!method) return null;
+  return METHOD_CHANNELS[method] ?? null;
+}
 
 export function describeSubtitleFetchMethod(method?: SubtitleFetchMethod): string {
   if (!method) return "";

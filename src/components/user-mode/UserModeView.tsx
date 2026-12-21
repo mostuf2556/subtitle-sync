@@ -17,6 +17,9 @@ import {
   Sparkles,
   ChevronRight,
   Target,
+  Plus,
+  Columns2,
+  ListMusic,
 } from "lucide-react";
 import type { LibraryVideoItem, Row } from "@/types";
 import type { SpeechProgress } from "@/components/HighlightedSubtitle";
@@ -29,6 +32,8 @@ import {
   UserModeLanguageGoalsPanel,
   type UserModeLanguageGoalsProps,
 } from "./UserModeLanguageGoalsPanel";
+import { UserModeComparisonView } from "./UserModeComparisonView";
+import { UserModeTtsQueuePanel, type UserModeTtsQueuePanelProps } from "./UserModeTtsQueuePanel";
 
 export interface UserModeLanguageOption {
   code: string;
@@ -75,6 +80,19 @@ export interface UserModeViewProps {
   theme: "light" | "dark" | "dark-blue";
   onToggleTheme: () => void;
   languageGoals?: UserModeLanguageGoalsProps;
+  ttsStatusAlert?: React.ReactNode;
+  ttsQueue?: Pick<
+    UserModeTtsQueuePanelProps,
+    | "spokenLanguages"
+    | "primaryTtsLang"
+    | "ttsRatios"
+    | "ttsBlacklist"
+    | "maxWordsPerSentence"
+    | "skipIncompleteSentences"
+    | "languageMaxWords"
+    | "languageSkipIncomplete"
+    | "historyOverride"
+  >;
 }
 
 interface WordSlice {
@@ -215,14 +233,47 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
   theme,
   onToggleTheme,
   languageGoals,
+  ttsStatusAlert,
+  ttsQueue,
 }) => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetTab, setSheetTab] = useState<"videos" | "languages" | "goals">("videos");
+  const [subtitleViewMode, setSubtitleViewMode] = useState<"single" | "compare">("single");
+  const [asideTab, setAsideTab] = useState<"transcript" | "queue">("transcript");
   const [urlDraft, setUrlDraft] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [transcriptQuery, setTranscriptQuery] = useState("");
   const [langSearch, setLangSearch] = useState("");
   const transcriptContainerRef = useRef<HTMLDivElement>(null);
+
+  const comparisonLanguages = useMemo<UserModeLanguageOption[]>(() => {
+    const byCode = new Map<string, string>();
+    for (const item of allLanguageCatalog) byCode.set(item.code, item.name);
+    for (const item of availableTargetLanguages) byCode.set(item.code, item.name);
+    const orderedCodes = Array.from(
+      new Set([
+        ...selectedTargetLanguages,
+        ...(activeTargetLanguage ? [activeTargetLanguage] : []),
+      ]),
+    ).filter((code) => code && code !== baseLanguage);
+    return orderedCodes.map((code) => ({
+      code,
+      name: byCode.get(code) || code,
+    }));
+  }, [
+    allLanguageCatalog,
+    availableTargetLanguages,
+    selectedTargetLanguages,
+    activeTargetLanguage,
+    baseLanguage,
+  ]);
+
+  const languageNamesMap = useMemo<Record<string, string>>(() => {
+    const map: Record<string, string> = { [baseLanguage]: baseLanguageName };
+    for (const item of allLanguageCatalog) map[item.code] = item.name;
+    for (const item of availableTargetLanguages) map[item.code] = item.name;
+    return map;
+  }, [allLanguageCatalog, availableTargetLanguages, baseLanguage, baseLanguageName]);
 
   const focusedRowIndex =
     speakingRow >= 0 && speakingRow < rows.length
@@ -431,7 +482,8 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
       </header>
 
       {/* Main Content Stage */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+        {ttsStatusAlert}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Primary Player & Live Bilingual Subtitle Card */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 sm:gap-4 min-w-0">
@@ -506,6 +558,29 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-testid="user-mode-view-compare-btn"
+                    aria-pressed={subtitleViewMode === "compare"}
+                    onClick={() =>
+                      setSubtitleViewMode((prev) => (prev === "compare" ? "single" : "compare"))
+                    }
+                    title={
+                      subtitleViewMode === "compare"
+                        ? "Switch back to single bilingual view"
+                        : "Compare all selected languages side by side"
+                    }
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 min-h-[34px] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      subtitleViewMode === "compare"
+                        ? "border-primary/40 bg-primary/12 text-primary"
+                        : "border-border/70 bg-muted/40 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Columns2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">
+                      {subtitleViewMode === "compare" ? "Single" : "Compare"}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     data-testid="user-mode-rate-btn"
@@ -624,6 +699,18 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
               )}
             </section>
 
+            {subtitleViewMode === "compare" && (
+              <UserModeComparisonView
+                rows={rows}
+                activeRowIndex={focusedRowIndex}
+                baseLanguage={baseLanguage}
+                baseLanguageName={baseLanguageName}
+                comparisonLanguages={comparisonLanguages}
+                onSeekSec={onSeekSec}
+                onSpeakText={onSpeakText}
+              />
+            )}
+
             {/* Thumb-Friendly Media Transport Dock */}
             <section
               aria-label="Playback controls"
@@ -697,19 +784,38 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
             </section>
           </div>
 
-          {/* Interactive Transcript Column */}
+          {/* Interactive Transcript & TTS-Play Queue Column */}
           <aside className="lg:col-span-5 xl:col-span-4 rounded-2xl sm:rounded-3xl border border-border/70 bg-card shadow-xs overflow-hidden flex flex-col lg:max-h-[700px]">
-            <div className="px-4 py-3 border-b border-border/50 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-sm font-semibold tracking-tight">Transcript</h2>
-                <p className="text-[11px] text-muted-foreground">
-                  {rows.length > 0
-                    ? `${rows.length} sentences · Tap to jump`
-                    : "Follow along line by line"}
-                </p>
+            <div className="px-4 py-3 border-b border-border/50 flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-xl bg-muted p-0.5 shrink-0">
+                <button
+                  type="button"
+                  data-testid="user-mode-aside-tab-transcript"
+                  onClick={() => setAsideTab("transcript")}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    asideTab === "transcript"
+                      ? "bg-background text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Transcript
+                </button>
+                <button
+                  type="button"
+                  data-testid="user-mode-aside-tab-queue"
+                  onClick={() => setAsideTab("queue")}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    asideTab === "queue"
+                      ? "bg-background text-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <ListMusic className="h-3.5 w-3.5" />
+                  <span>TTS Queue</span>
+                </button>
               </div>
-              {rows.length > 4 && (
-                <div className="relative w-36 sm:w-44 shrink-0">
+              {asideTab === "transcript" && rows.length > 4 && (
+                <div className="relative w-36 sm:w-40 shrink-0">
                   <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
@@ -723,69 +829,105 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
               )}
             </div>
 
-            <div
-              ref={transcriptContainerRef}
-              data-testid="user-mode-transcript-list"
-              className="relative flex-1 overflow-y-auto divide-y divide-border/50 max-h-[420px] lg:max-h-none"
-            >
-              {filteredTranscriptRows.length > 0 ? (
-                filteredTranscriptRows.map(({ row, idx }) => {
-                  const isActive = idx === focusedRowIndex;
-                  const base = row.texts?.[baseLanguage] || Object.values(row.texts)[0] || "";
-                  const target = row.texts?.[activeTargetLanguage] || "";
-                  return (
-                    <button
-                      key={`${row.start}-${idx}`}
-                      type="button"
-                      data-user-transcript-row={idx}
-                      onClick={() => onSeekSec(row.start / 1000)}
-                      className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
-                        isActive ? "bg-primary/10" : "hover:bg-muted/50"
-                      }`}
-                    >
-                      <span
-                        className={`text-[11px] font-medium tabular-nums pt-0.5 w-9 shrink-0 ${
-                          isActive ? "text-primary font-semibold" : "text-muted-foreground"
+            {asideTab === "queue" ? (
+              <UserModeTtsQueuePanel
+                rows={rows}
+                videoId={videoId}
+                baseLanguage={baseLanguage}
+                spokenLanguages={
+                  ttsQueue?.spokenLanguages ??
+                  (selectedTargetLanguages.length > 0
+                    ? selectedTargetLanguages
+                    : activeTargetLanguage
+                      ? [activeTargetLanguage]
+                      : [])
+                }
+                languageNames={languageNamesMap}
+                primaryTtsLang={ttsQueue?.primaryTtsLang ?? languageGoals?.primaryTtsLang}
+                ttsRatios={ttsQueue?.ttsRatios ?? languageGoals?.ttsRatios}
+                ttsBlacklist={ttsQueue?.ttsBlacklist ?? languageGoals?.ttsBlacklist}
+                maxWordsPerSentence={
+                  ttsQueue?.maxWordsPerSentence ?? languageGoals?.maxWordsPerSentence
+                }
+                skipIncompleteSentences={
+                  ttsQueue?.skipIncompleteSentences ?? languageGoals?.skipIncompleteSentences
+                }
+                languageMaxWords={ttsQueue?.languageMaxWords ?? languageGoals?.languageMaxWords}
+                languageSkipIncomplete={
+                  ttsQueue?.languageSkipIncomplete ?? languageGoals?.languageSkipIncomplete
+                }
+                activeRowIndex={focusedRowIndex}
+                speakingRow={speakingRow}
+                speakingLang={speakingLang}
+                historyOverride={ttsQueue?.historyOverride}
+                onSeekSec={onSeekSec}
+                onSpeakText={onSpeakText}
+              />
+            ) : (
+              <div
+                ref={transcriptContainerRef}
+                data-testid="user-mode-transcript-list"
+                className="relative flex-1 overflow-y-auto divide-y divide-border/50 max-h-[420px] lg:max-h-none"
+              >
+                {filteredTranscriptRows.length > 0 ? (
+                  filteredTranscriptRows.map(({ row, idx }) => {
+                    const isActive = idx === focusedRowIndex;
+                    const base = row.texts?.[baseLanguage] || Object.values(row.texts)[0] || "";
+                    const target = row.texts?.[activeTargetLanguage] || "";
+                    return (
+                      <button
+                        key={`${row.start}-${idx}`}
+                        type="button"
+                        data-user-transcript-row={idx}
+                        onClick={() => onSeekSec(row.start / 1000)}
+                        className={`w-full text-left px-4 py-3 flex items-start gap-3 transition-colors cursor-pointer ${
+                          isActive ? "bg-primary/10" : "hover:bg-muted/50"
                         }`}
                       >
-                        {formatClock(row.start / 1000)}
-                      </span>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <p
-                          dir={RTL.has(baseLanguage) ? "rtl" : "ltr"}
-                          className={`text-sm leading-snug line-clamp-2 ${
-                            isActive
-                              ? "font-semibold text-foreground"
-                              : "font-medium text-foreground/90"
+                        <span
+                          className={`text-[11px] font-medium tabular-nums pt-0.5 w-9 shrink-0 ${
+                            isActive ? "text-primary font-semibold" : "text-muted-foreground"
                           }`}
                         >
-                          {base}
-                        </p>
-                        {target && (
+                          {formatClock(row.start / 1000)}
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-1">
                           <p
-                            dir={RTL.has(activeTargetLanguage) ? "rtl" : "ltr"}
-                            className="text-xs text-primary/90 leading-snug line-clamp-2"
+                            dir={RTL.has(baseLanguage) ? "rtl" : "ltr"}
+                            className={`text-sm leading-snug line-clamp-2 ${
+                              isActive
+                                ? "font-semibold text-foreground"
+                                : "font-medium text-foreground/90"
+                            }`}
                           >
-                            {target}
+                            {base}
                           </p>
-                        )}
-                      </div>
-                      <ChevronRight
-                        className={`h-4 w-4 shrink-0 mt-0.5 ${
-                          isActive ? "text-primary" : "text-muted-foreground/40"
-                        }`}
-                      />
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="px-4 py-10 text-center text-xs text-muted-foreground">
-                  {rows.length === 0
-                    ? "Transcript will appear once subtitles are ready."
-                    : "No lines matched your search."}
-                </div>
-              )}
-            </div>
+                          {target && (
+                            <p
+                              dir={RTL.has(activeTargetLanguage) ? "rtl" : "ltr"}
+                              className="text-xs text-primary/90 leading-snug line-clamp-2"
+                            >
+                              {target}
+                            </p>
+                          )}
+                        </div>
+                        <ChevronRight
+                          className={`h-4 w-4 shrink-0 mt-0.5 ${
+                            isActive ? "text-primary" : "text-muted-foreground/40"
+                          }`}
+                        />
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="px-4 py-10 text-center text-xs text-muted-foreground">
+                    {rows.length === 0
+                      ? "Transcript will appear once subtitles are ready."
+                      : "No lines matched your search."}
+                  </div>
+                )}
+              </div>
+            )}
           </aside>
         </div>
       </main>
@@ -930,32 +1072,87 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                   </div>
                 </>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {/* Selected / Active Learning Languages with explicit Remove chips */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-foreground">
+                        Selected Languages ({selectedTargetLanguages.length})
+                      </h3>
+                      <span className="text-[11px] text-muted-foreground">Tap × to remove</span>
+                    </div>
+                    <div
+                      data-testid="user-mode-selected-languages"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {selectedTargetLanguages.length === 0 ? (
+                        <span className="text-xs text-muted-foreground">
+                          No learning languages selected yet.
+                        </span>
+                      ) : (
+                        selectedTargetLanguages.map((code) => {
+                          const label = languageNamesMap[code] || code;
+                          const isActive = activeTargetLanguage === code;
+                          const canRemove =
+                            selectedTargetLanguages.length > 1 && code !== baseLanguage;
+                          return (
+                            <div
+                              key={code}
+                              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium ${
+                                isActive
+                                  ? "border-primary bg-primary/12 text-primary"
+                                  : "border-border bg-muted/50 text-foreground"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onSelectActiveTargetLanguage(code)}
+                                className="cursor-pointer truncate max-w-[140px]"
+                              >
+                                {label}
+                              </button>
+                              {canRemove && (
+                                <button
+                                  type="button"
+                                  data-testid={`user-mode-remove-lang-${code}`}
+                                  aria-label={`Remove ${label}`}
+                                  onClick={() => onToggleLearningLanguage(code)}
+                                  className="rounded-md p-0.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                                  title={`Remove ${label}`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Search & Add/Remove Catalog */}
                   <div className="relative">
                     <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
+                      data-testid="user-mode-lang-search-input"
                       value={langSearch}
                       onChange={(e) => setLangSearch(e.target.value)}
-                      placeholder="Search languages..."
+                      placeholder="Search languages to add or remove..."
                       className="w-full rounded-xl border border-border bg-background pl-9 pr-3 min-h-[42px] text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {filteredLanguages.map((lang) => {
                       const isSelected = selectedTargetLanguages.includes(lang.code);
                       const isActive = activeTargetLanguage === lang.code;
+                      const isBase = lang.code === baseLanguage;
+                      const canRemove = isSelected && selectedTargetLanguages.length > 1 && !isBase;
                       return (
-                        <button
+                        <div
                           key={lang.code}
-                          type="button"
-                          onClick={() => {
-                            if (!isSelected) {
-                              onToggleLearningLanguage(lang.code);
-                            }
-                            onSelectActiveTargetLanguage(lang.code);
-                          }}
-                          className={`px-3 py-2.5 min-h-[46px] rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
+                          data-testid={`user-mode-lang-card-${lang.code}`}
+                          className={`px-3 py-2 min-h-[46px] rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                             isActive
                               ? "border-primary bg-primary/12 text-primary font-semibold"
                               : isSelected
@@ -963,9 +1160,48 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
                                 : "border-border/60 hover:bg-muted/40 text-foreground"
                           }`}
                         >
-                          <span className="text-xs truncate">{lang.name}</span>
-                          {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!isSelected) {
+                                onToggleLearningLanguage(lang.code);
+                              }
+                              onSelectActiveTargetLanguage(lang.code);
+                            }}
+                            className="flex-1 min-w-0 text-left flex items-center gap-1.5 cursor-pointer"
+                          >
+                            {isSelected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                            <span className="text-xs truncate">{lang.name}</span>
+                          </button>
+
+                          {!isSelected ? (
+                            <button
+                              type="button"
+                              data-testid={`user-mode-toggle-lang-${lang.code}`}
+                              onClick={() => onToggleLearningLanguage(lang.code)}
+                              aria-label={`Add ${lang.name}`}
+                              className="inline-flex items-center gap-0.5 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary px-2 py-1 text-[11px] font-semibold shrink-0 cursor-pointer"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>Add</span>
+                            </button>
+                          ) : canRemove ? (
+                            <button
+                              type="button"
+                              data-testid={`user-mode-toggle-lang-${lang.code}`}
+                              onClick={() => onToggleLearningLanguage(lang.code)}
+                              aria-label={`Remove ${lang.name}`}
+                              className="inline-flex items-center gap-0.5 rounded-lg border border-destructive/30 bg-destructive/10 hover:bg-destructive/20 text-destructive px-2 py-1 text-[11px] font-semibold shrink-0 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" />
+                              <span>Remove</span>
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-medium text-muted-foreground shrink-0 px-1">
+                              {isBase ? "Base" : "Active"}
+                            </span>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

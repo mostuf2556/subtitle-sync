@@ -4,18 +4,27 @@ import path from "node:path";
 import {
   buildSubtitleFetchAnnouncement,
   describeSubtitleFetchMethod,
+  getSubtitleFetchChannel,
 } from "../src/utils/subtitleFetchAnnouncement.ts";
 
-console.log("=== Verify Task 433: TTS Announcement on Subtitle Fetch Success ===");
+console.log("=== Verify Task 494: TTS Announcement — Server vs Client Fetch ===");
 
-// 1. Unit tests for helper
+// 1. Unit tests for helper labels & channel mapping
 assert.equal(describeSubtitleFetchMethod("server"), "via server");
-assert.equal(describeSubtitleFetchMethod("anon"), "anonymously");
-assert.equal(describeSubtitleFetchMethod("session"), "with session");
+assert.equal(describeSubtitleFetchMethod("anon"), "via client anonymously");
+assert.equal(describeSubtitleFetchMethod("session"), "via client with session");
 assert.equal(describeSubtitleFetchMethod("cache"), "from cache");
-assert.equal(describeSubtitleFetchMethod("direct"), "directly");
-assert.equal(describeSubtitleFetchMethod("interception"), "from video captions");
+assert.equal(describeSubtitleFetchMethod("direct"), "via client directly");
+assert.equal(describeSubtitleFetchMethod("interception"), "via client from video captions");
 assert.equal(describeSubtitleFetchMethod(undefined), "");
+
+assert.equal(getSubtitleFetchChannel("server"), "server");
+assert.equal(getSubtitleFetchChannel("anon"), "client");
+assert.equal(getSubtitleFetchChannel("session"), "client");
+assert.equal(getSubtitleFetchChannel("direct"), "client");
+assert.equal(getSubtitleFetchChannel("interception"), "client");
+assert.equal(getSubtitleFetchChannel("cache"), "cache");
+assert.equal(getSubtitleFetchChannel(undefined), null);
 
 assert.equal(
   buildSubtitleFetchAnnouncement({ languageName: "Spanish (Español)", method: "server" }),
@@ -23,11 +32,19 @@ assert.equal(
 );
 assert.equal(
   buildSubtitleFetchAnnouncement({ languageName: "Hebrew (עברית)", method: "anon" }),
-  "Hebrew subtitles fetched anonymously",
+  "Hebrew subtitles fetched via client anonymously",
 );
 assert.equal(
   buildSubtitleFetchAnnouncement({ languageName: "Arabic", method: "session" }),
-  "Arabic subtitles fetched with session",
+  "Arabic subtitles fetched via client with session",
+);
+assert.equal(
+  buildSubtitleFetchAnnouncement({ languageName: "French", method: "direct" }),
+  "French subtitles fetched via client directly",
+);
+assert.equal(
+  buildSubtitleFetchAnnouncement({ languageName: "German", method: "interception" }),
+  "German subtitles fetched via client from video captions",
 );
 assert.equal(
   buildSubtitleFetchAnnouncement({ languageName: "English", method: "cache" }),
@@ -50,7 +67,7 @@ assert.ok(
 );
 assert.ok(
   indexSrc.includes('result.winner.send === "session" ? "session" : "anon"'),
-  "src/routes/index.tsx must distinguish session vs anonymous fetch method",
+  "src/routes/index.tsx must distinguish session vs anonymous client fetch method",
 );
 assert.ok(
   indexSrc.includes('method: "cache"'),
@@ -60,5 +77,13 @@ assert.ok(
   indexSrc.includes('method: "interception"'),
   "src/routes/index.tsx must announce interception fetch method",
 );
+assert.ok(
+  indexSrc.includes("handleSaveTrackFromUrl(langCode, parsed, inputUrl, fetchedVia)"),
+  "handleFetchTableUrl must pass fetchedVia ('server' or 'direct') to handleSaveTrackFromUrl",
+);
+assert.ok(
+  indexSrc.includes("fetchMethod: SubtitleFetchMethod"),
+  "YouTube API track fetch must track server vs client fetchMethod and announce it",
+);
 
-console.log("PASS: Task 433 TTS announcement on subtitle fetch success verified.");
+console.log("PASS: Task 494 TTS announcement for server vs client fetch verified.");

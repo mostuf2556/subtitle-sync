@@ -191,7 +191,12 @@ import { ShareStateModal } from "@/components/ShareStateModal";
 import { VideoMetadataModal } from "@/components/VideoMetadataModal";
 import { SettingsBackupModal } from "@/components/SettingsBackupModal";
 import { TtsLanguageValidationModal } from "@/components/TtsLanguageValidationModal";
-import type { TtsLanguageScanReport } from "@/utils/selectedLanguageTtsValidator";
+import {
+  scanSelectedLanguagesTts,
+  type TtsLanguageScanReport,
+} from "@/utils/selectedLanguageTtsValidator";
+import { TtsStartupStatusAlert } from "@/components/TtsStartupStatusAlert";
+import { warmUpDeviceTts } from "@/utils/ttsStartupDiagnostics";
 import {
   translateSentencesAhead,
   getStoredOnDemandTranslation,
@@ -3227,6 +3232,9 @@ function Index() {
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [ttsValidationModalOpen, setTtsValidationModalOpen] = useState(false);
   const [ttsScanReport, setTtsScanReport] = useState<TtsLanguageScanReport | null>(null);
+  const [ttsInitError, setTtsInitError] = useState<string | null>(null);
+  const [ttsAlertDismissed, setTtsAlertDismissed] = useState(false);
+  const [isCheckingStartupTts, setIsCheckingStartupTts] = useState(false);
   const [isSettingsBackupModalOpen, setIsSettingsBackupModalOpen] = useState(false);
   const [settingsBackupModalTab, setSettingsBackupModalTab] = useState<"export" | "import">(
     "export",
@@ -4876,7 +4884,12 @@ function Index() {
   >({});
 
   const handleSaveTrackFromUrl = useCallback(
-    (langCode: string, track: Json3, url?: string) => {
+    (
+      langCode: string,
+      track: Json3,
+      url?: string,
+      sourceMethod: SubtitleFetchMethod = "direct",
+    ) => {
       setTracks((prev) => ({
         ...(prev || {}),
         [langCode]: track,
@@ -4905,18 +4918,18 @@ function Index() {
       }
       emitSubtitleFetchLog({
         type: "success",
-        message: `Saved subtitle track for '${getLanguageMeta(langCode).name}' (${langCode}) with ${track.events?.length || 0} cues`,
+        message: `Saved subtitle track for '${getLanguageMeta(langCode).name}' (${langCode}) with ${track.events?.length || 0} cues (${sourceMethod === "server" ? "via server" : "via client"})`,
         url,
         lang: langCode,
         cuesCount: track.events?.length || 0,
       });
       speakFetchedLanguageName(langCode, {
-        method: "direct",
+        method: sourceMethod,
         cuesCount: track.events?.length,
       });
       notifySubtitleFetch(
         "completed",
-        `Subtitles loaded for ${getLanguageMeta(langCode).name}`,
+        `Subtitles loaded for ${getLanguageMeta(langCode).name} (${sourceMethod === "server" ? "via server" : "via client"})`,
         langCode,
         getLanguageMeta(langCode).name,
       );
@@ -4946,11 +4959,13 @@ function Index() {
 
     try {
       let parsed: Json3 | null = null;
+      let fetchedVia: SubtitleFetchMethod = "direct";
       try {
         const resp = await fetch(inputUrl);
         if (resp.ok) {
           const text = await resp.text();
           parsed = parseJson3(text);
+          fetchedVia = "direct";
           emitSubtitleFetchLog({
             type: "info",
             message: `Table row direct fetch HTTP ${resp.status} for '${langName}' (${langCode})`,
@@ -4977,6 +4992,7 @@ function Index() {
           const proxyResp = await fetchViaServer(inputUrl, serverUrl);
           if (proxyResp && proxyResp.status === 200 && proxyResp.body) {
             parsed = parseJson3(proxyResp.body);
+            fetchedVia = "server";
             emitSubtitleFetchLog({
               type: "info",
               message: `Table row server proxy returned HTTP 200 for '${langName}' (${langCode})`,
@@ -4992,7 +5008,7 @@ function Index() {
         const cuesCount = parsed.events?.length || 0;
         emitSubtitleFetchLog({
           type: "success",
-          message: `Loaded ${cuesCount} cues for '${langName}' (${langCode})!`,
+          message: `Loaded ${cuesCount} cues for '${langName}' (${langCode}) ${fetchedVia === "server" ? "via server" : "via client"}!`,
           url: inputUrl,
           status: 200,
           lang: langCode,
@@ -5002,12 +5018,12 @@ function Index() {
           ...prev,
           [langCode]: {
             loading: false,
-            message: `Loaded ${cuesCount} cues for ${langName}!`,
+            message: `Loaded ${cuesCount} cues for ${langName} (${fetchedVia === "server" ? "via server" : "via client"})!`,
             type: "success",
           },
         }));
 
-        handleSaveTrackFromUrl(langCode, parsed, inputUrl);
+        handleSaveTrackFromUrl(langCode, parsed, inputUrl, fetchedVia);
       } else {
         emitSubtitleFetchLog({
           type: "error",
@@ -5451,6 +5467,7 @@ function Index() {
         setSwitchingApiTrackId(entry.id);
         try {
           let rawBody = "";
+          let fetchMethod: SubtitleFetchMethod = "direct";
           const shell = nativeShell();
           const attemptMode = fetchUrl.includes("tlang=") ? "tlang" : "lang";
 
@@ -5463,6 +5480,7 @@ function Index() {
             if (res.status === 200 && isValidJsonSubtitleResponse(res.body)) {
               tracker.complete(res.status, res.body);
               rawBody = res.body;
+              fetchMethod = "session";
             } else {
               tracker.fail(res.error || `HTTP ${res.status}`, res.status, res.body);
             }
@@ -5477,6 +5495,7 @@ function Index() {
               if (resp.ok && isValidJsonSubtitleResponse(bodyText)) {
                 tracker.complete(resp.status, bodyText);
                 rawBody = bodyText;
+                fetchMethod = "anon";
               } else {
                 tracker.fail(`HTTP ${resp.status}`, resp.status, bodyText);
               }
@@ -5493,6 +5512,7 @@ function Index() {
               if (serverRes.status === 200 && isValidJsonSubtitleResponse(serverRes.body)) {
                 serverTracker.complete(serverRes.status, serverRes.body);
                 rawBody = serverRes.body;
+                fetchMethod = "server";
               } else {
                 serverTracker.fail(
                   serverRes.error || `HTTP ${serverRes.status}`,
@@ -5538,6 +5558,10 @@ function Index() {
                   cuesCount,
                 },
               }));
+              speakFetchedLanguageNameRef.current(langCode, {
+                method: fetchMethod,
+                cuesCount,
+              });
               handleSelectDefaultSubtitle(langCode);
               return;
             }
@@ -7908,16 +7932,124 @@ function Index() {
   const handleToggleUserLearningLanguage = useCallback(
     (langCode: string) => {
       const exists = targetLanguages.includes(langCode);
+      if (exists && targetLanguages.length <= 1) {
+        return;
+      }
       const next = exists
         ? targetLanguages.filter((c) => c !== langCode)
         : [...targetLanguages, langCode];
-      if (next.length > 0) {
-        handleTargetLanguagesChange(next);
+      handleTargetLanguagesChange(next);
+      if (exists) {
+        if (selectedAlternativeTtsLang === langCode) {
+          setSelectedAlternativeTtsLang(next[0] || baseLanguage || "en");
+        }
+      } else {
+        setSelectedAlternativeTtsLang(langCode);
       }
-      setSelectedAlternativeTtsLang(langCode);
     },
-    [targetLanguages],
+    [targetLanguages, selectedAlternativeTtsLang, baseLanguage],
   );
+
+  const runStartupTtsCheck = useCallback(
+    async (options?: { retryNative?: boolean; unDismiss?: boolean }) => {
+      if (typeof window === "undefined") return;
+      if (options?.unDismiss) {
+        setTtsAlertDismissed(false);
+      }
+      setIsCheckingStartupTts(true);
+      try {
+        warmUpDeviceTts();
+        if (options?.retryNative && window.AndroidNativeShell?.retryTtsInitialization) {
+          try {
+            window.AndroidNativeShell.retryTtsInitialization();
+          } catch {
+            // ignore bridge error
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, 650));
+        }
+        const nativeErr =
+          typeof window.AndroidNativeShell?.getTtsLastInitError === "function"
+            ? window.AndroidNativeShell.getTtsLastInitError()
+            : "";
+        setTtsInitError(nativeErr && nativeErr.trim().length > 0 ? nativeErr.trim() : null);
+
+        const report = await scanSelectedLanguagesTts({
+          baseLanguage: baseLanguage || "en",
+          primaryTtsLang,
+          targetLanguages,
+          spokenLanguages: spoken,
+          rates,
+          voiceSelections,
+          blacklistedLanguages: ttsBlacklist,
+          isAndroidHint: isAndroid,
+          useAlternativeTts: useAlternativeTtsState,
+          alternativeTtsMode: alternativeTtsModeState,
+        });
+        setTtsScanReport(report);
+        if (report.engineReady !== false) {
+          setTtsInitError(null);
+        }
+      } catch {
+        // non-blocking startup check
+      } finally {
+        setIsCheckingStartupTts(false);
+      }
+    },
+    [
+      baseLanguage,
+      primaryTtsLang,
+      targetLanguages,
+      spoken,
+      rates,
+      voiceSelections,
+      ttsBlacklist,
+      isAndroid,
+      useAlternativeTtsState,
+      alternativeTtsModeState,
+    ],
+  );
+
+  const startupTtsCheckRanRef = useRef(false);
+  useEffect(() => {
+    if (!isHydrated || startupTtsCheckRanRef.current) return;
+    startupTtsCheckRanRef.current = true;
+    const timer = window.setTimeout(() => {
+      void runStartupTtsCheck();
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [isHydrated, runStartupTtsCheck]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const prevHandler = window.onNativeTTSInitStatus;
+    window.onNativeTTSInitStatus = (ready, message, engine) => {
+      prevHandler?.(ready, message, engine);
+      if (ready) {
+        setTtsInitError(null);
+        void runStartupTtsCheck();
+      } else {
+        setTtsInitError(message || "Android TextToSpeech initialization failed");
+        setTtsAlertDismissed(false);
+      }
+    };
+    const handleVoicesChanged = () => {
+      if (
+        ttsScanReport &&
+        (ttsScanReport.engineReady === false || ttsScanReport.summary.needsAttention > 0)
+      ) {
+        void runStartupTtsCheck();
+      }
+    };
+    if ("speechSynthesis" in window && window.speechSynthesis?.addEventListener) {
+      window.speechSynthesis.addEventListener("voiceschanged", handleVoicesChanged);
+    }
+    return () => {
+      window.onNativeTTSInitStatus = prevHandler;
+      if ("speechSynthesis" in window && window.speechSynthesis?.removeEventListener) {
+        window.speechSynthesis.removeEventListener("voiceschanged", handleVoicesChanged);
+      }
+    };
+  }, [runStartupTtsCheck, ttsScanReport]);
 
   const handleReplayHistoryEntry = useCallback(
     (entry: TtsPlayHistoryEntry) => {
@@ -10726,6 +10858,28 @@ function Index() {
             onCriteriaMatchActionChange: handleCriteriaMatchActionChange,
             rows,
           }}
+          ttsStatusAlert={
+            !ttsAlertDismissed ? (
+              <TtsStartupStatusAlert
+                report={ttsScanReport}
+                initError={ttsInitError}
+                isChecking={isCheckingStartupTts}
+                onRetry={() => void runStartupTtsCheck({ retryNative: true, unDismiss: true })}
+                onOpenDetails={() => setTtsValidationModalOpen(true)}
+                onDismiss={() => setTtsAlertDismissed(true)}
+              />
+            ) : null
+          }
+          ttsQueue={{
+            spokenLanguages: spoken,
+            primaryTtsLang,
+            ttsRatios,
+            ttsBlacklist,
+            maxWordsPerSentence: simpleParserConfig.maxWordsPerSentence ?? 10,
+            skipIncompleteSentences: Boolean(simpleParserConfig.skipIncompleteSentences),
+            languageMaxWords,
+            languageSkipIncomplete,
+          }}
         />
       ) : (
         <>
@@ -11240,6 +11394,23 @@ function Index() {
 
           {/* Mode Switcher Header: Toggle between Guided Beginner Mode & Advanced Studio */}
           <ModeSwitcherHeader currentMode={workflowMode} onModeChange={handleWorkflowModeChange} />
+
+          {!ttsAlertDismissed &&
+            (ttsInitError ||
+              (ttsScanReport &&
+                (ttsScanReport.engineReady === false ||
+                  ttsScanReport.summary.needsAttention > 0))) && (
+              <div className="px-4 sm:px-6 pt-3 max-w-[1600px] mx-auto w-full">
+                <TtsStartupStatusAlert
+                  report={ttsScanReport}
+                  initError={ttsInitError}
+                  isChecking={isCheckingStartupTts}
+                  onRetry={() => void runStartupTtsCheck({ retryNative: true, unDismiss: true })}
+                  onOpenDetails={() => setTtsValidationModalOpen(true)}
+                  onDismiss={() => setTtsAlertDismissed(true)}
+                />
+              </div>
+            )}
 
           {workflowMode === "beginner" ? (
             <div

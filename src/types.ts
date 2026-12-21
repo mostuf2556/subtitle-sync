@@ -155,6 +155,8 @@ declare global {
       isNativeShell: () => boolean;
       showToast: (msg: string) => void;
       isTtsReady?: () => boolean;
+      retryTtsInitialization?: () => boolean;
+      getTtsLastInitError?: () => string;
       speak?: (text: string, lang: string, rate: number, utteranceId: string) => boolean;
       stopSpeaking?: () => void;
       isSpeaking?: () => boolean;
@@ -193,6 +195,7 @@ declare global {
     onNativeTTSDone?: (utteranceId: string) => void;
     onNativeTTSBoundary?: (utteranceId: string, charIndex: number, endIndex?: number) => void;
     onNativeTTSError?: (utteranceId: string, errorMsg?: string) => void;
+    onNativeTTSInitStatus?: (ready: boolean, message: string, engine?: string) => void;
     onNativeSharedLinkReceived?: (sharedLink: string) => void;
     onNativeMediaCommand?: (action: string, data?: number) => void;
     __pendingSharedLink?: string;

@@ -82,6 +82,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isTtsReady: Boolean = false
     @Volatile
     private var isTtsInitializing: Boolean = false
+    @Volatile
+    private var ttsInitRetryCount: Int = 0
+    @Volatile
+    private var ttsLastInitError: String? = null
+    private val maxTtsInitRetries: Int = 2
     private data class PendingSpeakRequest(
         val text: String,
         val lang: String,
@@ -304,13 +309,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             .build()
 
         // Initialize Android TextToSpeech engine
-        try {
-            isTtsInitializing = true
-            textToSpeech = TextToSpeech(this, this)
-        } catch (e: Exception) {
-            isTtsInitializing = false
-            Log.e(TAG, "Error creating TextToSpeech: ${e.message}", e)
-        }
+        initializeTextToSpeech(forceRestart = false)
 
         // Add JavaScript Interface for bidirectional communication
         webView.addJavascriptInterface(AndroidNativeBridge(this), "AndroidNativeShell")
@@ -928,6 +927,49 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun dispatchNativeTtsInitStatus(ready: Boolean, message: String) {
+        val msgLiteral = JSONObject.quote(message)
+        val engineLiteral = JSONObject.quote(
+            try {
+                textToSpeech?.defaultEngine ?: ""
+            } catch (ignored: Exception) {
+                ""
+            }
+        )
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "if (window.onNativeTTSInitStatus) { window.onNativeTTSInitStatus($ready, $msgLiteral, $engineLiteral); }",
+                null
+            )
+        }
+    }
+
+    private fun initializeTextToSpeech(forceRestart: Boolean = false) {
+        if (forceRestart) {
+            try {
+                textToSpeech?.stop()
+                textToSpeech?.shutdown()
+            } catch (ignored: Exception) {
+                // ignore shutdown failures during re-init
+            }
+            textToSpeech = null
+            isTtsReady = false
+            isTtsInitializing = false
+        }
+        if (isTtsInitializing) return
+        try {
+            isTtsInitializing = true
+            ttsLastInitError = null
+            textToSpeech = TextToSpeech(this, this)
+        } catch (e: Exception) {
+            isTtsInitializing = false
+            isTtsReady = false
+            ttsLastInitError = e.message ?: "Error creating TextToSpeech"
+            Log.e(TAG, "Error creating TextToSpeech: ${e.message}", e)
+            dispatchNativeTtsInitStatus(false, ttsLastInitError ?: "Error creating TextToSpeech")
+        }
+    }
+
     private fun executeNativeSpeak(text: String, lang: String, rate: Float, utteranceId: String) {
         mainHandler.post {
             try {
@@ -1030,6 +1072,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             })
             Log.i(TAG, "Android TextToSpeech engine initialized successfully")
+            ttsInitRetryCount = 0
+            ttsLastInitError = null
+            dispatchNativeTtsInitStatus(true, "ready")
             val pending = pendingSpeakRequest
             pendingSpeakRequest = null
             if (pending != null) {
@@ -1037,12 +1082,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 executeNativeSpeak(pending.text, pending.lang, pending.rate, pending.utteranceId)
             }
         } else {
-            Log.e(TAG, "Failed to initialize Android TextToSpeech, status=$status")
+            val errMsg = "TTS init failed (status=$status)"
+            Log.e(TAG, "Failed to initialize Android TextToSpeech, status=$status (retry=$ttsInitRetryCount/$maxTtsInitRetries)")
             isTtsReady = false
-            val pending = pendingSpeakRequest
-            pendingSpeakRequest = null
-            if (pending != null) {
-                dispatchNativeTtsError(pending.utteranceId, "TTS init failed: $status")
+            ttsLastInitError = errMsg
+            dispatchNativeTtsInitStatus(false, errMsg)
+            if (ttsInitRetryCount < maxTtsInitRetries) {
+                ttsInitRetryCount += 1
+                val delayMs = 700L * ttsInitRetryCount
+                Log.i(TAG, "Scheduling automatic Android TextToSpeech re-init attempt $ttsInitRetryCount in ${delayMs}ms")
+                mainHandler.postDelayed({
+                    if (!isTtsReady && !isTtsInitializing && !isFinishing && !isDestroyed) {
+                        initializeTextToSpeech(forceRestart = true)
+                    }
+                }, delayMs)
+            } else {
+                val pending = pendingSpeakRequest
+                pendingSpeakRequest = null
+                if (pending != null) {
+                    dispatchNativeTtsError(pending.utteranceId, "TTS init failed: $status")
+                }
             }
         }
     }
@@ -1258,19 +1317,32 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun retryTtsInitialization(): Boolean {
+            ttsInitRetryCount = 0
+            mainHandler.post {
+                initializeTextToSpeech(forceRestart = true)
+            }
+            return true
+        }
+
+        @JavascriptInterface
+        fun getTtsLastInitError(): String {
+            return ttsLastInitError ?: ""
+        }
+
+        @JavascriptInterface
         fun speak(text: String, lang: String, rate: Float, utteranceId: String): Boolean {
-            if (textToSpeech == null && !isTtsInitializing) {
-                try {
-                    isTtsInitializing = true
-                    textToSpeech = TextToSpeech(context, this@MainActivity)
-                } catch (e: Exception) {
-                    isTtsInitializing = false
-                    Log.e(TAG, "Error creating TextToSpeech on demand: ${e.message}", e)
+            if ((!isTtsReady || textToSpeech == null) && !isTtsInitializing) {
+                Log.i(TAG, "Re-initializing TextToSpeech on demand (hadInstance=${textToSpeech != null})")
+                mainHandler.post {
+                    initializeTextToSpeech(forceRestart = textToSpeech != null)
                 }
+                pendingSpeakRequest = PendingSpeakRequest(text, lang, rate, utteranceId)
+                return true
             }
 
             if (!isTtsReady || textToSpeech == null) {
-                if (isTtsInitializing || textToSpeech != null) {
+                if (isTtsInitializing) {
                     Log.i(TAG, "TTS still initializing; queuing utterance $utteranceId until onInit")
                     pendingSpeakRequest = PendingSpeakRequest(text, lang, rate, utteranceId)
                     return true
