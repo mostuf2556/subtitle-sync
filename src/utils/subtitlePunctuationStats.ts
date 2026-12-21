@@ -174,6 +174,58 @@ export interface KingOfCommaResult {
 }
 
 /**
+ * Normalizes a language code for punctuation tracking & deduplication.
+ * Maps legacy YouTube Hebrew code `iw` to `he` and lowercases.
+ */
+export function normalizePunctuationLangCode(code?: string | null): string {
+  const trimmed = (code || "").trim().toLowerCase();
+  if (!trimmed) return "";
+  return trimmed === "iw" ? "he" : trimmed;
+}
+
+/**
+ * Returns exact and alias language code candidates (bidirectional `he` <-> `iw`).
+ */
+export function getLangAliasCandidates(langCode: string): string[] {
+  const trimmed = (langCode || "").trim();
+  if (!trimmed) return [];
+  const lower = trimmed.toLowerCase();
+  const candidates = [trimmed];
+  if (lower !== trimmed) candidates.push(lower);
+  if (lower === "iw") {
+    candidates.push("he");
+  } else if (lower === "he") {
+    candidates.push("iw");
+  }
+  return Array.from(new Set(candidates));
+}
+
+/**
+ * Looks up a value in a language-keyed record using exact, case-insensitive,
+ * and bidirectional `he` <-> `iw` alias matching.
+ */
+export function findByLangAlias<T>(
+  record: Record<string, T> | null | undefined,
+  langCode?: string | null,
+): T | undefined {
+  if (!record || !langCode) return undefined;
+  const candidates = getLangAliasCandidates(langCode);
+  for (const key of candidates) {
+    if (key in record && record[key] !== undefined) {
+      return record[key];
+    }
+  }
+  const normalizedTarget = normalizePunctuationLangCode(langCode);
+  if (!normalizedTarget) return undefined;
+  for (const [k, v] of Object.entries(record)) {
+    if (v !== undefined && normalizePunctuationLangCode(k) === normalizedTarget) {
+      return v;
+    }
+  }
+  return undefined;
+}
+
+/**
  * Calculates punctuation statistics for multiple default subtitle tracks and
  * identifies the recommended default subtitle track (`king-of-comma`) having the highest number of commas.
  */
@@ -190,13 +242,18 @@ export function analyzeDefaultSubtitlesPunctuation(
   const statsMap: Record<string, SubtitlePunctuationStats> = {};
   let recommendedLang: string | null = null;
   let maxCommas = 0;
+  const normalizedActive = normalizePunctuationLangCode(activeLanguage);
 
   for (const lang of defaultLanguages) {
     if (!lang) continue;
-    const normalized = lang === "iw" ? "he" : lang;
-    const track = tracks?.[lang] || tracks?.[normalized];
+    const normalized = normalizePunctuationLangCode(lang);
+    const track = findByLangAlias(tracks, lang);
     const stats = calculateTrackPunctuationStats(lang, track);
     statsMap[lang] = stats;
+    // Also mirror under normalized key (e.g. `he` when key is `iw`) only if absent
+    if (normalized && !(normalized in statsMap)) {
+      statsMap[normalized] = stats;
+    }
 
     // Track with the highest number of commas becomes king-of-comma
     if (stats.commas > maxCommas) {
@@ -204,7 +261,7 @@ export function analyzeDefaultSubtitlesPunctuation(
       recommendedLang = lang;
     } else if (stats.commas === maxCommas && stats.commas > 0) {
       // If tied, prefer the currently active language if it's one of the tied winners
-      if (activeLanguage && (activeLanguage === lang || activeLanguage === normalized)) {
+      if (normalizedActive && normalizedActive === normalized) {
         recommendedLang = lang;
       }
     }
@@ -236,18 +293,19 @@ export function resolveKingOfComma(
     };
   }
 
-  const candidates = Array.from(
-    new Set(
-      [...(candidateLangs || []), ...Object.keys(tracks)].filter((code) => {
-        if (!code || typeof code !== "string") return false;
-        const normalized = code === "iw" ? "he" : code;
-        const t = tracks[code] || tracks[normalized];
-        if (!t) return false;
-        const { cuesCount } = extractTextFromTrack(t);
-        return cuesCount > 0;
-      }),
-    ),
-  );
+  const seenNormalized = new Set<string>();
+  const candidates: string[] = [];
+  for (const code of [...(candidateLangs || []), ...Object.keys(tracks)]) {
+    if (!code || typeof code !== "string") continue;
+    const normalized = normalizePunctuationLangCode(code);
+    if (!normalized || seenNormalized.has(normalized)) continue;
+    const t = findByLangAlias(tracks, code);
+    if (!t) continue;
+    const { cuesCount } = extractTextFromTrack(t);
+    if (cuesCount <= 0) continue;
+    seenNormalized.add(normalized);
+    candidates.push(code);
+  }
 
   if (candidates.length === 0) {
     return {

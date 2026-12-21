@@ -381,6 +381,30 @@ export function buildYouTubeApiSubtitleSummary(
         source: "observed_url",
         requestUrl: observedUrl,
       });
+
+      const hlParam = parsedObs?.searchParams.get("hl")?.trim() || "";
+      const normHl = normalizeYouTubeApiLangCode(hlParam);
+      const normLang = normalizeYouTubeApiLangCode(lang);
+      if (
+        normHl &&
+        normLang &&
+        normHl.toLowerCase().split("-")[0] !== normLang.toLowerCase().split("-")[0]
+      ) {
+        upsertEntry({
+          langCode: normHl,
+          normalizedLangCode: normHl,
+          name: getLangDisplayName(normHl),
+          kind: "auto-translation",
+          isDefault: false,
+          isAutoTranslation: true,
+          isAsr: false,
+          isLoaded: false,
+          cuesCount: 0,
+          sourceLang: normLang,
+          source: "observed_url",
+          requestUrl: buildTranslatedCaptionUrl(observedUrl, normHl, "json3"),
+        });
+      }
     }
   }
 

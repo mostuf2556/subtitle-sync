@@ -88,3 +88,16 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
 
 4. user mode -  show future tts-play records and signify which records already played
 ```
+
+### Show comma counts for Hebrew (`he`/`iw`) and all default / auto-translated subtitles (2026-12-20)
+- **Changes**:
+  - `src/utils/subtitlePunctuationStats.ts`: Added `normalizePunctuationLangCode`, `getLangAliasCandidates`, and `findByLangAlias` for bidirectional `he` ↔ `iw` lookup and deduplication across `analyzeDefaultSubtitlesPunctuation` and `resolveKingOfComma`.
+  - `src/utils/youtubeApiSubtitleTracks.ts`: Surfaced `hl` locale param (e.g., `hl=iw` when `lang=en` and `tlang` is absent) from `observedUrl` as an `auto-translation` entry.
+  - `src/components/SwitchableDefaultSubtitlesBar.tsx`: Merged `detectedTracks` into `effectiveTracks`; deduplicated `uniqueLangs` by normalized `he`/`iw`; included YouTube API default/auto-translation entries in `allStatsLangs`; rendered comma counts on Default Subtitles buttons (including `,0` when loaded and `,—` when unfetched), on YouTube API Default & Auto-Translation buttons (`youtube-api-track-comma-count-*`), in the compact comparison row beside `King of Comma` (`default-subtitles-comma-comparison`), and in the expanded punctuation stats table.
+  - `src/components/FetchedSubtitlesStagePanel.tsx`: Switched `statsMap` lookups to `findByLangAlias`.
+  - `scripts/verify-king-of-comma-and-mother-tongue.ts`: Added regression checks for bidirectional `he` ↔ `iw` comma counting, zero-comma tracks, `hl=iw` auto-translation discovery, and API comma badge UI contracts.
+- **Verification**:
+  - `npm run test:king-of-comma-mother-tongue` — PASS
+  - `npm run test:default-subtitles-comma-recommendation` — PASS
+  - `compile_applet` — PASS
+  - `lint_applet` — PASS (0 errors)

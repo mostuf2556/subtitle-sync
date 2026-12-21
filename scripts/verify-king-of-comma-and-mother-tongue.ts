@@ -193,4 +193,65 @@ console.log(
   `✓ Automatic base-language selection & Beginner/Advanced parity verified (${mtPropsCount} instances)`,
 );
 
+// 6. Verify bidirectional he <-> iw alias lookup and hl=iw auto-translation discovery
+const hebrewUnderIwTracks = {
+  en: {
+    events: [{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "One, two, three, four." }] }], // 3 commas
+  },
+  iw: {
+    events: [{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "אחת, שתיים." }] }], // 1 comma
+  },
+};
+const heAnalysis = analyzeDefaultSubtitlesPunctuation(["en", "he"], hebrewUnderIwTracks, "en");
+assert.strictEqual(
+  heAnalysis.statsMap.he?.commas,
+  1,
+  "Hebrew requested as 'he' must count commas even when track is keyed as legacy 'iw'",
+);
+assert.strictEqual(heAnalysis.kingOfCommaLang, "en");
+const iwAnalysis = analyzeDefaultSubtitlesPunctuation(
+  ["en", "iw"],
+  { en: hebrewUnderIwTracks.en, he: { events: [{ segs: [{ utf8: "שלום ללא פסיקים" }] }] } },
+  "en",
+);
+assert.strictEqual(
+  iwAnalysis.statsMap.iw?.cuesCount,
+  1,
+  "Hebrew requested as 'iw' must find track keyed as 'he' and report cuesCount=1",
+);
+assert.strictEqual(
+  iwAnalysis.statsMap.iw?.commas,
+  0,
+  "Loaded Hebrew track with no commas must report commas=0",
+);
+const dedupedResolved = resolveKingOfComma(hebrewUnderIwTracks, ["en", "he", "iw"], "en");
+assert.strictEqual(dedupedResolved.kingOfCommaLang, "en");
+assert.strictEqual(dedupedResolved.statsMap.he?.commas, 1);
+
+assert(
+  barContent.includes('data-testid="default-subtitles-comma-comparison"'),
+  "SwitchableDefaultSubtitlesBar must render default-subtitles-comma-comparison beside King of Comma",
+);
+assert(
+  barContent.includes("youtube-api-track-comma-count-"),
+  "SwitchableDefaultSubtitlesBar must render comma count badges on YouTube API Default & Auto-Translation buttons",
+);
+assert(
+  !barContent.includes("{stats.commas > 0 && ("),
+  "SwitchableDefaultSubtitlesBar must not hide comma badge when loaded track has 0 commas",
+);
+
+// Verify hl=iw observedUrl surfaces Hebrew auto-translation entry in youtubeApiSubtitleTracks
+const { buildYouTubeApiSubtitleSummary } = await import("../src/utils/youtubeApiSubtitleTracks");
+const hlSummary = buildYouTubeApiSubtitleSummary({
+  videoId: "IUpwMNDha2Q",
+  observedUrl:
+    "https://www.youtube.com/api/timedtext?v=IUpwMNDha2Q&hl=iw&kind=asr&lang=en&fmt=json3",
+  tracks: hebrewUnderIwTracks,
+});
+const heAutoEntry = hlSummary.entries.find((e) => e.langCode === "he" && e.isAutoTranslation);
+assert(heAutoEntry, "observedUrl with hl=iw and lang=en must expose Hebrew auto-translation entry");
+assert.strictEqual(heAutoEntry.isLoaded, true, "Must detect loaded Hebrew track stored under 'iw'");
+console.log("✓ Bidirectional he <-> iw comma counts, hl=iw detection, and API comma badges verified");
+
 console.log("=== All verify-king-of-comma-and-mother-tongue assertions passed! ===");

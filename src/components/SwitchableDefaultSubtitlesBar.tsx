@@ -22,6 +22,9 @@ import {
 } from "@/utils/youtubeApiSubtitleTracks";
 import {
   analyzeDefaultSubtitlesPunctuation,
+  calculateTrackPunctuationStats,
+  findByLangAlias,
+  normalizePunctuationLangCode,
   resolveKingOfComma,
   type SubtitlePunctuationStats,
 } from "@/utils/subtitlePunctuationStats";
@@ -167,41 +170,89 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
     }
   };
 
-  // Deduplicate and merge defaultLanguages with non-empty fetched tracks
+  // Merge `tracks` with `detectedTracks` so punctuation stats work even when a track
+  // exists only in detectedTracks (e.g. VideoPlayground or fresh WebView interception)
+  const effectiveTracks = useMemo<Record<string, unknown>>(() => {
+    const merged: Record<string, unknown> = {};
+    if (tracks && typeof tracks === "object") {
+      for (const [k, v] of Object.entries(tracks)) {
+        if (v !== undefined && v !== null) merged[k] = v;
+      }
+    }
+    if (detectedTracks && typeof detectedTracks === "object") {
+      for (const [k, det] of Object.entries(detectedTracks)) {
+        if (!det) continue;
+        const langKey = det.lang || k;
+        if (!findByLangAlias(merged, langKey)) {
+          if (det.json && (det.json.events?.length || 0) > 0) {
+            merged[langKey] = det.json;
+          } else if (det.rawData) {
+            merged[langKey] = det.rawData;
+          }
+        }
+      }
+    }
+    return merged;
+  }, [tracks, detectedTracks]);
+
+  // Deduplicate and merge defaultLanguages with non-empty fetched tracks (normalizing iw <-> he)
   const uniqueLangs = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
     const appendIfValid = (code: string) => {
       if (!code || typeof code !== "string") return;
-      const key = code.toLowerCase();
-      if (seen.has(key)) return;
+      const key = normalizePunctuationLangCode(code);
+      if (!key || seen.has(key)) return;
       seen.add(key);
       out.push(code);
     };
     defaultLanguages.forEach(appendIfValid);
-    if (tracks) {
-      Object.keys(tracks).forEach((code) => {
-        const t = tracks[code];
-        const hasCues =
-          (t?.events?.length || 0) > 0 || (Array.isArray(t) && (t as unknown[]).length > 0);
-        if (hasCues) appendIfValid(code);
-      });
+    for (const [code, t] of Object.entries(effectiveTracks)) {
+      const hasCues =
+        (typeof t === "object" &&
+          t !== null &&
+          "events" in t &&
+          Array.isArray((t as Json3).events) &&
+          (t as Json3).events!.length > 0) ||
+        (Array.isArray(t) && t.length > 0) ||
+        (typeof t === "string" && t.trim().length > 0);
+      if (hasCues) appendIfValid(code);
     }
     return out;
-  }, [defaultLanguages, tracks]);
+  }, [defaultLanguages, effectiveTracks]);
+
+  // Include all YouTube API default & auto-translation candidates in stats lookup (deduped)
+  const allStatsLangs = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    const appendIfValid = (code: string) => {
+      if (!code || typeof code !== "string") return;
+      const key = normalizePunctuationLangCode(code);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      out.push(code);
+    };
+    uniqueLangs.forEach(appendIfValid);
+    apiSummary.entries.forEach((entry) => appendIfValid(entry.langCode));
+    return out;
+  }, [uniqueLangs, apiSummary.entries]);
 
   // Calculate punctuation statistics and resolve `king-of-comma`
   const { statsMap, recommendedLang, kingOfCommaLang, maxCommas } = useMemo(() => {
-    const analysis = analyzeDefaultSubtitlesPunctuation(uniqueLangs, tracks, activeLanguage);
+    const analysis = analyzeDefaultSubtitlesPunctuation(
+      allStatsLangs,
+      effectiveTracks,
+      activeLanguage,
+    );
     if (analysis.kingOfCommaLang) return analysis;
-    const fallback = resolveKingOfComma(tracks, uniqueLangs, activeLanguage);
+    const fallback = resolveKingOfComma(effectiveTracks, allStatsLangs, activeLanguage);
     return {
       statsMap: Object.keys(analysis.statsMap).length > 0 ? analysis.statsMap : fallback.statsMap,
       recommendedLang: fallback.kingOfCommaLang,
       kingOfCommaLang: fallback.kingOfCommaLang,
       maxCommas: fallback.maxCommas,
     };
-  }, [uniqueLangs, tracks, activeLanguage]);
+  }, [allStatsLangs, effectiveTracks, activeLanguage]);
 
   // Generate `mother-tongue-language` from `king-of-comma`, acting as `default-language`
   const effectiveMotherTongue = useMemo(() => {
@@ -211,18 +262,40 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
     return generateMotherTongueFromKingOfComma(kingOfCommaLang, activeLanguage);
   }, [motherTongueLanguage, kingOfCommaLang, activeLanguage]);
 
+  const getDisplayName = (langCode: string) => {
+    const normalizedCode = normalizePunctuationLangCode(langCode);
+    const meta = LANGS.find((l) => l.code === langCode || l.code.toLowerCase() === normalizedCode);
+    return meta?.name || langCode.toUpperCase();
+  };
+
+  // Other default / auto-translated tracks to show comma counts beside King of Comma
+  const comparisonTracks = useMemo(() => {
+    if (!kingOfCommaLang || maxCommas <= 0) return [];
+    const kingNorm = normalizePunctuationLangCode(kingOfCommaLang);
+    return allStatsLangs
+      .filter((code) => normalizePunctuationLangCode(code) !== kingNorm)
+      .slice(0, 4)
+      .map((code) => {
+        const stats = findByLangAlias(statsMap, code);
+        const cuesCount = stats?.cuesCount || 0;
+        const apiEntry = apiSummary.entries.find((e) => sameLanguageCode(e.langCode, code));
+        const isLoaded = cuesCount > 0 || Boolean(apiEntry?.isLoaded);
+        return {
+          code,
+          name: getDisplayName(code),
+          commas: stats?.commas ?? 0,
+          isLoaded,
+          cuesCount,
+        };
+      });
+  }, [kingOfCommaLang, maxCommas, allStatsLangs, statsMap, apiSummary.entries]);
+
   const isManualOverrideActive = Boolean(
     kingOfCommaLang &&
     maxCommas > 0 &&
     activeLanguage &&
     !sameLanguageCode(activeLanguage, kingOfCommaLang),
   );
-
-  const getDisplayName = (langCode: string) => {
-    const normalizedCode = langCode === "iw" ? "he" : langCode;
-    const meta = LANGS.find((l) => l.code === langCode || l.code === normalizedCode);
-    return meta?.name || langCode.toUpperCase();
-  };
 
   return (
     <div
@@ -253,6 +326,28 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
                   King of Comma: {getDisplayName(kingOfCommaLang)} ({kingOfCommaLang} · {maxCommas}
                   ,)
                 </span>
+              </span>
+            )}
+
+            {comparisonTracks.length > 0 && (
+              <span
+                data-testid="default-subtitles-comma-comparison"
+                className="inline-flex items-center gap-1 flex-wrap"
+              >
+                {comparisonTracks.map((item) => (
+                  <span
+                    key={item.code}
+                    data-testid={`comparison-comma-badge-${item.code}`}
+                    title={
+                      item.isLoaded
+                        ? `${item.name} (${item.code}): ${item.commas} comma (,) marks across ${item.cuesCount} cues`
+                        : `${item.name} (${item.code}): subtitles not fetched yet — click the track button below to fetch and count commas`
+                    }
+                    className="inline-flex items-center gap-0.5 rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                  >
+                    {item.name} ({item.code} · {item.isLoaded ? `${item.commas},` : "—,"})
+                  </span>
+                ))}
               </span>
             )}
 
@@ -291,27 +386,25 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
           >
             {uniqueLangs.length > 0 ? (
               uniqueLangs.map((langCode, idx) => {
-                const normalizedCode = langCode === "iw" ? "he" : langCode;
                 const isActive = sameLanguageCode(activeLanguage, langCode);
                 const isMotherTongue = sameLanguageCode(effectiveMotherTongue, langCode);
                 const displayName = getDisplayName(langCode);
 
-                // Check cues count if available
-                const track = tracks?.[langCode] || tracks?.[normalizedCode];
-                const detected = detectedTracks?.[langCode] || detectedTracks?.[normalizedCode];
-                const stats = statsMap[langCode] ||
-                  statsMap[normalizedCode] || {
-                    commas: 0,
-                    periods: 0,
-                    questionMarks: 0,
-                    exclamationMarks: 0,
-                    colons: 0,
-                    semicolons: 0,
-                    totalPunctuation: 0,
-                    cuesCount: 0,
-                    wordsCount: 0,
-                    langCode,
-                  };
+                // Check cues count if available (bidirectional he <-> iw alias matching)
+                const track = findByLangAlias(effectiveTracks, langCode) as Json3 | undefined;
+                const detected = findByLangAlias(detectedTracks, langCode);
+                const stats = findByLangAlias(statsMap, langCode) || {
+                  commas: 0,
+                  periods: 0,
+                  questionMarks: 0,
+                  exclamationMarks: 0,
+                  colons: 0,
+                  semicolons: 0,
+                  totalPunctuation: 0,
+                  cuesCount: 0,
+                  wordsCount: 0,
+                  langCode,
+                };
 
                 const cuesCount =
                   track?.events?.length ||
@@ -374,22 +467,28 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
                       ({langCode})
                     </span>
 
-                    {/* Comma Count Badge */}
-                    {stats.commas > 0 && (
-                      <span
-                        data-testid={`default-subtitle-comma-count-${langCode}`}
-                        className={`text-[9px] px-1 py-0.2 rounded font-mono font-medium ${
-                          isRecommended
+                    {/* Comma Count Badge (always shown: ,N when loaded including ,0, or ,— when unfetched) */}
+                    <span
+                      data-testid={`default-subtitle-comma-count-${langCode}`}
+                      className={`text-[9px] px-1 py-0.2 rounded font-mono font-medium ${
+                        cuesCount <= 0
+                          ? isActive
+                            ? "bg-black/15 text-white/75"
+                            : "bg-muted/60 text-muted-foreground/80"
+                          : isRecommended
                             ? "bg-amber-500/30 text-amber-800 dark:text-amber-200 font-bold"
                             : isActive
                               ? "bg-black/25 text-white"
                               : "bg-muted text-muted-foreground"
-                        }`}
-                        title={`${stats.commas} comma (,) marks`}
-                      >
-                        ,{stats.commas}
-                      </span>
-                    )}
+                      }`}
+                      title={
+                        cuesCount > 0
+                          ? `${stats.commas} comma (,) marks`
+                          : "Subtitles not fetched yet — click to fetch and count commas"
+                      }
+                    >
+                      ,{cuesCount > 0 ? stats.commas : "—"}
+                    </span>
 
                     {cuesCount > 0 && (
                       <span
@@ -588,6 +687,46 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
                       `(${entry.langCode})`
                     )}
                   </span>
+                  {(() => {
+                    const apiStats =
+                      findByLangAlias(statsMap, entry.langCode) ||
+                      calculateTrackPunctuationStats(
+                        entry.langCode,
+                        findByLangAlias(effectiveTracks, entry.langCode),
+                      );
+                    const hasLoadedApiTrack =
+                      entry.isLoaded || entry.cuesCount > 0 || apiStats.cuesCount > 0;
+                    const isApiKing =
+                      hasLoadedApiTrack &&
+                      sameLanguageCode(entry.langCode, recommendedLang) &&
+                      maxCommas > 0 &&
+                      apiStats.commas === maxCommas;
+                    return (
+                      <span
+                        data-testid={`youtube-api-track-comma-count-${entry.langCode}-${entry.kind}`}
+                        className={`text-[9px] px-1 rounded font-mono font-medium ${
+                          !hasLoadedApiTrack
+                            ? isSelected
+                              ? "bg-black/15 text-white/75"
+                              : "bg-muted/60 text-muted-foreground/80"
+                            : isApiKing
+                              ? isSelected
+                                ? "bg-amber-400/30 text-amber-100 font-bold"
+                                : "bg-amber-500/25 text-amber-800 dark:text-amber-200 font-bold"
+                              : isSelected
+                                ? "bg-black/25 text-white"
+                                : "bg-muted text-muted-foreground"
+                        }`}
+                        title={
+                          hasLoadedApiTrack
+                            ? `${apiStats.commas} comma (,) marks`
+                            : "Commas not counted yet — click to fetch subtitles"
+                        }
+                      >
+                        ,{hasLoadedApiTrack ? apiStats.commas : "—"}
+                      </span>
+                    );
+                  })()}
                   {entry.cuesCount > 0 && (
                     <span
                       className={`text-[9px] px-1 rounded font-mono ${
@@ -656,21 +795,19 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
                 </tr>
               </thead>
               <tbody>
-                {uniqueLangs.map((code, idx) => {
-                  const normalizedCode = code === "iw" ? "he" : code;
-                  const stats: SubtitlePunctuationStats = statsMap[code] ||
-                    statsMap[normalizedCode] || {
-                      langCode: code,
-                      commas: 0,
-                      periods: 0,
-                      questionMarks: 0,
-                      exclamationMarks: 0,
-                      colons: 0,
-                      semicolons: 0,
-                      totalPunctuation: 0,
-                      cuesCount: 0,
-                      wordsCount: 0,
-                    };
+                {allStatsLangs.map((code, idx) => {
+                  const stats: SubtitlePunctuationStats = findByLangAlias(statsMap, code) || {
+                    langCode: code,
+                    commas: 0,
+                    periods: 0,
+                    questionMarks: 0,
+                    exclamationMarks: 0,
+                    colons: 0,
+                    semicolons: 0,
+                    totalPunctuation: 0,
+                    cuesCount: 0,
+                    wordsCount: 0,
+                  };
 
                   const isRec = sameLanguageCode(code, recommendedLang) && maxCommas > 0;
                   const isCur = sameLanguageCode(code, activeLanguage);
@@ -708,8 +845,15 @@ export const SwitchableDefaultSubtitlesBar: React.FC<SwitchableDefaultSubtitlesB
                           </span>
                         )}
                       </td>
-                      <td className="py-1 px-2 text-center font-bold text-amber-600 dark:text-amber-400">
-                        {stats.commas}
+                      <td
+                        className="py-1 px-2 text-center font-bold text-amber-600 dark:text-amber-400"
+                        title={
+                          stats.cuesCount > 0
+                            ? `${stats.commas} comma (,) marks`
+                            : "Subtitles not fetched yet"
+                        }
+                      >
+                        {stats.cuesCount > 0 ? stats.commas : "—"}
                       </td>
                       <td className="py-1 px-2 text-center">{stats.periods}</td>
                       <td className="py-1 px-2 text-center">{stats.questionMarks}</td>

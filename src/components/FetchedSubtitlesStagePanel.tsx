@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { LANGS, type Json3 } from "@/lib/subtitles";
 import {
   analyzeDefaultSubtitlesPunctuation,
+  findByLangAlias,
   type SubtitlePunctuationStats,
 } from "@/utils/subtitlePunctuationStats";
 import {
@@ -330,7 +331,7 @@ export const FetchedSubtitlesStagePanel: React.FC<FetchedSubtitlesStagePanelProp
     return logs;
   }, [logs, logFilter]);
 
-  const activeStats = baseLanguage ? statsMap[baseLanguage] : null;
+  const activeStats = baseLanguage ? findByLangAlias(statsMap, baseLanguage) || null : null;
 
   return (
     <div
@@ -549,7 +550,7 @@ export const FetchedSubtitlesStagePanel: React.FC<FetchedSubtitlesStagePanelProp
             {allTrackLangs.map((langCode, idx) => {
               const meta = LANGS.find((l) => l.code === langCode);
               const langName = meta?.name || langCode.toUpperCase();
-              const stats = statsMap[langCode] || {
+              const stats = findByLangAlias(statsMap, langCode) || {
                 commas: 0,
                 periods: 0,
                 questionMarks: 0,
