@@ -1,0 +1,1 @@
+import{t as e}from"./iframe-BU_8S-hp.js";e();
