@@ -12,6 +12,7 @@ import {
   Maximize2,
   Minimize2,
   History,
+  CheckCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,6 +60,8 @@ export interface BeginnerVideoTabProps {
   onToggleWordBalloonLearningView?: () => void;
   isVideoFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  allPunctuationEnabled?: boolean;
+  onCheckAllPunctuation?: () => void;
 }
 
 export const BeginnerVideoTab: React.FC<BeginnerVideoTabProps> = ({
@@ -93,6 +96,8 @@ export const BeginnerVideoTab: React.FC<BeginnerVideoTabProps> = ({
   onToggleWordBalloonLearningView,
   isVideoFullscreen,
   onToggleFullscreen,
+  allPunctuationEnabled = false,
+  onCheckAllPunctuation,
 }) => {
   const [inputVal, setInputVal] = useState(url);
   const [localFullscreen, setLocalFullscreen] = useState(false);
@@ -294,11 +299,23 @@ export const BeginnerVideoTab: React.FC<BeginnerVideoTabProps> = ({
             className={
               showWordBalloonLearningView
                 ? "w-full rounded-xl overflow-hidden bg-background border border-border shadow-md relative"
-                : "w-full rounded-xl overflow-hidden bg-black aspect-video border border-border shadow-md relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:bg-black"
+                : "w-full rounded-xl overflow-hidden bg-black aspect-video border border-border shadow-md relative [&:fullscreen]:flex [&:fullscreen]:h-screen [&:fullscreen]:w-screen [&:fullscreen]:items-center [&:fullscreen]:justify-center [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:bg-black"
             }
             data-testid="beginner-player-slot-container"
           >
             {playerSlot}
+            {isCurrentFullscreen && !showWordBalloonLearningView && (
+              <button
+                type="button"
+                data-testid="video-fullscreen-exit-overlay-btn"
+                onClick={onToggleFullscreen ?? handleLocalToggleFullscreen}
+                className="fixed right-4 top-4 z-[60] inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/70 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-sm hover:bg-black/90 cursor-pointer"
+                aria-label="Exit full screen"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Exit</span>
+              </button>
+            )}
           </div>
         )}
         {playerSlot && !showWordBalloonLearningView && (
@@ -372,6 +389,22 @@ export const BeginnerVideoTab: React.FC<BeginnerVideoTabProps> = ({
               <Subtitles className="h-3.5 w-3.5" />
               {showVideoSubtitles ? "Overlay on" : "Overlay off"}
             </Button>
+            {onCheckAllPunctuation && (
+              <Button
+                type="button"
+                size="sm"
+                variant={allPunctuationEnabled ? "default" : "outline"}
+                aria-pressed={allPunctuationEnabled}
+                data-testid="video-check-all-punctuation-btn"
+                data-control-category="daily-usage"
+                onClick={onCheckAllPunctuation}
+                className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+                title="Check on all punctuation splitting options"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>All punctuation</span>
+              </Button>
+            )}
             <div className="flex items-center gap-1.5">
               <span className="mr-1 text-[11px] font-medium text-foreground">Subtitle size</span>
               <Button

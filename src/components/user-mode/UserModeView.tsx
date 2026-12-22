@@ -345,7 +345,7 @@ export const UserModeView: React.FC<UserModeViewProps> = ({
     const delta = activeRect.top - containerRect.top - desiredTop;
     container.scrollTo({
       top: Math.max(0, container.scrollTop + delta),
-      behavior: "smooth",
+      behavior: "auto",
     });
   }, [focusedRowIndex]);
 

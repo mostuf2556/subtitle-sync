@@ -15,6 +15,7 @@ import {
   AlertCircle,
   BookOpen,
   Check,
+  CheckCheck,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -4795,6 +4796,51 @@ function Index() {
     },
     [videoId],
   );
+  const allPunctuationEnabled = Boolean(
+    simpleParserConfig.splitOnDot &&
+    simpleParserConfig.splitOnQuestion &&
+    simpleParserConfig.splitOnExclamation &&
+    simpleParserConfig.splitOnComma &&
+    simpleParserConfig.splitOnColonSemicolon &&
+    simpleParserConfig.splitIntraCue &&
+    simpleParserConfig.shortCompleteSentences &&
+    selectedCriteria.includes("sentence") &&
+    criteriaSettings.sentence.includeCommas &&
+    criteriaSettings.sentence.splitIntraCue,
+  );
+  const handleCheckAllPunctuation = useCallback(() => {
+    handleSimpleParserConfigChange({
+      ...simpleParserConfig,
+      enabled: true,
+      splitOnDot: true,
+      splitOnQuestion: true,
+      splitOnExclamation: true,
+      splitOnComma: true,
+      splitOnColonSemicolon: true,
+      splitIntraCue: true,
+      shortCompleteSentences: true,
+    });
+    const nextCriteria: CriteriaId[] = selectedCriteria.includes("sentence")
+      ? selectedCriteria
+      : [...selectedCriteria, "sentence"];
+    const nextSettings: CriteriaGroupSettings = {
+      ...criteriaSettings,
+      sentence: {
+        ...criteriaSettings.sentence,
+        includeCommas: true,
+        splitIntraCue: true,
+      },
+    };
+    setSelectedCriteria(nextCriteria);
+    setCriteriaSettings(nextSettings);
+    applyCriteriaNow(nextCriteria, nextSettings);
+  }, [
+    simpleParserConfig,
+    handleSimpleParserConfigChange,
+    selectedCriteria,
+    criteriaSettings,
+    applyCriteriaNow,
+  ]);
   const [enableOnDemandTranslation, setEnableOnDemandTranslationState] = useState(() =>
     typeof window !== "undefined" ? getOnDemandTranslationSetting() : true,
   );
@@ -4989,7 +5035,7 @@ function Index() {
             (serverConfig as { fetchServerUrl?: string; server_address?: string }).fetchServerUrl ||
             (serverConfig as { fetchServerUrl?: string; server_address?: string }).server_address ||
             "http://localhost:3000/api/proxy";
-          const proxyResp = await fetchViaServer(inputUrl, serverUrl);
+          const proxyResp = await fetchViaServer(serverUrl, inputUrl);
           if (proxyResp && proxyResp.status === 200 && proxyResp.body) {
             parsed = parseJson3(proxyResp.body);
             fetchedVia = "server";
@@ -5675,9 +5721,16 @@ function Index() {
   };
 
   const previousVideoIdRef = useRef<string>(videoId);
+  const preloadedTracksVideoIdRef = useRef<string>("");
 
   useEffect(() => {
     const isVideoChanged = previousVideoIdRef.current !== videoId;
+    const isPreloadedForThisVideo = Boolean(
+      videoId && preloadedTracksVideoIdRef.current === videoId,
+    );
+    if (isPreloadedForThisVideo) {
+      preloadedTracksVideoIdRef.current = "";
+    }
     if (isVideoChanged) {
       previousVideoIdRef.current = videoId;
       // Immediately and cleanly reset all state belonging to the previous video
@@ -5685,19 +5738,21 @@ function Index() {
       setManualBaseOverrideVideoId("");
       lastAutoKingSyncRef.current = "";
       markTtsServiceSessionActive(false);
-      startSubtitlesTransition(() => {
-        setTracks(null);
-        setSubtitlesPage(1);
-        setActive(-1);
-        setSpeakingLang(null);
-        setSpeakingRow(-1);
-        setSpeechProgress(null);
-        resetTtsPlaybackProgress();
-        setOnDemandTranslations({});
-        setDetectedPlaygroundTracks({});
-        setObservedUrl("");
-        setDefaultCaptionsLoaded(false);
-      });
+      if (!isPreloadedForThisVideo) {
+        startSubtitlesTransition(() => {
+          setTracks(null);
+          setSubtitlesPage(1);
+          setActive(-1);
+          setSpeakingLang(null);
+          setSpeakingRow(-1);
+          setSpeechProgress(null);
+          resetTtsPlaybackProgress();
+          setOnDemandTranslations({});
+          setDetectedPlaygroundTracks({});
+          setObservedUrl("");
+          setDefaultCaptionsLoaded(false);
+        });
+      }
     }
 
     if (videoId) {
@@ -5725,11 +5780,11 @@ function Index() {
       });
       if (Object.keys(hydratedTracks).length > 0) {
         startSubtitlesTransition(() => {
-          // When video changed, do NOT merge with prev (which belonged to previous video)
-          if (isVideoChanged) {
+          // When video changed (without preloaded quick-loader tracks), do NOT merge with prev (which belonged to previous video)
+          if (isVideoChanged && !isPreloadedForThisVideo) {
             setTracks(hydratedTracks);
           } else {
-            setTracks((prev) => ({ ...(prev || {}), ...hydratedTracks }));
+            setTracks((prev) => ({ ...hydratedTracks, ...(prev || {}) }));
           }
           setShown((prev) => Array.from(new Set([...prev, ...Object.keys(hydratedTracks)])));
         });
@@ -7624,9 +7679,19 @@ function Index() {
     );
 
     if (!isFs) {
+      const candidates = [
+        workflowMode === "beginner"
+          ? document.getElementById("beginner-player-slot-container")
+          : document.getElementById("video-player-fullscreen-container"),
+        document.getElementById("video-player-fullscreen-container"),
+        document.getElementById("beginner-player-slot-container"),
+      ].filter((el): el is HTMLElement => Boolean(el));
       const target =
-        document.getElementById("video-player-fullscreen-container") ||
-        document.getElementById("beginner-player-slot-container") ||
+        candidates.find((el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }) ||
+        candidates[0] ||
         document.documentElement;
       if (target.requestFullscreen) {
         target.requestFullscreen().catch(() => {});
@@ -7656,7 +7721,7 @@ function Index() {
         (document as unknown as { msExitFullscreen: () => void }).msExitFullscreen();
       }
     }
-  }, []);
+  }, [workflowMode]);
 
   const [selectedAlternativeTtsLang, setSelectedAlternativeTtsLang] = useState<string>("");
 
@@ -8297,6 +8362,9 @@ function Index() {
               );
             }
           }
+          if (Object.keys(newTracks || {}).length > 0) {
+            preloadedTracksVideoIdRef.current = newVideoId;
+          }
           setVideoId(newVideoId);
           setVideoInput(newVideoId);
         }
@@ -8443,6 +8511,7 @@ function Index() {
           autoplay:
             isAndroid || pendingPlayRequestedRef.current || restoreSnapshot?.wasPlaying ? 1 : 0,
           cc_load_policy: 1,
+          fs: 0,
           playsinline: 1,
           origin: window.location.origin,
           ...(pendingStartSecondsRef.current && pendingStartSecondsRef.current > 0
@@ -9827,6 +9896,7 @@ function Index() {
               rel: 0,
               autoplay: 0,
               cc_load_policy: 0,
+              fs: 0,
               playsinline: 1,
               origin: window.location.origin,
             },
@@ -9869,7 +9939,7 @@ function Index() {
       const target = evt.target as HTMLElement | null;
       if (
         target?.closest?.(
-          '[data-testid="floating-draggable-pause-container"], [data-testid="floating-controls-container"], #auto-scroll-toggle',
+          "[data-testid='floating-draggable-pause-container'], [data-testid='floating-controls-container'], #auto-scroll-toggle, [data-testid='video-overlay-play-pause-btn'], [data-testid='video-playback-controls'], [data-testid='video-display-controls'], [data-row]",
         )
       ) {
         return;
@@ -9925,9 +9995,12 @@ function Index() {
         (panel.querySelector("thead") as HTMLElement | null)?.getBoundingClientRect().height ?? 0;
       const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
       const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
-      panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;
+      panel.scrollTo({
+        top: Math.max(0, panel.scrollTop + rowRect.top - panelRect.top - desiredTopInPanel),
+        behavior: "auto",
+      });
     } else if (rowEl) {
-      rowEl.scrollIntoView({ block: "center", behavior: "smooth" });
+      rowEl.scrollIntoView({ block: "center", behavior: "auto" });
     }
   }, [active, speakingRow]);
 
@@ -9991,7 +10064,10 @@ function Index() {
           )?.getBoundingClientRect().height ?? 0;
         const visibleHeight = Math.max(rowRect.height, panel.clientHeight - theadHeight);
         const desiredTopInPanel = theadHeight + (visibleHeight - rowRect.height) / 2;
-        panel.scrollTop += rowRect.top - panelRect.top - desiredTopInPanel;
+        panel.scrollTo({
+          top: Math.max(0, panel.scrollTop + rowRect.top - panelRect.top - desiredTopInPanel),
+          behavior: "auto",
+        });
       }
     };
 
@@ -10417,10 +10493,23 @@ function Index() {
               ?
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
             <span className="text-xs font-medium text-primary">
               {selectedCriteria.length} criteria active
             </span>
+            <Button
+              type="button"
+              variant={allPunctuationEnabled ? "default" : "outline"}
+              size="sm"
+              aria-pressed={allPunctuationEnabled}
+              data-testid="criteria-check-all-punctuation-btn"
+              className="h-6 text-[11px] px-2 gap-1"
+              onClick={handleCheckAllPunctuation}
+              title="Check on all punctuation splitting options"
+            >
+              <CheckCheck className="h-3 w-3" />
+              <span>All punctuation</span>
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -11476,6 +11565,8 @@ function Index() {
                 onToggleWordBalloonLearningView={handleToggleWordBalloonLearningView}
                 isVideoFullscreen={isVideoFullscreen}
                 onToggleFullscreen={handleToggleFullscreen}
+                allPunctuationEnabled={allPunctuationEnabled}
+                onCheckAllPunctuation={handleCheckAllPunctuation}
                 playerSlot={
                   <div
                     className="relative h-full w-full group"
@@ -11561,7 +11652,7 @@ function Index() {
                       <>
                         <div
                           data-testid="video-overlay-play-pause-container"
-                          className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 pointer-events-none ${
+                          className={`absolute inset-0 z-40 flex items-center justify-center transition-opacity duration-200 pointer-events-none ${
                             !isVideoPlaying || isPlayerHovered || Boolean(speakingLang)
                               ? "opacity-100"
                               : "opacity-0"
@@ -11595,7 +11686,7 @@ function Index() {
                         </div>
                         {showVideoSubtitles && (
                           <div
-                            className="pointer-events-none absolute inset-x-3 top-3 text-center"
+                            className="pointer-events-none absolute inset-x-3 top-3 z-50 text-center"
                             aria-live="polite"
                             data-testid="beginner-active-video-subtitle"
                           >
@@ -12630,7 +12721,7 @@ function Index() {
                                                   {/* Overlay Play/Pause Button over video (prominent on pause/stop and hover/tap) */}
                                                   <div
                                                     data-testid="video-overlay-play-pause-container"
-                                                    className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 pointer-events-none ${
+                                                    className={`absolute inset-0 z-40 flex items-center justify-center transition-opacity duration-200 pointer-events-none ${
                                                       !isVideoPlaying ||
                                                       isPlayerHovered ||
                                                       Boolean(speakingLang)
@@ -12666,7 +12757,8 @@ function Index() {
                                                   </div>
                                                   {showVideoSubtitles && (
                                                     <div
-                                                      className="pointer-events-none absolute inset-x-3 top-3 text-center"
+                                                      data-testid="active-subtitle-overlay"
+                                                      className="pointer-events-none absolute inset-x-3 top-3 z-50 text-center"
                                                       aria-live="polite"
                                                     >
                                                       <span
@@ -12799,6 +12891,18 @@ function Index() {
                                         );
                                       }}
                                     />
+                                    {isVideoFullscreen && (
+                                      <button
+                                        type="button"
+                                        data-testid="video-fullscreen-exit-overlay-btn"
+                                        onClick={handleToggleFullscreen}
+                                        className="fixed right-4 top-4 z-[60] inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/70 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-sm hover:bg-black/90 cursor-pointer"
+                                        aria-label="Exit full screen"
+                                      >
+                                        <Minimize2 className="h-3.5 w-3.5" />
+                                        <span>Exit</span>
+                                      </button>
+                                    )}
                                   </div>
                                   {/* Switchable List of Default Languages & Ratio Compositions Dropdown around Video Component */}
                                   <div className="p-2 border-t border-border/60 bg-muted/20 flex flex-wrap items-center justify-between gap-2">
@@ -12929,6 +13033,19 @@ function Index() {
                                     >
                                       <Subtitles className="h-3.5 w-3.5" />
                                       {showVideoSubtitles ? "Overlay on" : "Overlay off"}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={allPunctuationEnabled ? "default" : "outline"}
+                                      aria-pressed={allPunctuationEnabled}
+                                      data-testid="video-check-all-punctuation-btn"
+                                      onClick={handleCheckAllPunctuation}
+                                      className="h-7 gap-1.5 px-2.5 text-xs"
+                                      title="Check on all punctuation splitting options"
+                                    >
+                                      <CheckCheck className="h-3.5 w-3.5" />
+                                      <span>All punctuation</span>
                                     </Button>
                                   </div>
                                   {/* Video metadata card (Client-side title & channel author) */}
@@ -14732,10 +14849,23 @@ function Index() {
                                         ?
                                       </button>
                                     </div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2 flex-wrap justify-end">
                                       <span className="text-xs font-medium text-primary">
                                         {selectedCriteria.length} criteria active
                                       </span>
+                                      <Button
+                                        type="button"
+                                        variant={allPunctuationEnabled ? "default" : "outline"}
+                                        size="sm"
+                                        aria-pressed={allPunctuationEnabled}
+                                        data-testid="criteria-check-all-punctuation-btn"
+                                        className="h-6 text-[11px] px-2 gap-1"
+                                        onClick={handleCheckAllPunctuation}
+                                        title="Check on all punctuation splitting options"
+                                      >
+                                        <CheckCheck className="h-3 w-3" />
+                                        <span>All punctuation</span>
+                                      </Button>
                                       <Button
                                         type="button"
                                         variant="ghost"

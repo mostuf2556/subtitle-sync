@@ -55,6 +55,8 @@ export interface BeginnerFlowContainerProps {
   onActiveTabChange?: (tab: BeginnerTabId) => void;
   isVideoFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  allPunctuationEnabled?: boolean;
+  onCheckAllPunctuation?: () => void;
   profileSelectorSlot?: React.ReactNode;
   activeProfileName?: string;
   disableScrolling?: boolean;
@@ -108,6 +110,8 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
     onActiveTabChange,
     isVideoFullscreen,
     onToggleFullscreen,
+    allPunctuationEnabled,
+    onCheckAllPunctuation,
     profileSelectorSlot,
     activeProfileName,
     disableScrolling,
@@ -241,6 +245,8 @@ export const BeginnerFlowContainer: React.FC<BeginnerFlowContainerProps> = React
               onToggleWordBalloonLearningView={onToggleWordBalloonLearningView}
               isVideoFullscreen={isVideoFullscreen}
               onToggleFullscreen={onToggleFullscreen}
+              allPunctuationEnabled={allPunctuationEnabled}
+              onCheckAllPunctuation={onCheckAllPunctuation}
             />
           </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Split, Scissors, Plus, Trash2, ArrowRight, Eye, Sparkles } from "lucide-react";
+import { Split, Scissors, Plus, Trash2, ArrowRight, Eye, Sparkles, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -129,6 +129,15 @@ export const BeginnerParsingTab: React.FC<BeginnerParsingTabProps> = ({
     } else {
       onPunctuationCharsChange([...punctuationChars, char]);
     }
+  };
+
+  const allPunctuationChars = defaultPunctuationMarks.map((p) => p.char);
+  const areAllPunctuationChecked =
+    splitByPunctuation && allPunctuationChars.every((char) => punctuationChars.includes(char));
+
+  const handleCheckAllPunctuation = () => {
+    onSplitByPunctuationChange(true);
+    onPunctuationCharsChange(allPunctuationChars);
   };
 
   const handleAddRemoveChar = (charToAdd: string) => {
@@ -403,7 +412,22 @@ export const BeginnerParsingTab: React.FC<BeginnerParsingTabProps> = ({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-end">
+            <button
+              type="button"
+              data-testid="beginner-check-all-punctuation-btn"
+              aria-pressed={areAllPunctuationChecked}
+              onClick={handleCheckAllPunctuation}
+              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] transition-colors cursor-pointer ${
+                areAllPunctuationChecked
+                  ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 font-semibold"
+                  : "bg-primary/10 border-primary/40 text-primary hover:bg-primary/20 font-medium"
+              }`}
+              title="Enable punctuation splitting and check all punctuation marks"
+            >
+              <CheckCheck className="w-3 h-3" />
+              <span>All punctuation</span>
+            </button>
             <span className="text-[11px] text-muted-foreground">
               {splitByPunctuation ? "Enabled" : "Disabled"}
             </span>

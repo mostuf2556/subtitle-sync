@@ -478,3 +478,51 @@ iframe[src*="youtube-nocookie.com"] {
 [data-android="true"] [role="tab"] {
   touch-action: manipulation;
 }
+
+/* Fullscreen subtitle overlay layout: ensure player fills screen and overlays stay above iframe */
+#video-player-fullscreen-container:fullscreen,
+#beginner-player-slot-container:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#video-player-fullscreen-container:fullscreen [data-testid="video-instances-swiper"] {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+#video-player-fullscreen-container:fullscreen [data-testid="video-instances-swiper"] > div:first-child,
+#video-player-fullscreen-container:fullscreen [data-testid="video-instances-swiper"] > div:last-child,
+#video-player-fullscreen-container:fullscreen [data-testid="swiper-indicators"] {
+  display: none;
+}
+
+#video-player-fullscreen-container:fullscreen [data-testid="swiper-slider-track"] {
+  height: 100%;
+  width: 100%;
+}
+
+#video-player-fullscreen-container:fullscreen iframe,
+#beginner-player-slot-container:fullscreen iframe {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+
+#video-player-fullscreen-container:fullscreen [data-testid="active-subtitle-overlay"],
+#beginner-player-slot-container:fullscreen [data-testid="beginner-active-video-subtitle"] {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  top: 1.25rem;
+  z-index: 50;
+}
+

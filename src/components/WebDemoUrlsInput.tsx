@@ -225,8 +225,12 @@ export function WebDemoUrlsInput({
           // Direct fetch failed (e.g. CORS on browser)
         }
 
-        // 2. If direct fetch failed and URL is a YouTube timedtext URL, use the server proxy
-        if (!parsed && entry.url.includes("youtube.com/api/timedtext") && serverUrl) {
+        // 2. If direct fetch failed or returned invalid json3 and URL is a YouTube timedtext URL, use the server proxy
+        if (
+          (!parsed || !isValidJsonSubtitleResponse(parsed)) &&
+          entry.url.includes("youtube.com/api/timedtext") &&
+          serverUrl
+        ) {
           emitSubtitleFetchLog(
             "info",
             `[Quick Loader] Direct fetch blocked/cors for '${entry.lang}', retrying via proxy...`,
@@ -351,7 +355,8 @@ export function WebDemoUrlsInput({
       setStatusMessage("Fetching subtitles from URL...");
 
       try {
-        let extractedVideoId = parseVideoId(trimmedInput);
+        let extractedVideoId =
+          extractVideoIdFromSubtitlesUrl(trimmedInput) || parseVideoId(trimmedInput);
         if (!extractedVideoId) {
           try {
             const parsedUrl = new URL(trimmedInput, window.location.origin);
@@ -394,7 +399,7 @@ export function WebDemoUrlsInput({
         // If direct fetch didn't yield valid json3 and it's an HTTP URL, try server proxy
         if (!parsed || !isValidJsonSubtitleResponse(parsed)) {
           if (trimmedInput.startsWith("http")) {
-            const proxyResp = await fetchViaServer(trimmedInput, getFetchServerUrl());
+            const proxyResp = await fetchViaServer(getFetchServerUrl(), trimmedInput);
             if (proxyResp && proxyResp.status === 200 && proxyResp.body) {
               parsed = parseJson3(proxyResp.body);
             }
@@ -412,6 +417,9 @@ export function WebDemoUrlsInput({
             videoId: extractedVideoId,
             tracks: { [targetLang]: parsed },
             observedUrl: trimmedInput.startsWith("http") ? trimmedInput : undefined,
+            youtubeTranslatedLanguages: isYouTubeTranslatedSubtitle(trimmedInput, targetLang)
+              ? [targetLang]
+              : [],
           });
           return;
         } else {

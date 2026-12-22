@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Scissors, Settings2, RotateCcw, ChevronDown, ChevronUp } from "lucide-react";
+import { Scissors, Settings2, RotateCcw, ChevronDown, ChevronUp, CheckCheck } from "lucide-react";
 import { SimpleParserConfig, DEFAULT_SIMPLE_PARSER_CONFIG } from "@/utils/newSubtitlesParser";
 import { MaxWordsPerSentenceInput } from "@/components/shared/MaxWordsPerSentenceInput";
 
@@ -43,6 +43,30 @@ export function NewSubtitlesParserBar({
     onChange({ ...DEFAULT_SIMPLE_PARSER_CONFIG });
   };
 
+  const allPunctuationChecked = Boolean(
+    config.splitOnDot &&
+      config.splitOnQuestion &&
+      config.splitOnExclamation &&
+      config.splitOnComma &&
+      config.splitOnColonSemicolon &&
+      config.splitIntraCue &&
+      config.shortCompleteSentences,
+  );
+
+  const handleCheckAllPunctuation = () => {
+    onChange({
+      ...config,
+      enabled: true,
+      splitOnDot: true,
+      splitOnQuestion: true,
+      splitOnExclamation: true,
+      splitOnComma: true,
+      splitOnColonSemicolon: true,
+      splitIntraCue: true,
+      shortCompleteSentences: true,
+    });
+  };
+
   return (
     <div
       data-testid="new-subtitles-parser-bar"
@@ -63,6 +87,21 @@ export function NewSubtitlesParserBar({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="parser-check-all-punctuation-btn"
+            aria-pressed={allPunctuationChecked}
+            onClick={handleCheckAllPunctuation}
+            className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] transition-colors cursor-pointer ${
+              allPunctuationChecked
+                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold"
+                : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 font-medium"
+            }`}
+            title="Check on all punctuation splitting options"
+          >
+            <CheckCheck className="h-3 w-3" />
+            <span>All punctuation</span>
+          </button>
           <button
             type="button"
             data-testid="parser-reset-defaults-btn"
