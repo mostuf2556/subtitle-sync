@@ -90,10 +90,12 @@ import { ExternalTtsDebuggerPanel } from "@/components/ExternalTtsDebuggerPanel"
 
 import { GlobalFavoriteLanguagesPanel } from "@/components/GlobalFavoriteLanguagesPanel";
 import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceModeSettingsPanel";
+import { FloatingButtonEnlargeSettingCard } from "@/components/shared/FloatingButtonEnlargeSettingCard";
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
 import { subscribeToCredentialUpdates } from "@/utils/credentialStatus";
 import { useIsElementEnabled } from "@/utils/performanceModeManager";
 import { LearningGoalAccordion } from "@/components/LearningGoalAccordion";
+import { SETTINGS_ACCORDION_THEMES } from "@/config/accordionThemes";
 import { BookOpen } from "lucide-react";
 import { isLanguageTtsBlacklisted } from "@/lib/playback-preferences";
 
@@ -483,12 +485,15 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
 
       {/* OpenRouter Key & Models Accordion (1st accordion, moved upper into its own dedicated accordion) */}
       <details
-        className="group rounded-xl border border-border bg-card/80 overflow-hidden shadow-xs"
+        data-accordion-color={SETTINGS_ACCORDION_THEMES.openrouter.tagColor}
+        className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.openrouter.panelBg} ${SETTINGS_ACCORDION_THEMES.openrouter.borderLeft}`}
         data-testid="beginner-settings-openrouter-accordion"
       >
-        <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+        <summary
+          className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.openrouter.summaryBg} ${SETTINGS_ACCORDION_THEMES.openrouter.titleText}`}
+        >
           <div className="flex items-center gap-2 flex-wrap">
-            <Key className="h-4 w-4 text-primary" />
+            <Key className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.openrouter.iconText}`} />
             <span>OpenRouter AI Key &amp; Models</span>
             <Badge
               variant="outline"
@@ -537,12 +542,15 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
 
       {/* TTS Service Accordion (2nd accordion, moved upper into its own dedicated accordion) */}
       <details
-        className="group rounded-xl border border-border bg-card/80 overflow-hidden shadow-xs"
+        data-accordion-color={SETTINGS_ACCORDION_THEMES.ttsService.tagColor}
+        className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.ttsService.panelBg} ${SETTINGS_ACCORDION_THEMES.ttsService.borderLeft}`}
         data-testid="beginner-settings-tts-service-accordion"
       >
-        <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+        <summary
+          className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.ttsService.summaryBg} ${SETTINGS_ACCORDION_THEMES.ttsService.titleText}`}
+        >
           <div className="flex items-center gap-2">
-            <Volume2 className="h-4 w-4 text-primary" />
+            <Volume2 className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.ttsService.iconText}`} />
             <span>TTS Service (Alternative Speech &amp; Voices)</span>
             <Badge
               variant="outline"
@@ -1345,6 +1353,7 @@ export const BeginnerPreferencesTab: React.FC<BeginnerPreferencesTabProps> = ({
               className="h-4 w-4 rounded border-input text-primary focus:ring-primary cursor-pointer"
             />
           </label>
+          <FloatingButtonEnlargeSettingCard />
         </div>
       </LearningGoalAccordion>
 

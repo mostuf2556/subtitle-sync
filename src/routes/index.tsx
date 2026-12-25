@@ -67,7 +67,6 @@ import {
   X,
   Globe,
   Shuffle,
-  Palette,
   Download,
   Upload,
   Gamepad2,
@@ -147,7 +146,6 @@ import {
   getQuickLoaderSetting,
   setQuickLoaderSetting,
   getVersionDetailsSetting,
-  setVersionDetailsSetting,
   loadVideoSettings,
   saveVideoSettings,
   getAutoSpeakOnFetchSetting,
@@ -316,7 +314,6 @@ import { VideoInstancesSwiper } from "@/components/VideoInstancesSwiper";
 import { VideoPlaybackControls } from "@/components/VideoPlaybackControls";
 import { ExperimentalAutomateSubtitlesBar } from "@/components/ExperimentalAutomateSubtitlesBar";
 import {
-  AccentPaletteSelector,
   applyAccentPalette,
   applyAccentBgOpacity,
   getSavedAccentPalette,
@@ -368,6 +365,7 @@ import {
   DEFAULT_SIMPLE_PARSER_CONFIG,
 } from "@/utils/newSubtitlesParser";
 import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceModeSettingsPanel";
+import { FloatingButtonEnlargeSettingCard } from "@/components/shared/FloatingButtonEnlargeSettingCard";
 import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
 import { WordOrSentenceLangSelect } from "@/components/shared/WordOrSentenceLangSelect";
 import { PerformanceLevelGraphWidget } from "@/components/PerformanceLevelGraphWidget";
@@ -542,6 +540,7 @@ import {
 import { notifySubtitleFetch } from "@/utils/subtitleNotificationManager";
 import {
   buildSubtitleFetchAnnouncement,
+  describeSubtitleFetchMethod,
   type SubtitleFetchMethod,
 } from "@/utils/subtitleFetchAnnouncement";
 import { extractSharedStartSeconds } from "@/utils/youtube";
@@ -567,6 +566,7 @@ import {
   getStoredRatioCompositions,
   saveRatioComposition,
   updateRatioComposition,
+  duplicateRatioComposition,
   deleteRatioComposition,
   getActiveRatioCompositionId,
   setActiveRatioCompositionId,
@@ -655,7 +655,12 @@ declare global {
 
 type SpeechProgress = { lang: string; row: number; start: number; end: number } | null;
 type Theme = "light" | "dark" | "dark-blue";
-import { type PanelId, PANELS, ACCORDION_THEMES } from "@/config/accordionThemes";
+import {
+  type PanelId,
+  PANELS,
+  ACCORDION_THEMES,
+  SETTINGS_ACCORDION_THEMES,
+} from "@/config/accordionThemes";
 
 let activeSpeechJobId = 0;
 let speechQueueGeneration = 0;
@@ -1939,9 +1944,7 @@ function Index() {
   );
   const isFilteredDevMenus = developerMenuMode === "filtered";
   const [devFilteredHeaderExpanded, setDevFilteredHeaderExpanded] = useState(false);
-  const [devFilteredStagesExpanded, setDevFilteredStagesExpanded] = useState(false);
   const [devFilteredSettingsExpanded, setDevFilteredSettingsExpanded] = useState(false);
-  const [devFilteredGoalsExpanded, setDevFilteredGoalsExpanded] = useState(false);
   const [debugMode, setDebugModeState] = useState<boolean>(() => {
     return isDeveloperModeEnabled(typeof window !== "undefined" ? window.location.search : "");
   });
@@ -1987,22 +1990,12 @@ function Index() {
   const [expandedPrefsHelp, setExpandedPrefsHelp] = useState<Record<string, boolean>>({});
 
   const [showQuickLoader, setShowQuickLoader] = useState<boolean>(() => getQuickLoaderSetting());
-  const [showVersionDetails, setShowVersionDetails] = useState<boolean>(() =>
-    getVersionDetailsSetting(),
-  );
+  const [showVersionDetails] = useState<boolean>(() => getVersionDetailsSetting());
 
   const handleToggleQuickLoader = useCallback(() => {
     setShowQuickLoader((prev) => {
       const next = !prev;
       setQuickLoaderSetting(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleVersionDetails = useCallback(() => {
-    setShowVersionDetails((prev) => {
-      const next = !prev;
-      setVersionDetailsSetting(next);
       return next;
     });
   }, []);
@@ -2030,9 +2023,7 @@ function Index() {
     saveDeveloperMenuMode(nextMode);
     if (nextMode === "filtered") {
       setDevFilteredHeaderExpanded(false);
-      setDevFilteredStagesExpanded(false);
       setDevFilteredSettingsExpanded(false);
-      setDevFilteredGoalsExpanded(false);
     }
   }, []);
 
@@ -2564,6 +2555,17 @@ function Index() {
         }
       });
       speakFetchedLanguageName(lang, { method: "interception", cuesCount: json.events?.length });
+      notifySubtitleFetch(
+        "completed",
+        buildSubtitleFetchAnnouncement({
+          languageName: LANGS.find((l) => l.code === lang)?.name || lang,
+          langCode: lang,
+          method: "interception",
+        }),
+        lang,
+        LANGS.find((l) => l.code === lang)?.name || lang,
+        { method: "interception", cuesCount: json.events?.length },
+      );
     },
     [videoId, speakFetchedLanguageName],
   );
@@ -3350,6 +3352,8 @@ function Index() {
       setFailedLangs((prev) => prev.filter((c) => !needed.includes(c)));
       const failed: string[] = [];
       const next: Record<string, Json3> = {};
+      const fetchMethodsByLang: Record<string, SubtitleFetchMethod> = {};
+      const fetchDetailsByLang: Record<string, string> = {};
       let notifiedFetching = false;
 
       inFlightSubtitlesFetchesRef.current += 1;
@@ -3368,10 +3372,22 @@ function Index() {
                   setTracks((prev) => ({ ...prev, [code]: json! }));
                   setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                 });
+                fetchMethodsByLang[code] = "cache";
                 speakFetchedLanguageNameRef.current(code, {
                   method: "cache",
                   cuesCount: json.events?.length,
                 });
+                notifySubtitleFetch(
+                  "completed",
+                  buildSubtitleFetchAnnouncement({
+                    languageName: LANGS.find((l) => l.code === code)?.name || code,
+                    langCode: code,
+                    method: "cache",
+                  }),
+                  code,
+                  LANGS.find((l) => l.code === code)?.name || code,
+                  { method: "cache", cuesCount: json.events?.length },
+                );
                 subtitleRequestQueue.markSucceeded(activeVideoId, code);
                 continue;
               }
@@ -3463,10 +3479,30 @@ function Index() {
                       setTracks((prev) => ({ ...prev, [code]: json! }));
                       setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                     });
+                    const winnerMethod: SubtitleFetchMethod =
+                      result.winner.send === "session" ? "session" : "anon";
+                    const winnerDetails = `mode: ${result.winner.mode}`;
+                    fetchMethodsByLang[code] = winnerMethod;
+                    fetchDetailsByLang[code] = winnerDetails;
                     speakFetchedLanguageNameRef.current(code, {
-                      method: result.winner.send === "session" ? "session" : "anon",
+                      method: winnerMethod,
                       cuesCount: json.events?.length,
                     });
+                    notifySubtitleFetch(
+                      "completed",
+                      buildSubtitleFetchAnnouncement({
+                        languageName: LANGS.find((l) => l.code === code)?.name || code,
+                        langCode: code,
+                        method: winnerMethod,
+                      }),
+                      code,
+                      LANGS.find((l) => l.code === code)?.name || code,
+                      {
+                        method: winnerMethod,
+                        cuesCount: json.events?.length,
+                        details: winnerDetails,
+                      },
+                    );
                     return true;
                   }
                 } else if (useFetchServerRef.current && fetchServerUrlRef.current) {
@@ -3496,10 +3532,27 @@ function Index() {
                         setTracks((prev) => ({ ...prev, [code]: json! }));
                         setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                       });
+                      fetchMethodsByLang[code] = "server";
+                      fetchDetailsByLang[code] = "mode: tlang · proxy";
                       speakFetchedLanguageNameRef.current(code, {
                         method: "server",
                         cuesCount: json.events?.length,
                       });
+                      notifySubtitleFetch(
+                        "completed",
+                        buildSubtitleFetchAnnouncement({
+                          languageName: LANGS.find((l) => l.code === code)?.name || code,
+                          langCode: code,
+                          method: "server",
+                        }),
+                        code,
+                        LANGS.find((l) => l.code === code)?.name || code,
+                        {
+                          method: "server",
+                          cuesCount: json.events?.length,
+                          details: "mode: tlang · proxy",
+                        },
+                      );
                       return true;
                     }
                   } else {
@@ -3538,13 +3591,28 @@ function Index() {
           );
         }
         if (Object.keys(next).length > 0) {
+          const loadedCodes = Object.keys(next);
+          const primaryCode = loadedCodes[0];
+          const primaryMethod = primaryCode ? fetchMethodsByLang[primaryCode] : undefined;
+          const summaryParts = loadedCodes.map((c) => {
+            const phrase = describeSubtitleFetchMethod(fetchMethodsByLang[c]);
+            return phrase ? `${c} (${phrase})` : c;
+          });
           startSubtitlesTransition(() => {
-            setCaptionStatus(`${Object.keys(next).length} live language tracks loaded.`);
+            setCaptionStatus(`${loadedCodes.length} live language tracks loaded.`);
           });
           notifySubtitleFetch(
             "completed",
-            `Subtitles successfully loaded for ${Object.keys(next).join(", ")}!`,
-            Object.keys(next)[0],
+            `Subtitles loaded for ${summaryParts.join(", ")}`,
+            primaryCode,
+            primaryCode
+              ? LANGS.find((l) => l.code === primaryCode)?.name || primaryCode
+              : undefined,
+            {
+              method: loadedCodes.length === 1 ? primaryMethod : undefined,
+              cuesCount: primaryCode ? next[primaryCode]?.events?.length : undefined,
+              details: primaryCode ? fetchDetailsByLang[primaryCode] : undefined,
+            },
           );
           if (autoSpeakOnFetchRef.current) {
             const speakableLanguages = Object.keys(next).filter((lang) => lang !== baseLanguage);
@@ -3682,8 +3750,18 @@ function Index() {
             });
             notifySubtitleFetch(
               "completed",
-              `Fetched live subtitles for ${targetLang}`,
+              buildSubtitleFetchAnnouncement({
+                languageName: LANGS.find((l) => l.code === targetLang)?.name || targetLang,
+                langCode: targetLang,
+                method: fetchMethod,
+              }),
               targetLang,
+              LANGS.find((l) => l.code === targetLang)?.name || targetLang,
+              {
+                method: fetchMethod,
+                cuesCount: parsed.events?.length,
+                details: shouldUseServer ? "proxy" : withSession ? "session headers" : "anonymous",
+              },
             );
           }
         }
@@ -4300,6 +4378,19 @@ function Index() {
     ],
   );
 
+  const handleDuplicateRatioComposition = useCallback((id: string) => {
+    try {
+      const duplicated = duplicateRatioComposition(id);
+      if (duplicated) {
+        setStoredCompositions(getStoredRatioCompositions());
+        setActiveRatioCompositionIdState(duplicated.id);
+        notifySubtitleFetch("completed", `Duplicated profile "${duplicated.name}"!`, duplicated.id);
+      }
+    } catch (err: unknown) {
+      console.warn("Duplicate learning profile error:", err);
+    }
+  }, []);
+
   const handleDeleteRatioComposition = useCallback(
     (id: string) => {
       deleteRatioComposition(id);
@@ -4561,10 +4652,8 @@ function Index() {
   }, [videoId]);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [theme, setTheme] = useState<Theme>("dark-blue");
-  const [accentPalette, setAccentPalette] = useState<AccentPaletteId>(() =>
-    getSavedAccentPalette(),
-  );
-  const [accentBgOpacity, setAccentBgOpacity] = useState<number>(() => getSavedAccentBgOpacity());
+  const [accentPalette] = useState<AccentPaletteId>(() => getSavedAccentPalette());
+  const [accentBgOpacity] = useState<number>(() => getSavedAccentBgOpacity());
   useEffect(() => {
     applyAccentPalette(accentPalette);
   }, [accentPalette]);
@@ -4807,7 +4896,7 @@ function Index() {
     });
   }, []);
 
-  const [bgDiversity, setBgDiversity] = useState<boolean>(() => {
+  const [bgDiversity] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       try {
         return localStorage.getItem("yt_bg_diversity_mode") === "true";
@@ -4817,20 +4906,6 @@ function Index() {
     }
     return false;
   });
-
-  const handleToggleBgDiversity = useCallback(() => {
-    setBgDiversity((prev) => {
-      const next = !prev;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("yt_bg_diversity_mode", String(next));
-        } catch {
-          // ignore
-        }
-      }
-      return next;
-    });
-  }, []);
   const [onDemandTranslations, setOnDemandTranslations] = useState<
     Record<string, Record<number, string>>
   >({});
@@ -5036,9 +5111,10 @@ function Index() {
       });
       notifySubtitleFetch(
         "completed",
-        `Subtitles loaded for ${getLanguageMeta(langCode).name} (${sourceMethod === "server" ? "via server" : "via client"})`,
+        `Subtitles loaded for ${getLanguageMeta(langCode).name} (${describeSubtitleFetchMethod(sourceMethod) || (sourceMethod === "server" ? "via server" : "via client")})`,
         langCode,
         getLanguageMeta(langCode).name,
+        { method: sourceMethod, cuesCount: track.events?.length || 0 },
       );
     },
     [videoId, observedUrl, autoSpeakOnFetch, baseLanguage, speakFetchedLanguageName],
@@ -5669,6 +5745,17 @@ function Index() {
                 method: fetchMethod,
                 cuesCount,
               });
+              notifySubtitleFetch(
+                "completed",
+                buildSubtitleFetchAnnouncement({
+                  languageName: entry.name || langCode,
+                  langCode,
+                  method: fetchMethod,
+                }),
+                langCode,
+                entry.name || langCode,
+                { method: fetchMethod, cuesCount },
+              );
               handleSelectDefaultSubtitle(langCode);
               return;
             }
@@ -6798,6 +6885,17 @@ function Index() {
             method: "interception",
             cuesCount: json.events?.length,
           });
+          notifySubtitleFetch(
+            "completed",
+            buildSubtitleFetchAnnouncement({
+              languageName: LANGS.find((l) => l.code === lang)?.name || lang,
+              langCode: lang,
+              method: "interception",
+            }),
+            lang,
+            LANGS.find((l) => l.code === lang)?.name || lang,
+            { method: "interception", cuesCount: json.events?.length },
+          );
         }
 
         const langMeta = LANGS.find((l) => l.code === lang);
@@ -11097,6 +11195,7 @@ function Index() {
             onSelectComposition: handleSelectRatioComposition,
             onSaveProfile: handleSaveComposition,
             onUpdateProfile: handleUpdateRatioComposition,
+            onDuplicateProfile: handleDuplicateRatioComposition,
             onDeleteProfile: handleDeleteRatioComposition,
             baseLanguage,
             baseLanguageName,
@@ -11189,129 +11288,22 @@ function Index() {
             className="sticky top-0 z-40 flex flex-wrap items-center gap-3 sm:gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 py-3 sm:px-6 shadow-2xs transition-colors"
             data-app-hydrated={isHydrated ? "true" : undefined}
           >
-            <div className="mr-auto flex flex-col gap-1 min-w-0 max-w-full sm:max-w-3xl">
-              <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-xs font-semibold uppercase tracking-wider text-primary/80">
+            <div className="mr-auto flex flex-col gap-1.5 min-w-0 max-w-full sm:max-w-3xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary/80">
                   Parallel Subtitles
-                </span>
-                <span className="text-muted-foreground/40 text-xs">·</span>
-                <h1
-                  className="font-display text-lg sm:text-xl font-bold tracking-tight text-foreground truncate max-w-full sm:max-w-xl"
-                  data-testid="top-screen-video-title"
-                  title={topScreenTitle}
-                >
-                  {topScreenTitle}
-                </h1>
-                <span className="sr-only" data-testid="header-active-video-id">
-                  video {videoId}
                 </span>
                 <a
                   href={ALL_RELEASES_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="header-app-version-badge"
-                  className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-mono font-medium text-primary hover:bg-primary/20 transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-mono font-medium text-primary hover:bg-primary/20 transition-colors shrink-0"
                   title={`${APP_VERSION_DESCRIPTION} (Commit #${APP_COMMIT_ID})`}
                 >
                   <span>v{APP_VERSION}</span>
-                  <span className="opacity-70 text-[10px]">#{APP_COMMIT_ID}</span>
                   <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                 </a>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="version-button"
-                  data-testid="version-button"
-                  onClick={handleToggleVersionDetails}
-                  className={`h-6 px-2 text-[11px] font-mono font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    showVersionDetails
-                      ? "bg-primary/20 text-primary border-primary/50 shadow-xs ring-1 ring-primary/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    showVersionDetails
-                      ? `Hide version details (${APP_VERSION_DESCRIPTION})`
-                      : `Show version details (${APP_VERSION_DESCRIPTION})`
-                  }
-                  aria-expanded={showVersionDetails}
-                  aria-controls="apk-releases-footer"
-                >
-                  <Smartphone className="h-3 w-3" />
-                  <span>Version</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-debug-mode-toggle"
-                  data-testid="header-debug-mode-toggle"
-                  onClick={handleToggleDebugMode}
-                  className={`h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    debugMode
-                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs ring-1 ring-amber-500/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    debugMode
-                      ? "Debug Mode is ON: experimental views (Playground, AI Punctuation, Action logs, Network inspector) are presented. Click to turn OFF."
-                      : "Turn ON Debug Mode to present experimental views (such as Playground, AI Punctuation, Action logs, Network inspector)"
-                  }
-                >
-                  <Bug
-                    className={`h-3 w-3 ${debugMode ? "text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`}
-                  />
-                  <span>Debug {debugMode ? "ON" : "OFF"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-bg-diversity-toggle"
-                  data-testid="header-bg-diversity-toggle"
-                  onClick={handleToggleBgDiversity}
-                  className={`h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    bgDiversity
-                      ? "bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-500/50 shadow-xs ring-1 ring-purple-500/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    bgDiversity
-                      ? "Diverse background styling is active. Click to switch to standard background."
-                      : "Switch to diverse background styling (subtle ambient gradient and contrast)."
-                  }
-                >
-                  <Palette
-                    className={`h-3 w-3 ${bgDiversity ? "text-purple-500 dark:text-purple-400" : "text-muted-foreground"}`}
-                  />
-                  <span>Theme {bgDiversity ? "Diverse" : "Standard"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-export-settings-button"
-                  data-testid="header-export-settings-button"
-                  onClick={handleOpenHeaderExport}
-                  className="h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  title="Export all application settings, tokens, learning goals, and preferences (unredacted)"
-                >
-                  <Download className="h-3 w-3 text-sky-500 dark:text-sky-400" />
-                  <span>Export</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-import-settings-button"
-                  data-testid="header-import-settings-button"
-                  onClick={handleOpenHeaderImport}
-                  className="h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  title="Import application settings, tokens, learning goals, and preferences"
-                >
-                  <Upload className="h-3 w-3 text-emerald-500 dark:text-emerald-400" />
-                  <span>Import</span>
-                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -11344,11 +11336,15 @@ function Index() {
                   )}
                 </Button>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span
-                  data-testid="header-active-video-id"
-                  className="text-[11px] font-mono text-muted-foreground/80"
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <h1
+                  className="font-display text-lg sm:text-xl font-bold leading-snug tracking-tight text-foreground truncate max-w-full"
+                  data-testid="top-screen-video-title"
+                  title={topScreenTitle}
                 >
+                  {topScreenTitle}
+                </h1>
+                <span className="sr-only" data-testid="header-active-video-id">
                   video {videoId}
                 </span>
                 <p
@@ -11479,16 +11475,6 @@ function Index() {
                   </Button>
                 );
               })}
-            </div>
-
-            {/* Colorful Accent Palette Selector layered over dominant background */}
-            <div className={isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden" : ""}>
-              <AccentPaletteSelector
-                accent={accentPalette}
-                onChange={setAccentPalette}
-                bgOpacity={accentBgOpacity}
-                onBgOpacityChange={setAccentBgOpacity}
-              />
             </div>
 
             {/* Action Toolbar Cluster */}
@@ -11718,7 +11704,7 @@ function Index() {
                   onToggle={() => setDevFilteredHeaderExpanded((prev) => !prev)}
                   label="More menus"
                   expandedLabel="Hide menus"
-                  count={8}
+                  count={7}
                 />
               )}
             </div>
@@ -12013,6 +11999,7 @@ function Index() {
                           onSelectComposition={handleSelectRatioComposition}
                           onSaveProfile={handleSaveComposition}
                           onUpdateProfile={handleUpdateRatioComposition}
+                          onDuplicateProfile={handleDuplicateRatioComposition}
                           onDeleteProfile={handleDeleteRatioComposition}
                           compositions={storedCompositions}
                         />
@@ -12203,6 +12190,7 @@ function Index() {
                     onSelectComposition={handleSelectRatioComposition}
                     onSaveProfile={handleSaveComposition}
                     onUpdateProfile={handleUpdateRatioComposition}
+                    onDuplicateProfile={handleDuplicateRatioComposition}
                     onDeleteProfile={handleDeleteRatioComposition}
                     compositions={storedCompositions}
                   />
@@ -12599,13 +12587,7 @@ function Index() {
                           setShowWordBalloonLearningView(true);
                           setOpenPanels((prev) => ({ ...prev, player: true }));
                         }}
-                        className={`${
-                          isFilteredDevMenus &&
-                          !devFilteredStagesExpanded &&
-                          currentAccordionStage !== 5
-                            ? "hidden"
-                            : "flex"
-                        } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
+                        className={`flex px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                           currentAccordionStage === 5
                             ? "bg-primary text-primary-foreground shadow"
                             : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12626,13 +12608,7 @@ function Index() {
                             setShowWordBalloonLearningView(false);
                             setCurrentAccordionStage(6);
                           }}
-                          className={`${
-                            isFilteredDevMenus &&
-                            !devFilteredStagesExpanded &&
-                            currentAccordionStage !== 6
-                              ? "hidden"
-                              : "flex"
-                          } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
+                          className={`flex px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                             currentAccordionStage === 6
                               ? "bg-primary text-primary-foreground shadow"
                               : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12643,20 +12619,6 @@ function Index() {
                           </span>
                           <span>History</span>
                         </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isFilteredDevMenus && (
-                        <FilteredUnfoldButton
-                          inline
-                          testId="dev-filtered-stage-menus"
-                          expanded={devFilteredStagesExpanded}
-                          onToggle={() => setDevFilteredStagesExpanded((prev) => !prev)}
-                          label="More stages"
-                          expandedLabel="Hide stages"
-                          count={debugMode ? 2 : 1}
-                        />
                       )}
                     </div>
                   </div>
@@ -13206,6 +13168,7 @@ function Index() {
                                       onSelectComposition={handleSelectRatioComposition}
                                       onSaveProfile={handleSaveComposition}
                                       onUpdateProfile={handleUpdateRatioComposition}
+                                      onDuplicateProfile={handleDuplicateRatioComposition}
                                       onDeleteProfile={handleDeleteRatioComposition}
                                       compositions={storedCompositions}
                                     />
@@ -13612,6 +13575,62 @@ function Index() {
 
                             {panelId === "playback" && (
                               <div className="space-y-4">
+                                {/* Top Settings Quick Actions (moved from header) */}
+                                <div
+                                  data-testid="settings-top-actions-bar"
+                                  className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/60 px-3 py-2 shadow-2xs"
+                                >
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-debug-mode-toggle"
+                                    data-testid="header-debug-mode-toggle"
+                                    onClick={handleToggleDebugMode}
+                                    className={`h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 ${
+                                      debugMode
+                                        ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs ring-1 ring-amber-500/30"
+                                        : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    }`}
+                                    title={
+                                      debugMode
+                                        ? "Debug Mode is ON: experimental views (Playground, AI Punctuation, Action logs, Network inspector) are presented. Click to turn OFF."
+                                        : "Turn ON Debug Mode to present experimental views (such as Playground, AI Punctuation, Action logs, Network inspector)"
+                                    }
+                                  >
+                                    <Bug
+                                      className={`h-3.5 w-3.5 ${debugMode ? "text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`}
+                                    />
+                                    <span>Debug {debugMode ? "ON" : "OFF"}</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-export-settings-button"
+                                    data-testid="header-export-settings-button"
+                                    onClick={handleOpenHeaderExport}
+                                    className="h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    title="Export all application settings, tokens, learning goals, and preferences (unredacted)"
+                                  >
+                                    <Download className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
+                                    <span>Export</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-import-settings-button"
+                                    data-testid="header-import-settings-button"
+                                    onClick={handleOpenHeaderImport}
+                                    className="h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    title="Import application settings, tokens, learning goals, and preferences"
+                                  >
+                                    <Upload className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
+                                    <span>Import</span>
+                                  </Button>
+                                </div>
+
                                 {/* Performance Mode: Fast (Default) vs. Slow Mode */}
                                 <div
                                   className={
@@ -13625,16 +13644,23 @@ function Index() {
 
                                 {/* OpenRouter Key & Models Accordion (1st accordion, moved upper into its own dedicated accordion) */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.openrouter.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.openrouter.panelBg} ${SETTINGS_ACCORDION_THEMES.openrouter.borderLeft}`}
                                   data-testid="settings-openrouter-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.openrouter.summaryBg} ${SETTINGS_ACCORDION_THEMES.openrouter.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <Key className="h-4 w-4 text-primary" />
+                                      <Key
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.openrouter.iconText}`}
+                                      />
                                       <span>OpenRouter AI Key &amp; Models</span>
                                       <Badge
                                         variant="outline"
@@ -13681,12 +13707,19 @@ function Index() {
 
                                 {/* TTS Service Accordion (2nd accordion, moved upper into its own dedicated accordion) */}
                                 <details
-                                  className="group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs"
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.ttsService.tagColor
+                                  }
+                                  className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.ttsService.panelBg} ${SETTINGS_ACCORDION_THEMES.ttsService.borderLeft}`}
                                   data-testid="settings-tts-service-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.ttsService.summaryBg} ${SETTINGS_ACCORDION_THEMES.ttsService.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Volume2 className="h-4 w-4 text-primary" />
+                                      <Volume2
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.ttsService.iconText}`}
+                                      />
                                       <span>TTS Service (Alternative Speech &amp; Voices)</span>
                                       <Badge
                                         variant="outline"
@@ -13887,12 +13920,17 @@ function Index() {
 
                                 {/* General Playback & Audio Settings */}
                                 <details
-                                  className="group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs"
+                                  data-accordion-color={SETTINGS_ACCORDION_THEMES.playback.tagColor}
+                                  className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.playback.panelBg} ${SETTINGS_ACCORDION_THEMES.playback.borderLeft}`}
                                   data-testid="settings-playback-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.playback.summaryBg} ${SETTINGS_ACCORDION_THEMES.playback.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Volume2 className="h-4 w-4 text-emerald-500" />
+                                      <Volume2
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.playback.iconText}`}
+                                      />
                                       <span>General Playback &amp; Audio Settings</span>
                                     </div>
                                     <ChevronDown className="h-4 w-4 text-muted-foreground group-open:rotate-180 transition-transform" />
@@ -14746,6 +14784,8 @@ function Index() {
                                           </span>
                                         </label>
                                       </div>
+                                      {/* Floating Buttons Enlarge Duration Setting */}
+                                      <FloatingButtonEnlargeSettingCard />
                                     </div>
                                   </div>
                                 </details>
@@ -14763,17 +14803,24 @@ function Index() {
 
                                 {/* Sub-Accordion 2: Special Characters Removal (Stage 3) */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.charsRemoval.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.charsRemoval.panelBg} ${SETTINGS_ACCORDION_THEMES.charsRemoval.borderLeft}`}
                                   open
                                   data-testid="settings-chars-removal-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.charsRemoval.summaryBg} ${SETTINGS_ACCORDION_THEMES.charsRemoval.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Sparkles className="h-4 w-4 text-indigo-500" />
+                                      <Sparkles
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.charsRemoval.iconText}`}
+                                      />
                                       <span>Special Characters Removal</span>
                                       <Badge
                                         variant="outline"
@@ -14803,17 +14850,22 @@ function Index() {
 
                                 {/* Sub-Accordion 3: Parser (Sentence Splitting) (Stage 4) */}
                                 <details
+                                  data-accordion-color={SETTINGS_ACCORDION_THEMES.parser.tagColor}
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-amber-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.parser.panelBg} ${SETTINGS_ACCORDION_THEMES.parser.borderLeft}`}
                                   open
                                   data-testid="settings-parser-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.parser.summaryBg} ${SETTINGS_ACCORDION_THEMES.parser.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Split className="h-4 w-4 text-amber-500" />
+                                      <Split
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.parser.iconText}`}
+                                      />
                                       <span>Parser (Sentence Splitting)</span>
                                       <Badge
                                         variant="outline"
@@ -14843,16 +14895,23 @@ function Index() {
 
                                 {/* Sub-Accordion 4: Fetched Subtitles Info & Statistics */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.fetchedSubtitles.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-sky-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.panelBg} ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.borderLeft}`}
                                   data-testid="settings-fetched-subtitles-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-sky-700 dark:text-sky-300 hover:bg-sky-50/50 dark:hover:bg-sky-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.summaryBg} ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Film className="h-4 w-4 text-sky-500" />
+                                      <Film
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.iconText}`}
+                                      />
                                       <span>Fetched Subtitles Info &amp; Statistics</span>
                                       <Badge
                                         variant="outline"
@@ -14908,20 +14967,27 @@ function Index() {
 
                                 {/* Sub-Accordion 5: Subtitle Fetch & Automation Settings */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.subtitleFetching.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.subtitleFetching.panelBg} ${SETTINGS_ACCORDION_THEMES.subtitleFetching.borderLeft}`}
                                   data-testid="settings-subtitle-fetching-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.subtitleFetching.summaryBg} ${SETTINGS_ACCORDION_THEMES.subtitleFetching.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Sliders className="h-4 w-4 text-indigo-500" />
+                                      <Sliders
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.subtitleFetching.iconText}`}
+                                      />
                                       <span>Subtitle Fetch &amp; Automation Settings</span>
                                       <Badge
                                         variant="outline"
-                                        className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30"
+                                        className={`text-[10px] ${SETTINGS_ACCORDION_THEMES.subtitleFetching.badgeBg}`}
                                       >
                                         Fetch &amp; Pacing
                                       </Badge>
@@ -15794,6 +15860,7 @@ function Index() {
                                       onSelectComposition={handleSelectRatioComposition}
                                       onSaveProfile={handleSaveComposition}
                                       onUpdateProfile={handleUpdateRatioComposition}
+                                      onDuplicateProfile={handleDuplicateRatioComposition}
                                       onDeleteProfile={handleDeleteRatioComposition}
                                       compositions={storedCompositions}
                                     />
@@ -15870,7 +15937,7 @@ function Index() {
                                         {/* 1. Language Targets (Approve Favorite Languages to Learn) */}
                                         <LearningGoalAccordion
                                           id="approved-languages"
-                                          title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}
+                                          title="Language Targets"
                                           icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
                                           badge={
                                             <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-44 block">
@@ -16133,13 +16200,7 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 2. Blacklisted Languages */}
-                                        <div
-                                          className={
-                                            isFilteredDevMenus && !devFilteredGoalsExpanded
-                                              ? "hidden"
-                                              : ""
-                                          }
-                                        >
+                                        <div>
                                           <LearningGoalAccordion
                                             id="narration-blacklist"
                                             title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
@@ -16280,6 +16341,9 @@ function Index() {
                                                     }
                                                     onSaveProfile={handleSaveComposition}
                                                     onUpdateProfile={handleUpdateRatioComposition}
+                                                    onDuplicateProfile={
+                                                      handleDuplicateRatioComposition
+                                                    }
                                                     onDeleteProfile={handleDeleteRatioComposition}
                                                     compositions={storedCompositions}
                                                   />
@@ -17443,13 +17507,7 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 4. Default Source Language from Successfully Fetched Subtitles */}
-                                        <div
-                                          className={
-                                            isFilteredDevMenus && !devFilteredGoalsExpanded
-                                              ? "hidden"
-                                              : ""
-                                          }
-                                        >
+                                        <div>
                                           <LearningGoalAccordion
                                             id="default-source-lang"
                                             title="4. Default Source Language"
@@ -17541,19 +17599,6 @@ function Index() {
                                             </MemoBlock>
                                           </LearningGoalAccordion>
                                         </div>
-
-                                        {isFilteredDevMenus && (
-                                          <FilteredUnfoldButton
-                                            testId="dev-filtered-learning-goals-menus"
-                                            expanded={devFilteredGoalsExpanded}
-                                            onToggle={() =>
-                                              setDevFilteredGoalsExpanded((prev) => !prev)
-                                            }
-                                            label="Unfold filtered goal options"
-                                            expandedLabel="Hide filtered goal options"
-                                            count={2}
-                                          />
-                                        )}
                                       </div>
                                     );
                                   })()}
@@ -18806,6 +18851,7 @@ function Index() {
             />
           )}
           <SubtitleFetchToast
+            floating={true}
             onViewSubtitles={() => {
               setOpenPanels((prev) => ({ ...prev, subtitles: true }));
             }}

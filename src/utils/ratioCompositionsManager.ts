@@ -317,6 +317,69 @@ export function deleteRatioComposition(id: string): boolean {
 }
 
 /**
+ * Generates a unique copy name that does not collide with existing profiles.
+ */
+function buildDuplicateProfileName(
+  baseName: string,
+  existing: LanguageRatioComposition[],
+): string {
+  const existingNames = new Set(existing.map((c) => c.name.trim().toLowerCase()));
+  const cleanBase = baseName.trim() || "Profile";
+  const candidate1 = `${cleanBase} (Copy)`;
+  if (!existingNames.has(candidate1.toLowerCase())) {
+    return candidate1;
+  }
+  let counter = 2;
+  while (existingNames.has(`${cleanBase} (Copy ${counter})`.toLowerCase())) {
+    counter++;
+  }
+  return `${cleanBase} (Copy ${counter})`;
+}
+
+/**
+ * Duplicates any existing profile (built-in preset or custom profile) into a new
+ * editable custom profile, persists it, and activates it.
+ */
+export function duplicateRatioComposition(
+  id: string,
+  newName?: string,
+): LanguageRatioComposition | null {
+  const all = getStoredRatioCompositions();
+  const source = all.find((c) => c.id === id);
+  if (!source) return null;
+
+  const targetName =
+    newName && newName.trim() ? newName.trim() : buildDuplicateProfileName(source.name, all);
+
+  return saveRatioComposition(targetName, { ...source.ratios }, {
+    maxWordsPerSentence: source.maxWordsPerSentence,
+    skipIncompleteSentences: source.skipIncompleteSentences,
+    sectionOrder: source.sectionOrder,
+    rates: source.rates ? { ...source.rates } : undefined,
+    volumes: source.volumes ? { ...source.volumes } : undefined,
+    ttsLanguageOrders: source.ttsLanguageOrders ? { ...source.ttsLanguageOrders } : undefined,
+    favoriteLanguages: source.favoriteLanguages ? [...source.favoriteLanguages] : undefined,
+    targetLanguages: source.targetLanguages ? [...source.targetLanguages] : undefined,
+    baseLanguage: source.baseLanguage,
+    primaryTtsLang: source.primaryTtsLang,
+    languageOrder: source.languageOrder ? [...source.languageOrder] : undefined,
+    ttsBlacklist: source.ttsBlacklist ? [...source.ttsBlacklist] : undefined,
+    zeroKnowledgeLangs: source.zeroKnowledgeLangs ? { ...source.zeroKnowledgeLangs } : undefined,
+    pickWordStrategy: source.pickWordStrategy,
+    perLanguagePickWordStrategies: source.perLanguagePickWordStrategies
+      ? { ...source.perLanguagePickWordStrategies }
+      : undefined,
+    languageMaxWords: source.languageMaxWords ? { ...source.languageMaxWords } : undefined,
+    languageSkipIncomplete: source.languageSkipIncomplete
+      ? { ...source.languageSkipIncomplete }
+      : undefined,
+    shown: source.shown ? [...source.shown] : undefined,
+    spoken: source.spoken ? [...source.spoken] : undefined,
+    wordTranslationLanguage: source.wordTranslationLanguage,
+  });
+}
+
+/**
  * Gets the active ratio composition ID.
  */
 export function getActiveRatioCompositionId(): string {

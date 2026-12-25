@@ -39,6 +39,7 @@ export interface UserModeLanguageGoalsProps {
   onSelectComposition: (composition: LanguageRatioComposition) => void;
   onSaveProfile: (name: string) => void;
   onUpdateProfile: (id: string, updates: Partial<LanguageRatioComposition>) => void;
+  onDuplicateProfile?: (id: string) => void;
   onDeleteProfile: (id: string) => void;
 
   /** Learning language ordering & metadata */
@@ -105,6 +106,7 @@ export const UserModeLanguageGoalsPanel: React.FC<UserModeLanguageGoalsProps> = 
   onSelectComposition,
   onSaveProfile,
   onUpdateProfile,
+  onDuplicateProfile,
   onDeleteProfile,
   baseLanguage,
   baseLanguageName,
@@ -203,6 +205,7 @@ export const UserModeLanguageGoalsPanel: React.FC<UserModeLanguageGoalsProps> = 
           onSelectComposition={onSelectComposition}
           onSaveProfile={onSaveProfile}
           onUpdateProfile={onUpdateProfile}
+          onDuplicateProfile={onDuplicateProfile}
           onDeleteProfile={onDeleteProfile}
           className="w-full"
         />

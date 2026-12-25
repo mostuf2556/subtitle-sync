@@ -103,6 +103,56 @@ export interface ImportSettingsResult {
   error?: string;
 }
 
+/**
+ * localStorage key prefixes that store video-specific data, subtitle caches,
+ * intercepted URLs, or multi-video instance runtime state and MUST be excluded
+ * from user preference exports.
+ */
+export const VIDEO_RELATED_KEY_PREFIXES: readonly string[] = [
+  "yt_subtitles_",
+  "yt_sub_cache_raw_",
+  "yt_ai_subtitles_",
+  "yt_default_subtitles_",
+  "yt_video_settings_",
+  "yt_vsettings_",
+  "yt_video_metadata_",
+  "yt_video_shared_langs_",
+  "yt_observed_timedtext_",
+  "yt_multi_instance_",
+];
+
+/**
+ * Exact localStorage keys holding video library/history, last active video,
+ * playback logs, or ephemeral runtime validation caches.
+ */
+export const VIDEO_RELATED_EXACT_KEYS: ReadonlySet<string> = new Set([
+  "yt_video_library_v2",
+  "yt_video_history",
+  "yt_last_active_video_v1",
+  "yt_tts_play_history_v1",
+  "yt_winner_promotion_history_v1",
+  "yt_credential_validation_cache_v1",
+  "yt_remote_tts_val_res_v1",
+]);
+
+/**
+ * Returns true if the given localStorage key stores video-specific info or
+ * ephemeral cache state rather than a portable user preference.
+ */
+export function isVideoRelatedStorageKey(key: string): boolean {
+  if (!key) return true;
+  if (VIDEO_RELATED_EXACT_KEYS.has(key)) return true;
+  return VIDEO_RELATED_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+/**
+ * Returns true if the given localStorage key is a portable user preference
+ * eligible for settings backup export.
+ */
+export function isExportablePreferenceKey(key: string): boolean {
+  return key.startsWith("yt_") && !isVideoRelatedStorageKey(key);
+}
+
 function getSafeStorage(): {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
@@ -161,7 +211,7 @@ export function createApplicationSettingsBackup(): ApplicationSettingsBackup {
   if (s && typeof s.length === "number" && typeof s.key === "function") {
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i);
-      if (k && k.startsWith("yt_") && !k.startsWith("yt_subtitles_")) {
+      if (k && isExportablePreferenceKey(k)) {
         const val = s.getItem(k);
         if (val !== null) {
           rawLocalStorage[k] = val;
@@ -279,10 +329,14 @@ export function importApplicationSettings(jsonOrObj: string | unknown): ImportSe
     let count = 0;
     const s = getSafeStorage();
 
-    // 1. Restore raw localStorage keys if present
+    // 1. Restore raw localStorage preference keys only (ignore any video-related keys)
     if (parsed.rawLocalStorage && typeof parsed.rawLocalStorage === "object") {
       for (const [key, val] of Object.entries(parsed.rawLocalStorage)) {
-        if (typeof key === "string" && typeof val === "string") {
+        if (
+          typeof key === "string" &&
+          typeof val === "string" &&
+          isExportablePreferenceKey(key)
+        ) {
           try {
             s?.setItem(key, val);
             count++;

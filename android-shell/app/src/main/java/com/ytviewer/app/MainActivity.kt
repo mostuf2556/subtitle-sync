@@ -127,6 +127,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         private const val PREFS_LOCAL_STORAGE_BACKUP = "yt_viewer_localstorage_backup"
         private const val KEY_LOCAL_STORAGE_SNAPSHOT = "local_storage_snapshot_v1"
         private const val LOCAL_STORAGE_BACKUP_FILENAME = "localstorage_backup.json"
+        private const val PREFS_API_KEYS_BACKUP = "yt_viewer_api_keys_backup"
+        private const val KEY_API_KEYS_SNAPSHOT = "api_keys_snapshot_v1"
+        private const val API_KEYS_BACKUP_FILENAME = "api_keys_backup.json"
+        private val API_KEY_STORAGE_KEYS = setOf(
+            "yt_openrouter_api_key",
+            "yt_openrouter_api_key_v1",
+            "yt_alternative_tts_lovable_api_key_v1",
+            "yt_speak_api_token_v1",
+            "yt_provider_api_key_v1"
+        )
 
         @Volatile
         var instance: MainActivity? = null
@@ -171,6 +181,94 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun getInternalApiKeysBackupFile(): File {
+        return File(filesDir, API_KEYS_BACKUP_FILENAME)
+    }
+
+    private fun isValidApiKeysSnapshotJson(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return false
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return false
+        return try {
+            val obj = JSONObject(trimmed)
+            obj.optJSONObject("entries") != null || obj.length() > 0
+        } catch (ignored: Exception) {
+            false
+        }
+    }
+
+    private fun stripApiKeysFromSnapshot(snapshotJson: String): String {
+        return try {
+            val obj = JSONObject(snapshotJson)
+            val entries = obj.optJSONObject("entries")
+            if (entries != null) {
+                for (k in API_KEY_STORAGE_KEYS) {
+                    entries.remove(k)
+                }
+            } else {
+                for (k in API_KEY_STORAGE_KEYS) {
+                    obj.remove(k)
+                }
+            }
+            obj.toString()
+        } catch (ignored: Exception) {
+            snapshotJson
+        }
+    }
+
+    /**
+     * Persists user API keys strictly inside app-private storage (MODE_PRIVATE SharedPreferences
+     * and filesDir/api_keys_backup.json). Never writes API keys to public external storage or logs.
+     */
+    fun persistApiKeysSnapshot(snapshotJson: String): Boolean {
+        if (!isValidApiKeysSnapshotJson(snapshotJson)) return false
+        var savedAny = false
+        try {
+            val prefs = getSharedPreferences(PREFS_API_KEYS_BACKUP, Context.MODE_PRIVATE)
+            if (prefs.edit().putString(KEY_API_KEYS_SNAPSHOT, snapshotJson).commit()) {
+                savedAny = true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed saving API keys backup to SharedPreferences")
+        }
+        try {
+            val internalFile = getInternalApiKeysBackupFile()
+            val tempFile = File(filesDir, "$API_KEYS_BACKUP_FILENAME.tmp")
+            tempFile.writeText(snapshotJson, StandardCharsets.UTF_8)
+            if (internalFile.exists()) internalFile.delete()
+            if (tempFile.renameTo(internalFile) || internalFile.apply { writeText(snapshotJson, StandardCharsets.UTF_8) }.exists()) {
+                savedAny = true
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed saving API keys backup to filesDir")
+        }
+        return savedAny
+    }
+
+    fun loadBestApiKeysSnapshot(): String {
+        val candidates = mutableListOf<String>()
+        try {
+            val internalFile = getInternalApiKeysBackupFile()
+            if (internalFile.exists() && internalFile.canRead()) {
+                val content = internalFile.readText(StandardCharsets.UTF_8)
+                if (isValidApiKeysSnapshotJson(content)) candidates.add(content)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed reading private API keys backup file")
+        }
+        try {
+            val prefs = getSharedPreferences(PREFS_API_KEYS_BACKUP, Context.MODE_PRIVATE)
+            val prefVal = prefs.getString(KEY_API_KEYS_SNAPSHOT, null)
+            if (isValidApiKeysSnapshotJson(prefVal)) candidates.add(prefVal!!)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed reading API keys backup from SharedPreferences")
+        }
+        if (candidates.isEmpty()) return ""
+        val best = candidates.maxByOrNull { extractSnapshotUpdatedAt(it) } ?: candidates.first()
+        persistApiKeysSnapshot(best)
+        return best
+    }
+
     fun persistLocalStorageSnapshot(snapshotJson: String): Boolean {
         if (!isValidSnapshotJson(snapshotJson)) return false
         var savedAny = false
@@ -197,7 +295,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val extFile = getExternalLocalStorageBackupFile()
             if (extFile != null) {
                 extFile.parentFile?.mkdirs()
-                extFile.writeText(snapshotJson, StandardCharsets.UTF_8)
+                // Never place raw API keys in public shared Documents storage
+                extFile.writeText(stripApiKeysFromSnapshot(snapshotJson), StandardCharsets.UTF_8)
             }
         } catch (ignored: Exception) {
             // Best-effort external Documents mirror for Android <= 10 or permitted devices
@@ -1215,6 +1314,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun readLocalStorageBackup(): String {
             return this@MainActivity.loadBestLocalStorageSnapshot()
+        }
+
+        @JavascriptInterface
+        fun saveApiKeysBackup(snapshotJson: String): Boolean {
+            if (snapshotJson.isBlank()) return false
+            // Persist synchronously so API keys survive immediate app kill/upgrade
+            return this@MainActivity.persistApiKeysSnapshot(snapshotJson)
+        }
+
+        @JavascriptInterface
+        fun readApiKeysBackup(): String {
+            return this@MainActivity.loadBestApiKeysSnapshot()
         }
 
         @JavascriptInterface

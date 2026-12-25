@@ -160,8 +160,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           {activeTab === "export" ? (
             <div className="space-y-3">
               <p className="text-muted-foreground">
-                Export all your application settings, learning goals, favorite languages, narration
-                ratios, TTS blacklist, and preferences to a portable JSON backup file.
+                Export your user preferences, learning goals profiles, favorite languages, narration
+                ratios, TTS blacklist, and app settings to a portable JSON backup file.
+                Video-specific data (library, history, cached subtitles, and per-video settings) is
+                automatically excluded.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">

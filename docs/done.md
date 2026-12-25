@@ -178,3 +178,159 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
 - **Verification**:
   - `npx tsx scripts/verify-developer-menu-modes.ts` — PASS.
   - `npx tsx scripts/verify-user-developer-mode.ts` — PASS.
+
+### Prompt 259 (2026-12-24, v2.1.168)
+1. **Distinct coloring per accordion type**
+   - Added `SETTINGS_ACCORDION_THEMES`, `LEARNING_GOAL_ACCORDION_THEMES`, and `resolveLearningGoalAccordionTheme` in `src/config/accordionThemes.ts`, and refined top-level `ACCORDION_THEMES` header/border contrast with `titleText`/`iconText`.
+   - Bound distinct color themes in `src/components/AccordionSection.tsx`, `src/components/LearningGoalAccordion.tsx`, Settings sub-accordions in `src/routes/index.tsx`, and Settings sub-accordions in `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`.
+2. **Export localStorage settings excludes video-related info**
+   - Added `VIDEO_RELATED_KEY_PREFIXES`, `VIDEO_RELATED_EXACT_KEYS`, `isVideoRelatedStorageKey`, and `isExportablePreferenceKey` in `src/utils/settingsBackupManager.ts` so exports (and imports) strictly exclude video library/history, cached subtitles, per-video settings, observed timedtext URLs, multi-instance state, and ephemeral caches.
+   - Updated `src/components/SettingsBackupModal.tsx` export description copy.
+3. **Duplicate, rename, select, and edit language goals profiles**
+   - Added `duplicateRatioComposition` in `src/utils/ratioCompositionsManager.ts` supporting both built-in presets and custom profiles with collision-free `(Copy)` naming.
+   - Added Duplicate button and full inline Edit Profile panel in shared `src/components/LanguageRatioCompositionSelector.tsx` (allowing editing name, ratios, speech rates, max words per sentence, skip incomplete sentences, playback order, pick word strategy, word translation language, and syncing from current app settings, with one-click Duplicate & Edit on presets).
+   - Wired `handleDuplicateRatioComposition` across all `LanguageRatioCompositionSelector` instances in `src/routes/index.tsx` and `src/components/user-mode/UserModeLanguageGoalsPanel.tsx`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.168 / code 20268) — PASS.
+  - `npx tsx scripts/verify-accordion-colors.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-profiles-crud.ts` — PASS.
+  - `npx tsx scripts/verify-prompt-259-features.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 260 (2026-12-24, v2.1.169)
+- Added **User Preferences Auto-Save to `localStorage`** rule to `AGENTS.md`: all user preferences must auto-save immediately to `localStorage` on change (no manual Save button required) and restore on load across Developer, Beginner, and User modes via shared helpers, guarding for SSR/storage errors and keeping video-specific/cache data excluded from preference exports.
+- Updated `## Last raw prompt` in `AGENTS.md` and recorded Prompt 260 in `prompt_history.md`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.169 / code 20269) — PASS.
+  - `npx tsx scripts/verify-agents-all.ts` — 23/24 PASS (Size Budget, Last Raw Prompt, Version Sync all PASS; 1 pre-existing unrelated failure in `verify-parallel-planning-mode.ts` checking an older entry in `prompt_history.md`).
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 261 (2026-12-24, v2.1.170)
+- Added dedicated app-private API key persistence across app installs:
+  - `src/lib/android-local-storage.ts`: Added `API_KEY_STORAGE_KEYS`, `isApiKeyStorageKey`, `serializeApiKeysSnapshotJson` (supports `allowEmpty` so intentional key clears persist), `flushAndroidApiKeysBackup`, priority sorting for `yt_speak_api_token_v1` & `yt_provider_api_key_v1`, startup hydration from `readApiKeysBackup` prior to React mount, and immediate non-debounced flush on any API key mutation.
+  - `src/types.ts`: Declared `saveApiKeysBackup` and `readApiKeysBackup` on `AndroidNativeShell`.
+  - `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt`: Added dedicated `PREFS_API_KEYS_BACKUP` (`yt_viewer_api_keys_backup`) + `filesDir/api_keys_backup.json` atomic private storage, synchronous `saveApiKeysBackup`/`readApiKeysBackup` `@JavascriptInterface` methods, and `stripApiKeysFromSnapshot` so raw API keys are never written to public Documents external storage or logs.
+  - `update.apk.sh` & `install-apk.sh`: Back up and restore `files/api_keys_backup.json` across APK collision reinstalls using `umask 077` and guaranteed temp-file cleanup.
+  - Updated `AGENTS.md` with cross-install API key persistence note and `Last raw prompt`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.170 / code 20270) — PASS.
+  - `npx tsx scripts/verify-android-localstorage-persistence.ts` — PASS.
+  - `npx tsx scripts/verify-api-keys-persistence.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `bash -n update.apk.sh && bash -n install-apk.sh` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 262 — Enlarge Floating Buttons After Single Click (Configurable Duration) (2026-12-24, v2.1.171)
+- **Changes**:
+  - `src/utils/floatingButtonPreferences.ts`: Added shared `localStorage`-backed auto-saved preference (`yt_floating_enlarge_duration_sec_v1`, default `5s`, clamped `0..30s`) and event bus (`yt:floating-enlarge-duration-changed`, `yt:floating-buttons-enlarge`).
+  - `src/components/shared/FloatingButtonEnlargeSettingCard.tsx`: Shared settings control (number input + quick presets `Off`, `3s`, `5s`, `10s`, `15s`) with immediate `localStorage` auto-save and cross-mode sync.
+  - `src/components/FloatingDraggablePauseButton.tsx`: Trigger enlargement on single click (non-drag), enlarge both `floating-pause-button` (`scale-[1.35]`, preserving `h-12 w-12 rounded-full`) and attached `floating-menu-toggle-btn` (`scale-125 -translate-y-2.5`) for the configured duration with timer reset/cleanup and `data-enlarged` / `data-enlarge-seconds` attributes.
+  - `src/components/FloatingErrorButton.tsx`: Subscribed to synchronized enlargement events and triggered enlargement on single click (non-drag) with timer cleanup and `data-enlarged`.
+  - `src/routes/index.tsx` & `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`: Mounted shared `FloatingButtonEnlargeSettingCard` in both Advanced Mode Settings and Beginner Mode Global Features for parity.
+  - `scripts/verify-floating-button-enlarge.ts`: Added automated unit + static parity verification.
+- **Verification**:
+  - `npm run sync-version` (v2.1.171 / code 20271) — PASS.
+  - `npx tsx scripts/verify-floating-button-enlarge.ts` — PASS.
+  - `npx tsx scripts/verify-single-icon-floating-button.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+  - Note: `scripts/verify-floating-play-pause-toggle.ts` failed on a pre-existing unrelated assertion expecting `!isVideoPlaying ? <Play` instead of `!isPlaybackActive ? <Play`.
+
+
+### Prompt 263 — Remove Header Accent Palette Selector & Theme Diverse Toggle (2026-12-24, v2.1.172)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `<AccentPaletteSelector />` wrapper block from the main header (CSS selector 1) and `#header-bg-diversity-toggle` button (CSS selector 2), removed now-unused `Palette` and `AccentPaletteSelector` component imports, dropped unused `setAccentPalette` / `setAccentBgOpacity` / `setBgDiversity` setters and `handleToggleBgDiversity` callback (preserving saved preference reads), and updated header `FilteredUnfoldButton` count from `8` to `7`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.172 / code 20272) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 264 — Remove Header Version Button (2026-12-24, v2.1.173)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `button#version-button` from the header, removed unused `setVersionDetailsSetting` import, `setShowVersionDetails` setter, and `handleToggleVersionDetails` callback (keeping `showVersionDetails` read-only for the footer).
+- **Verification**:
+  - `npm run sync-version` (v2.1.173 / code 20273) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 265 — Move Debug, Export & Import Buttons to Top of Settings (2026-12-24, v2.1.174)
+- **Changes**:
+  - `src/routes/index.tsx`: Moved `button#header-debug-mode-toggle`, `button#header-export-settings-button`, and `button#header-import-settings-button` out of `<header>` into a compact always-visible bar (`data-testid="settings-top-actions-bar"`) at the very top of the Settings panel (`panelId === "playback"`), keeping all IDs, test IDs, and handlers intact.
+- **Verification**:
+  - `npm run sync-version` (v2.1.174 / code 20274) — PASS.
+  - `npx tsx scripts/verify-top-menu-debug-toggle.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 266 — Floating Settings Button Sized to 50% of Play Button (75% on Touch) (2026-12-24, v2.1.175)
+- **Changes**:
+  - `src/components/FloatingDraggablePauseButton.tsx`: Sized `floating-menu-toggle-btn` to `h-6 min-w-6` (`24px`, 50% of the `48px` play button) at rest with `SlidersHorizontal` at `h-3.5 w-3.5`, and enlarged it to `h-9 min-w-9` (`36px`, 75% of the `48px` play button) with `SlidersHorizontal` at `h-5 w-5` and `-translate-y-4` when touched/enlarged. Added `data-size-ratio` (`0.5` / `0.75`) and triggered enlargement on `onTouchStart` and `onClick`.
+  - `scripts/verify-floating-button-enlarge.ts`: Added assertions for resting 50% / enlarged 75% sizing and icon scaling.
+- **Verification**:
+  - `npm run sync-version` (v2.1.175 / code 20275) — PASS.
+  - `npx tsx scripts/verify-floating-button-enlarge.ts` — PASS.
+  - `npx tsx scripts/verify-single-icon-floating-button.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 267 — Remove Visible Video ID & Commit Hash Spans from Header (2026-12-24, v2.1.176)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed the visible `video {videoId}` span under the title row (CSS selector 1, keeping the `sr-only` span for accessibility) and the `#{APP_COMMIT_ID}` span inside the header version badge (CSS selector 2).
+- **Verification**:
+  - `npm run sync-version` (v2.1.176 / code 20276) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 268 — Group Header Title & Description Together (2026-12-24, v2.1.177)
+- **Changes**:
+  - `src/routes/index.tsx`: Moved the `Parallel Subtitles` eyebrow label and version badge into their own compact top row and grouped `<h1 data-testid="top-screen-video-title">` and `<p data-testid="top-screen-video-description">` together directly inside a single vertical stack so they present cleanly as title and description.
+- **Verification**:
+  - `npm run sync-version` (v2.1.177 / code 20277) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 269 — Default to Filtered Developer Menus & Show Fetch-Method Notifications (2026-12-24, v2.1.178)
+- **Changes**:
+  - Task 1 (`src/utils/developerMenuMode.ts`, `scripts/verify-developer-menu-modes.ts`): Changed default Developer Mode menu profile from `"full"` to `"filtered"` so rarely used menus start folded unless explicitly overridden by `?dev_menus=full` or saved preference.
+  - Task 2 (`src/utils/subtitleFetchAnnouncement.ts`, `src/utils/subtitleNotificationManager.ts`, `src/components/SubtitleFetchToast.tsx`, `src/routes/index.tsx`): Added `formatSubtitleFetchMethodBadge`, extended `SubtitleFetchNotification` with `method`, derived `channel`, `cuesCount`, and `details`, rendered color-coded source badges (`Server`, `Client · Session`, `Client · Anon`, `Client · Direct`, `Client · Intercepted`, `Cache`, `Fixture`, `Manual`) and cue/mode details in `SubtitleFetchToast`, enabled `floating={true}` on the main app toast, and wired all subtitle fetch completion paths (even when TTS-on-fetch is disabled) to report how the fetch was made.
+  - Added `scripts/verify-subtitle-fetch-notification-method.ts`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.178 / code 20278) — PASS.
+  - `npx tsx scripts/verify-developer-menu-modes.ts` (unit + live Chromium E2E) — PASS.
+  - `npx tsx scripts/verify-subtitle-fetch-notification-method.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 270 — Simplify Approved Languages Accordion Label to "Language Targets" (2026-12-24, v2.1.179)
+- **Changes**:
+  - `src/routes/index.tsx`: Changed `learning-goal-accordion-approved-languages` title from `` `1. Language Targets & Approved Languages (${targetLanguages.length})` `` to `"Language Targets"`.
+  - Synced `src/components/LearningGoalAccordion.stories.tsx`, `scripts/verify-language-goals-importance-order.ts`, and `scripts/verify-learning-goals-folded-accordions.ts`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.179 / code 20279) — PASS.
+  - `npx tsx scripts/verify-learning-goals-folded-accordions.ts` — PASS.
+  - `npx tsx scripts/verify-language-goals-importance-order.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 271 — Remove "Show More" Unfold Buttons from Stage Stepper & Learning Goals (2026-12-24, v2.1.180)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `dev-filtered-stage-menus` ("More stages") and `dev-filtered-learning-goals-menus` ("Unfold filtered goal options") `FilteredUnfoldButton` elements, deleted unused `devFilteredStagesExpanded` / `devFilteredGoalsExpanded` state and their setter calls in `handleDeveloperMenuModeChange`, and kept `stage-step-learning`, `stage-step-history`, `narration-blacklist`, and `default-source-lang` always visible.
+  - `scripts/verify-developer-menu-modes.ts`: Updated Stage Stepper and Learning Goals assertions to confirm those items remain visible without unfold buttons.
+- **Verification**:
+  - `npm run sync-version` (v2.1.180 / code 20280) — PASS.
+  - `npx tsx scripts/verify-developer-menu-modes.ts` (unit + live Chromium E2E, 0 page errors) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).

@@ -4,8 +4,8 @@ export const DEV_MENU_MODE_STORAGE_KEY = "yt_dev_menu_mode_v1";
 
 /**
  * Resolves which Developer Mode menu profile is active:
- * - "full": uses all current menus unchanged (default for backward compatibility)
- * - "filtered": keeps frequently used menus visible and folds rarely used options behind an unfold button
+ * - "full": uses all current menus unchanged
+ * - "filtered": keeps frequently used menus visible and folds rarely used options behind an unfold button (default)
  *
  * Explicit URL param (`?dev_menus=full|filtered`) takes precedence over localStorage.
  */
@@ -39,7 +39,7 @@ export function resolveInitialDeveloperMenuMode(search?: string): DeveloperMenuM
     }
   }
 
-  return "full";
+  return "filtered";
 }
 
 export function saveDeveloperMenuMode(mode: DeveloperMenuMode): void {

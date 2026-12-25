@@ -1,3 +1,3 @@
 # Active Todo
 
-*(Empty — all tasks completed and archived.)*
+No active todo items.

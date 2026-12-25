@@ -615,3 +615,11 @@ This document serves as the master catalog and directory of all repository docum
 - `src/components/developer/UnfoldFilteredOptions.tsx` — Reusable `UnfoldFilteredOptions` and controlled `FilteredUnfoldButton` components hiding filtered options with CSS `hidden` so child state is preserved.
 - `src/components/developer/UnfoldFilteredOptions.stories.tsx` — Storybook stories for `DeveloperMenuModeToggle` and `UnfoldFilteredOptions`.
 - `scripts/verify-developer-menu-modes.ts` — Unit and live Chromium E2E verification for Full vs Filtered Developer Mode menus and unfold toggles.
+- `scripts/verify-prompt-259-features.ts` — Automated verification for Prompt 259 (distinct accordion colors, video-free settings backup export/import, and language goals profile duplicate/rename/select/edit).
+- `scripts/verify-api-keys-persistence.ts` — Automated verification for dedicated app-private API key persistence across app installs, immediate flush on save/remove, and stripping keys from public external storage mirrors.
+
+- `src/utils/floatingButtonPreferences.ts` — Shared `localStorage` auto-save helper (default `5s`, clamped `0..30s`) and event bus for enlarging floating buttons after a single click.
+- `src/components/shared/FloatingButtonEnlargeSettingCard.tsx` — Shared Settings card mounted in both Advanced and Beginner modes to configure floating button enlargement duration.
+- `scripts/verify-floating-button-enlarge.ts` — Automated unit and static parity verification for Prompt 262 floating button enlargement.
+
+- `scripts/verify-subtitle-fetch-notification-method.ts` — Verification script for Prompt 269 fetch method badges, channel mapping, notification metadata, and floating toast wiring.

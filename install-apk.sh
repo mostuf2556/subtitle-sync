@@ -141,8 +141,9 @@ echo ""
 # 5. Preserve App Data on Upgrade & Pre-Backup localStorage Snapshot
 # ----------------------------------------------------------------------------
 LS_BACKUP_HOST_FILE="${DOWNLOAD_DIR}/.ytviewer-localstorage-backup.json"
+API_KEYS_BACKUP_HOST_FILE="${DOWNLOAD_DIR}/.ytviewer-api-keys-backup.json"
 LS_BACKUP_RESTORE_NEEDED=false
-rm -f "${LS_BACKUP_HOST_FILE}" 2>/dev/null || true
+rm -f "${LS_BACKUP_HOST_FILE}" "${API_KEYS_BACKUP_HOST_FILE}" 2>/dev/null || true
 
 backup_local_storage_data() {
   echo "[*] Backing up localStorage snapshot from ${PACKAGE_NAME} (if installed)..."
@@ -154,6 +155,14 @@ backup_local_storage_data() {
   else
     rm -f "${LS_BACKUP_HOST_FILE}" 2>/dev/null || true
     echo "[i] No prior localStorage backup file to extract via run-as (in-place upgrade will retain WebView storage directly)."
+  fi
+  local api_out=""
+  api_out=$($ADB_CMD exec-out run-as "${PACKAGE_NAME}" cat files/api_keys_backup.json 2>/dev/null || true)
+  if [[ -n "$api_out" && "$api_out" == \{* ]]; then
+    (umask 077 && printf '%s' "$api_out" > "${API_KEYS_BACKUP_HOST_FILE}")
+    echo "[+] Saved private API keys backup snapshot."
+  else
+    rm -f "${API_KEYS_BACKUP_HOST_FILE}" 2>/dev/null || true
   fi
 }
 
@@ -167,7 +176,13 @@ restore_local_storage_data() {
       echo "[!] Could not restore localStorage snapshot via run-as."
     fi
   fi
-  rm -f "${LS_BACKUP_HOST_FILE}" 2>/dev/null || true
+  if [ "$LS_BACKUP_RESTORE_NEEDED" = true ] && [ -s "${API_KEYS_BACKUP_HOST_FILE}" ]; then
+    $ADB_CMD shell "run-as ${PACKAGE_NAME} mkdir -p files" 2>/dev/null || true
+    if cat "${API_KEYS_BACKUP_HOST_FILE}" | $ADB_CMD shell "run-as ${PACKAGE_NAME} sh -c 'cat > files/api_keys_backup.json'" 2>/dev/null; then
+      echo "[+] Private API keys backup successfully restored across package reinstall!"
+    fi
+  fi
+  rm -f "${LS_BACKUP_HOST_FILE}" "${API_KEYS_BACKUP_HOST_FILE}" 2>/dev/null || true
 }
 
 deep_purge_package() {
@@ -264,7 +279,7 @@ if [ "$INSTALL_SUCCESS" = false ]; then
 fi
 
 if [ "$INSTALL_SUCCESS" = false ]; then
-  rm -f "${LS_BACKUP_HOST_FILE}" 2>/dev/null || true
+  rm -f "${LS_BACKUP_HOST_FILE}" "${API_KEYS_BACKUP_HOST_FILE}" 2>/dev/null || true
   echo ""
   echo "[ERROR] APK installation failed. Check ADB device connection and log above."
   exit 1
