@@ -621,3 +621,5 @@ This document serves as the master catalog and directory of all repository docum
 - `src/utils/floatingButtonPreferences.ts` — Shared `localStorage` auto-save helper (default `5s`, clamped `0..30s`) and event bus for enlarging floating buttons after a single click.
 - `src/components/shared/FloatingButtonEnlargeSettingCard.tsx` — Shared Settings card mounted in both Advanced and Beginner modes to configure floating button enlargement duration.
 - `scripts/verify-floating-button-enlarge.ts` — Automated unit and static parity verification for Prompt 262 floating button enlargement.
+
+- `scripts/verify-subtitle-fetch-notification-method.ts` — Verification script for Prompt 269 fetch method badges, channel mapping, notification metadata, and floating toast wiring.

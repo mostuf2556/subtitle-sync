@@ -1,6 +1,19 @@
+import {
+  getSubtitleFetchChannel,
+  type SubtitleFetchChannel,
+  type SubtitleFetchMethod,
+} from "./subtitleFetchAnnouncement";
+
 export type SubtitleFetchStatus = "idle" | "fetching" | "completed" | "error";
 
-export interface SubtitleFetchNotification {
+export interface SubtitleFetchNotificationMeta {
+  method?: SubtitleFetchMethod;
+  channel?: SubtitleFetchChannel | null;
+  cuesCount?: number;
+  details?: string;
+}
+
+export interface SubtitleFetchNotification extends SubtitleFetchNotificationMeta {
   id: string;
   status: SubtitleFetchStatus;
   message: string;
@@ -46,6 +59,7 @@ export function notifySubtitleFetch(
   message: string,
   langCode?: string,
   langName?: string,
+  meta?: SubtitleFetchNotificationMeta,
 ): void {
   if (status === "idle") {
     currentNotification = null;
@@ -62,12 +76,18 @@ export function notifySubtitleFetch(
     dismissTimer = null;
   }
 
+  const resolvedChannel = meta?.channel ?? getSubtitleFetchChannel(meta?.method);
+
   currentNotification = {
     id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     status,
     message,
     langCode,
     langName,
+    method: meta?.method,
+    channel: resolvedChannel,
+    cuesCount: meta?.cuesCount,
+    details: meta?.details,
     timestamp: Date.now(),
   };
 

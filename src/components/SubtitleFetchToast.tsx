@@ -7,6 +7,19 @@ import {
   setSubtitleNotificationMuted,
   type SubtitleFetchNotification,
 } from "@/utils/subtitleNotificationManager";
+import {
+  formatSubtitleFetchMethodBadge,
+  getSubtitleFetchChannel,
+  type SubtitleFetchChannel,
+} from "@/utils/subtitleFetchAnnouncement";
+
+const CHANNEL_BADGE_CLASSES: Record<SubtitleFetchChannel, string> = {
+  server: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/40",
+  client: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40",
+  cache: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40",
+  fixture: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/40",
+  manual: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/40",
+};
 
 interface Props {
   onViewSubtitles: () => void;
@@ -37,6 +50,8 @@ export const SubtitleFetchToast: React.FC<Props> = ({ onViewSubtitles, floating 
   const isFetching = notification.status === "fetching";
   const isCompleted = notification.status === "completed";
   const isError = notification.status === "error";
+  const methodBadge = formatSubtitleFetchMethodBadge(notification.method);
+  const fetchChannel = notification.channel ?? getSubtitleFetchChannel(notification.method);
 
   return (
     <div
@@ -71,10 +86,37 @@ export const SubtitleFetchToast: React.FC<Props> = ({ onViewSubtitles, floating 
                   {notification.langCode.toUpperCase()}
                 </span>
               )}
+              {methodBadge && (
+                <span
+                  data-testid="subtitle-fetch-toast-method-badge"
+                  data-fetch-channel={fetchChannel || undefined}
+                  data-fetch-method={notification.method || undefined}
+                  className={`rounded px-1.5 py-0.2 text-[10px] font-semibold ${
+                    fetchChannel
+                      ? CHANNEL_BADGE_CLASSES[fetchChannel]
+                      : "bg-muted text-muted-foreground border border-border"
+                  }`}
+                >
+                  {methodBadge}
+                </span>
+              )}
             </div>
             <p className="text-xs text-foreground font-medium break-words">
               {notification.message}
             </p>
+            {(notification.cuesCount !== undefined || notification.details) && (
+              <p
+                data-testid="subtitle-fetch-toast-details"
+                className="text-[11px] text-muted-foreground font-mono"
+              >
+                {[
+                  notification.cuesCount !== undefined ? `${notification.cuesCount} cues` : null,
+                  notification.details || null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
 
             {/* Quick Link to Show Subtitles in Table */}
             <div className="pt-1 flex items-center gap-3">

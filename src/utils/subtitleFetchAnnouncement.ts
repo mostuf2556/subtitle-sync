@@ -37,9 +37,25 @@ export function getSubtitleFetchChannel(method?: SubtitleFetchMethod): SubtitleF
   return METHOD_CHANNELS[method] ?? null;
 }
 
+const METHOD_BADGE_LABELS: Record<SubtitleFetchMethod, string> = {
+  server: "Server",
+  anon: "Client · Anon",
+  session: "Client · Session",
+  cache: "Cache",
+  direct: "Client · Direct",
+  interception: "Client · Intercepted",
+  fixture: "Fixture",
+  manual: "Manual",
+};
+
 export function describeSubtitleFetchMethod(method?: SubtitleFetchMethod): string {
   if (!method) return "";
   return METHOD_LABELS[method] ?? "";
+}
+
+export function formatSubtitleFetchMethodBadge(method?: SubtitleFetchMethod): string {
+  if (!method) return "";
+  return METHOD_BADGE_LABELS[method] ?? "";
 }
 
 export function buildSubtitleFetchAnnouncement({

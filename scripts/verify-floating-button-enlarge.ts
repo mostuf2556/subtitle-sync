@@ -135,6 +135,16 @@ async function main() {
     pauseBtn.includes("clearTimeout(enlargeTimerRef.current)"),
     "FloatingDraggablePauseButton must clean up enlarge timer",
   );
+  assert.ok(
+    pauseBtn.includes('data-size-ratio={isEnlarged ? "0.75" : "0.5"}') &&
+      pauseBtn.includes("h-6 min-w-6") &&
+      pauseBtn.includes("h-9 min-w-9"),
+    "Floating settings button must be 50% (h-6/24px) at rest and 75% (h-9/36px) when touched/enlarged",
+  );
+  assert.ok(
+    pauseBtn.includes('isEnlarged ? "h-5 w-5" : "h-3.5 w-3.5"'),
+    "Floating settings SlidersHorizontal icon must scale cleanly when enlarged",
+  );
 
   assert.ok(
     errorBtn.includes("subscribeFloatingButtonsEnlarge") &&

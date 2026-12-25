@@ -146,7 +146,6 @@ import {
   getQuickLoaderSetting,
   setQuickLoaderSetting,
   getVersionDetailsSetting,
-  setVersionDetailsSetting,
   loadVideoSettings,
   saveVideoSettings,
   getAutoSpeakOnFetchSetting,
@@ -541,6 +540,7 @@ import {
 import { notifySubtitleFetch } from "@/utils/subtitleNotificationManager";
 import {
   buildSubtitleFetchAnnouncement,
+  describeSubtitleFetchMethod,
   type SubtitleFetchMethod,
 } from "@/utils/subtitleFetchAnnouncement";
 import { extractSharedStartSeconds } from "@/utils/youtube";
@@ -1992,22 +1992,12 @@ function Index() {
   const [expandedPrefsHelp, setExpandedPrefsHelp] = useState<Record<string, boolean>>({});
 
   const [showQuickLoader, setShowQuickLoader] = useState<boolean>(() => getQuickLoaderSetting());
-  const [showVersionDetails, setShowVersionDetails] = useState<boolean>(() =>
-    getVersionDetailsSetting(),
-  );
+  const [showVersionDetails] = useState<boolean>(() => getVersionDetailsSetting());
 
   const handleToggleQuickLoader = useCallback(() => {
     setShowQuickLoader((prev) => {
       const next = !prev;
       setQuickLoaderSetting(next);
-      return next;
-    });
-  }, []);
-
-  const handleToggleVersionDetails = useCallback(() => {
-    setShowVersionDetails((prev) => {
-      const next = !prev;
-      setVersionDetailsSetting(next);
       return next;
     });
   }, []);
@@ -2569,6 +2559,17 @@ function Index() {
         }
       });
       speakFetchedLanguageName(lang, { method: "interception", cuesCount: json.events?.length });
+      notifySubtitleFetch(
+        "completed",
+        buildSubtitleFetchAnnouncement({
+          languageName: LANGS.find((l) => l.code === lang)?.name || lang,
+          langCode: lang,
+          method: "interception",
+        }),
+        lang,
+        LANGS.find((l) => l.code === lang)?.name || lang,
+        { method: "interception", cuesCount: json.events?.length },
+      );
     },
     [videoId, speakFetchedLanguageName],
   );
@@ -3355,6 +3356,8 @@ function Index() {
       setFailedLangs((prev) => prev.filter((c) => !needed.includes(c)));
       const failed: string[] = [];
       const next: Record<string, Json3> = {};
+      const fetchMethodsByLang: Record<string, SubtitleFetchMethod> = {};
+      const fetchDetailsByLang: Record<string, string> = {};
       let notifiedFetching = false;
 
       inFlightSubtitlesFetchesRef.current += 1;
@@ -3373,10 +3376,22 @@ function Index() {
                   setTracks((prev) => ({ ...prev, [code]: json! }));
                   setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                 });
+                fetchMethodsByLang[code] = "cache";
                 speakFetchedLanguageNameRef.current(code, {
                   method: "cache",
                   cuesCount: json.events?.length,
                 });
+                notifySubtitleFetch(
+                  "completed",
+                  buildSubtitleFetchAnnouncement({
+                    languageName: LANGS.find((l) => l.code === code)?.name || code,
+                    langCode: code,
+                    method: "cache",
+                  }),
+                  code,
+                  LANGS.find((l) => l.code === code)?.name || code,
+                  { method: "cache", cuesCount: json.events?.length },
+                );
                 subtitleRequestQueue.markSucceeded(activeVideoId, code);
                 continue;
               }
@@ -3468,10 +3483,30 @@ function Index() {
                       setTracks((prev) => ({ ...prev, [code]: json! }));
                       setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                     });
+                    const winnerMethod: SubtitleFetchMethod =
+                      result.winner.send === "session" ? "session" : "anon";
+                    const winnerDetails = `mode: ${result.winner.mode}`;
+                    fetchMethodsByLang[code] = winnerMethod;
+                    fetchDetailsByLang[code] = winnerDetails;
                     speakFetchedLanguageNameRef.current(code, {
-                      method: result.winner.send === "session" ? "session" : "anon",
+                      method: winnerMethod,
                       cuesCount: json.events?.length,
                     });
+                    notifySubtitleFetch(
+                      "completed",
+                      buildSubtitleFetchAnnouncement({
+                        languageName: LANGS.find((l) => l.code === code)?.name || code,
+                        langCode: code,
+                        method: winnerMethod,
+                      }),
+                      code,
+                      LANGS.find((l) => l.code === code)?.name || code,
+                      {
+                        method: winnerMethod,
+                        cuesCount: json.events?.length,
+                        details: winnerDetails,
+                      },
+                    );
                     return true;
                   }
                 } else if (useFetchServerRef.current && fetchServerUrlRef.current) {
@@ -3501,10 +3536,27 @@ function Index() {
                         setTracks((prev) => ({ ...prev, [code]: json! }));
                         setShown((prev) => (prev.includes(code) ? prev : [...prev, code]));
                       });
+                      fetchMethodsByLang[code] = "server";
+                      fetchDetailsByLang[code] = "mode: tlang · proxy";
                       speakFetchedLanguageNameRef.current(code, {
                         method: "server",
                         cuesCount: json.events?.length,
                       });
+                      notifySubtitleFetch(
+                        "completed",
+                        buildSubtitleFetchAnnouncement({
+                          languageName: LANGS.find((l) => l.code === code)?.name || code,
+                          langCode: code,
+                          method: "server",
+                        }),
+                        code,
+                        LANGS.find((l) => l.code === code)?.name || code,
+                        {
+                          method: "server",
+                          cuesCount: json.events?.length,
+                          details: "mode: tlang · proxy",
+                        },
+                      );
                       return true;
                     }
                   } else {
@@ -3543,13 +3595,28 @@ function Index() {
           );
         }
         if (Object.keys(next).length > 0) {
+          const loadedCodes = Object.keys(next);
+          const primaryCode = loadedCodes[0];
+          const primaryMethod = primaryCode ? fetchMethodsByLang[primaryCode] : undefined;
+          const summaryParts = loadedCodes.map((c) => {
+            const phrase = describeSubtitleFetchMethod(fetchMethodsByLang[c]);
+            return phrase ? `${c} (${phrase})` : c;
+          });
           startSubtitlesTransition(() => {
-            setCaptionStatus(`${Object.keys(next).length} live language tracks loaded.`);
+            setCaptionStatus(`${loadedCodes.length} live language tracks loaded.`);
           });
           notifySubtitleFetch(
             "completed",
-            `Subtitles successfully loaded for ${Object.keys(next).join(", ")}!`,
-            Object.keys(next)[0],
+            `Subtitles loaded for ${summaryParts.join(", ")}`,
+            primaryCode,
+            primaryCode
+              ? LANGS.find((l) => l.code === primaryCode)?.name || primaryCode
+              : undefined,
+            {
+              method: loadedCodes.length === 1 ? primaryMethod : undefined,
+              cuesCount: primaryCode ? next[primaryCode]?.events?.length : undefined,
+              details: primaryCode ? fetchDetailsByLang[primaryCode] : undefined,
+            },
           );
           if (autoSpeakOnFetchRef.current) {
             const speakableLanguages = Object.keys(next).filter((lang) => lang !== baseLanguage);
@@ -3687,8 +3754,18 @@ function Index() {
             });
             notifySubtitleFetch(
               "completed",
-              `Fetched live subtitles for ${targetLang}`,
+              buildSubtitleFetchAnnouncement({
+                languageName: LANGS.find((l) => l.code === targetLang)?.name || targetLang,
+                langCode: targetLang,
+                method: fetchMethod,
+              }),
               targetLang,
+              LANGS.find((l) => l.code === targetLang)?.name || targetLang,
+              {
+                method: fetchMethod,
+                cuesCount: parsed.events?.length,
+                details: shouldUseServer ? "proxy" : withSession ? "session headers" : "anonymous",
+              },
             );
           }
         }
@@ -5038,9 +5115,10 @@ function Index() {
       });
       notifySubtitleFetch(
         "completed",
-        `Subtitles loaded for ${getLanguageMeta(langCode).name} (${sourceMethod === "server" ? "via server" : "via client"})`,
+        `Subtitles loaded for ${getLanguageMeta(langCode).name} (${describeSubtitleFetchMethod(sourceMethod) || (sourceMethod === "server" ? "via server" : "via client")})`,
         langCode,
         getLanguageMeta(langCode).name,
+        { method: sourceMethod, cuesCount: track.events?.length || 0 },
       );
     },
     [videoId, observedUrl, autoSpeakOnFetch, baseLanguage, speakFetchedLanguageName],
@@ -5671,6 +5749,17 @@ function Index() {
                 method: fetchMethod,
                 cuesCount,
               });
+              notifySubtitleFetch(
+                "completed",
+                buildSubtitleFetchAnnouncement({
+                  languageName: entry.name || langCode,
+                  langCode,
+                  method: fetchMethod,
+                }),
+                langCode,
+                entry.name || langCode,
+                { method: fetchMethod, cuesCount },
+              );
               handleSelectDefaultSubtitle(langCode);
               return;
             }
@@ -6800,6 +6889,17 @@ function Index() {
             method: "interception",
             cuesCount: json.events?.length,
           });
+          notifySubtitleFetch(
+            "completed",
+            buildSubtitleFetchAnnouncement({
+              languageName: LANGS.find((l) => l.code === lang)?.name || lang,
+              langCode: lang,
+              method: "interception",
+            }),
+            lang,
+            LANGS.find((l) => l.code === lang)?.name || lang,
+            { method: "interception", cuesCount: json.events?.length },
+          );
         }
 
         const langMeta = LANGS.find((l) => l.code === lang);
@@ -11192,106 +11292,22 @@ function Index() {
             className="sticky top-0 z-40 flex flex-wrap items-center gap-3 sm:gap-4 border-b border-border/70 bg-background/85 backdrop-blur-md px-4 py-3 sm:px-6 shadow-2xs transition-colors"
             data-app-hydrated={isHydrated ? "true" : undefined}
           >
-            <div className="mr-auto flex flex-col gap-1 min-w-0 max-w-full sm:max-w-3xl">
-              <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="text-xs font-semibold uppercase tracking-wider text-primary/80">
+            <div className="mr-auto flex flex-col gap-1.5 min-w-0 max-w-full sm:max-w-3xl">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-primary/80">
                   Parallel Subtitles
-                </span>
-                <span className="text-muted-foreground/40 text-xs">·</span>
-                <h1
-                  className="font-display text-lg sm:text-xl font-bold tracking-tight text-foreground truncate max-w-full sm:max-w-xl"
-                  data-testid="top-screen-video-title"
-                  title={topScreenTitle}
-                >
-                  {topScreenTitle}
-                </h1>
-                <span className="sr-only" data-testid="header-active-video-id">
-                  video {videoId}
                 </span>
                 <a
                   href={ALL_RELEASES_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="header-app-version-badge"
-                  className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-mono font-medium text-primary hover:bg-primary/20 transition-colors shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-mono font-medium text-primary hover:bg-primary/20 transition-colors shrink-0"
                   title={`${APP_VERSION_DESCRIPTION} (Commit #${APP_COMMIT_ID})`}
                 >
                   <span>v{APP_VERSION}</span>
-                  <span className="opacity-70 text-[10px]">#{APP_COMMIT_ID}</span>
                   <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                 </a>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="version-button"
-                  data-testid="version-button"
-                  onClick={handleToggleVersionDetails}
-                  className={`h-6 px-2 text-[11px] font-mono font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    showVersionDetails
-                      ? "bg-primary/20 text-primary border-primary/50 shadow-xs ring-1 ring-primary/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    showVersionDetails
-                      ? `Hide version details (${APP_VERSION_DESCRIPTION})`
-                      : `Show version details (${APP_VERSION_DESCRIPTION})`
-                  }
-                  aria-expanded={showVersionDetails}
-                  aria-controls="apk-releases-footer"
-                >
-                  <Smartphone className="h-3 w-3" />
-                  <span>Version</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-debug-mode-toggle"
-                  data-testid="header-debug-mode-toggle"
-                  onClick={handleToggleDebugMode}
-                  className={`h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    debugMode
-                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs ring-1 ring-amber-500/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    debugMode
-                      ? "Debug Mode is ON: experimental views (Playground, AI Punctuation, Action logs, Network inspector) are presented. Click to turn OFF."
-                      : "Turn ON Debug Mode to present experimental views (such as Playground, AI Punctuation, Action logs, Network inspector)"
-                  }
-                >
-                  <Bug
-                    className={`h-3 w-3 ${debugMode ? "text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`}
-                  />
-                  <span>Debug {debugMode ? "ON" : "OFF"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-export-settings-button"
-                  data-testid="header-export-settings-button"
-                  onClick={handleOpenHeaderExport}
-                  className="h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  title="Export all application settings, tokens, learning goals, and preferences (unredacted)"
-                >
-                  <Download className="h-3 w-3 text-sky-500 dark:text-sky-400" />
-                  <span>Export</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-import-settings-button"
-                  data-testid="header-import-settings-button"
-                  onClick={handleOpenHeaderImport}
-                  className="h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  title="Import application settings, tokens, learning goals, and preferences"
-                >
-                  <Upload className="h-3 w-3 text-emerald-500 dark:text-emerald-400" />
-                  <span>Import</span>
-                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -11324,11 +11340,15 @@ function Index() {
                   )}
                 </Button>
               </div>
-              <div className="flex flex-col gap-0.5">
-                <span
-                  data-testid="header-active-video-id"
-                  className="text-[11px] font-mono text-muted-foreground/80"
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <h1
+                  className="font-display text-lg sm:text-xl font-bold leading-snug tracking-tight text-foreground truncate max-w-full"
+                  data-testid="top-screen-video-title"
+                  title={topScreenTitle}
                 >
+                  {topScreenTitle}
+                </h1>
+                <span className="sr-only" data-testid="header-active-video-id">
                   video {videoId}
                 </span>
                 <p
@@ -13585,6 +13605,62 @@ function Index() {
 
                             {panelId === "playback" && (
                               <div className="space-y-4">
+                                {/* Top Settings Quick Actions (moved from header) */}
+                                <div
+                                  data-testid="settings-top-actions-bar"
+                                  className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-card/60 px-3 py-2 shadow-2xs"
+                                >
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-debug-mode-toggle"
+                                    data-testid="header-debug-mode-toggle"
+                                    onClick={handleToggleDebugMode}
+                                    className={`h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 ${
+                                      debugMode
+                                        ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs ring-1 ring-amber-500/30"
+                                        : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    }`}
+                                    title={
+                                      debugMode
+                                        ? "Debug Mode is ON: experimental views (Playground, AI Punctuation, Action logs, Network inspector) are presented. Click to turn OFF."
+                                        : "Turn ON Debug Mode to present experimental views (such as Playground, AI Punctuation, Action logs, Network inspector)"
+                                    }
+                                  >
+                                    <Bug
+                                      className={`h-3.5 w-3.5 ${debugMode ? "text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`}
+                                    />
+                                    <span>Debug {debugMode ? "ON" : "OFF"}</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-export-settings-button"
+                                    data-testid="header-export-settings-button"
+                                    onClick={handleOpenHeaderExport}
+                                    className="h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    title="Export all application settings, tokens, learning goals, and preferences (unredacted)"
+                                  >
+                                    <Download className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
+                                    <span>Export</span>
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    id="header-import-settings-button"
+                                    data-testid="header-import-settings-button"
+                                    onClick={handleOpenHeaderImport}
+                                    className="h-7 px-2.5 text-xs font-medium rounded-full border flex items-center gap-1.5 transition-all shrink-0 bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
+                                    title="Import application settings, tokens, learning goals, and preferences"
+                                  >
+                                    <Upload className="h-3.5 w-3.5 text-emerald-500 dark:text-emerald-400" />
+                                    <span>Import</span>
+                                  </Button>
+                                </div>
+
                                 {/* Performance Mode: Fast (Default) vs. Slow Mode */}
                                 <div
                                   className={
@@ -18830,6 +18906,7 @@ function Index() {
             />
           )}
           <SubtitleFetchToast
+            floating={true}
             onViewSubtitles={() => {
               setOpenPanels((prev) => ({ ...prev, subtitles: true }));
             }}

@@ -801,6 +801,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
           type="button"
           data-testid="floating-menu-toggle-btn"
           data-enlarged={isEnlarged ? "true" : "false"}
+          data-size-ratio={isEnlarged ? "0.75" : "0.5"}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-label={`Floating settings (OpenRouter: ${getCredentialBadgeText(effectiveOpenRouterStatus)}, TTS Token: ${getCredentialBadgeText(effectiveTtsTokenStatus)})`}
@@ -810,20 +811,30 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
           onPointerDown={(e) => e.stopPropagation()}
           onPointerMove={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
+          onTouchStart={(e) => {
+            e.stopPropagation();
+            triggerFloatingButtonsEnlarge();
+          }}
           onTouchMove={(e) => e.stopPropagation()}
           onTouchEnd={(e) => e.stopPropagation()}
           onTouchCancel={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation();
             hasMovedRef.current = false;
+            triggerFloatingButtonsEnlarge();
             setIsOpen((prev) => !prev);
           }}
-          className={`absolute -top-3 ${alignsRight ? "-right-1 origin-bottom-right" : "-left-1 origin-bottom-left"} flex items-center gap-1 rounded-full bg-background/95 border border-border/90 px-1.5 py-0.5 text-[9px] font-semibold text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer ${
-            isEnlarged ? "scale-125 -translate-y-2.5 z-20" : ""
+          className={`absolute -top-7 ${alignsRight ? "-right-1 origin-bottom-right" : "-left-1 origin-bottom-left"} flex items-center rounded-full bg-background/95 border border-border/90 font-semibold text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer ${
+            isEnlarged
+              ? "h-9 min-w-9 gap-1.5 px-3 text-xs -translate-y-4 z-20"
+              : "h-6 min-w-6 gap-1 px-2 text-[10px]"
           }`}
         >
-          <SlidersHorizontal className="h-2.5 w-2.5 text-muted-foreground shrink-0" />
+          <SlidersHorizontal
+            className={`text-muted-foreground shrink-0 transition-all duration-200 ${
+              isEnlarged ? "h-5 w-5" : "h-3.5 w-3.5"
+            }`}
+          />
           <span
             data-testid="floating-openrouter-status-indicator"
             data-status={effectiveOpenRouterStatus}

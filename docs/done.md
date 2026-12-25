@@ -249,3 +249,66 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
   - `npm run sync-version` (v2.1.172 / code 20272) — PASS.
   - `compile_applet` — PASS.
   - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 264 — Remove Header Version Button (2026-12-24, v2.1.173)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `button#version-button` from the header, removed unused `setVersionDetailsSetting` import, `setShowVersionDetails` setter, and `handleToggleVersionDetails` callback (keeping `showVersionDetails` read-only for the footer).
+- **Verification**:
+  - `npm run sync-version` (v2.1.173 / code 20273) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 265 — Move Debug, Export & Import Buttons to Top of Settings (2026-12-24, v2.1.174)
+- **Changes**:
+  - `src/routes/index.tsx`: Moved `button#header-debug-mode-toggle`, `button#header-export-settings-button`, and `button#header-import-settings-button` out of `<header>` into a compact always-visible bar (`data-testid="settings-top-actions-bar"`) at the very top of the Settings panel (`panelId === "playback"`), keeping all IDs, test IDs, and handlers intact.
+- **Verification**:
+  - `npm run sync-version` (v2.1.174 / code 20274) — PASS.
+  - `npx tsx scripts/verify-top-menu-debug-toggle.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 266 — Floating Settings Button Sized to 50% of Play Button (75% on Touch) (2026-12-24, v2.1.175)
+- **Changes**:
+  - `src/components/FloatingDraggablePauseButton.tsx`: Sized `floating-menu-toggle-btn` to `h-6 min-w-6` (`24px`, 50% of the `48px` play button) at rest with `SlidersHorizontal` at `h-3.5 w-3.5`, and enlarged it to `h-9 min-w-9` (`36px`, 75% of the `48px` play button) with `SlidersHorizontal` at `h-5 w-5` and `-translate-y-4` when touched/enlarged. Added `data-size-ratio` (`0.5` / `0.75`) and triggered enlargement on `onTouchStart` and `onClick`.
+  - `scripts/verify-floating-button-enlarge.ts`: Added assertions for resting 50% / enlarged 75% sizing and icon scaling.
+- **Verification**:
+  - `npm run sync-version` (v2.1.175 / code 20275) — PASS.
+  - `npx tsx scripts/verify-floating-button-enlarge.ts` — PASS.
+  - `npx tsx scripts/verify-single-icon-floating-button.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 267 — Remove Visible Video ID & Commit Hash Spans from Header (2026-12-24, v2.1.176)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed the visible `video {videoId}` span under the title row (CSS selector 1, keeping the `sr-only` span for accessibility) and the `#{APP_COMMIT_ID}` span inside the header version badge (CSS selector 2).
+- **Verification**:
+  - `npm run sync-version` (v2.1.176 / code 20276) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 268 — Group Header Title & Description Together (2026-12-24, v2.1.177)
+- **Changes**:
+  - `src/routes/index.tsx`: Moved the `Parallel Subtitles` eyebrow label and version badge into their own compact top row and grouped `<h1 data-testid="top-screen-video-title">` and `<p data-testid="top-screen-video-description">` together directly inside a single vertical stack so they present cleanly as title and description.
+- **Verification**:
+  - `npm run sync-version` (v2.1.177 / code 20277) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 269 — Default to Filtered Developer Menus & Show Fetch-Method Notifications (2026-12-24, v2.1.178)
+- **Changes**:
+  - Task 1 (`src/utils/developerMenuMode.ts`, `scripts/verify-developer-menu-modes.ts`): Changed default Developer Mode menu profile from `"full"` to `"filtered"` so rarely used menus start folded unless explicitly overridden by `?dev_menus=full` or saved preference.
+  - Task 2 (`src/utils/subtitleFetchAnnouncement.ts`, `src/utils/subtitleNotificationManager.ts`, `src/components/SubtitleFetchToast.tsx`, `src/routes/index.tsx`): Added `formatSubtitleFetchMethodBadge`, extended `SubtitleFetchNotification` with `method`, derived `channel`, `cuesCount`, and `details`, rendered color-coded source badges (`Server`, `Client · Session`, `Client · Anon`, `Client · Direct`, `Client · Intercepted`, `Cache`, `Fixture`, `Manual`) and cue/mode details in `SubtitleFetchToast`, enabled `floating={true}` on the main app toast, and wired all subtitle fetch completion paths (even when TTS-on-fetch is disabled) to report how the fetch was made.
+  - Added `scripts/verify-subtitle-fetch-notification-method.ts`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.178 / code 20278) — PASS.
+  - `npx tsx scripts/verify-developer-menu-modes.ts` (unit + live Chromium E2E) — PASS.
+  - `npx tsx scripts/verify-subtitle-fetch-notification-method.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
