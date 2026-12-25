@@ -7,6 +7,7 @@ import {
   shouldHighlightSentenceForTTS,
   isLanguageEligibleForTtsWithRole,
   shouldHighlightSentenceForTtsWithRole,
+  resolveEffectivePrimaryTtsLang,
 } from "@/lib/playback-preferences";
 import { HighlightedSubtitle, type SpeechProgress } from "@/components/HighlightedSubtitle";
 import { getLanguageColorPalette } from "@/utils/languageColors";
@@ -119,12 +120,20 @@ export const SubtitleRow = memo(function SubtitleRow({
         const columnText = subtitleTextForColumn(r, l.code);
         const isSpoken = Boolean(spokenLangs?.includes(l.code));
         const ratio = getLanguageTtsRatio(ttsRatios, l.code);
-        const primaryRatio = primaryTtsLang ? getLanguageTtsRatio(ttsRatios, primaryTtsLang) : 1;
+        const effectivePrimaryLang = resolveEffectivePrimaryTtsLang({
+          primaryLang: primaryTtsLang,
+          spoken: spokenLangs,
+          baseLanguage,
+          blacklist,
+        });
+        const primaryRatio = effectivePrimaryLang
+          ? getLanguageTtsRatio(ttsRatios, effectivePrimaryLang)
+          : 1;
         const isEligible = isLanguageEligibleForTtsWithRole({
           rowIdx: actualIndex,
           langCode: l.code,
           ratio,
-          primaryLang: primaryTtsLang,
+          primaryLang: effectivePrimaryLang,
           primaryRatio,
           blacklist,
         });
@@ -132,12 +141,12 @@ export const SubtitleRow = memo(function SubtitleRow({
           rowIdx: actualIndex,
           langCode: l.code,
           ratio,
-          primaryLang: primaryTtsLang,
+          primaryLang: effectivePrimaryLang,
           primaryRatio,
           isSpoken,
           blacklist,
         });
-        const isPrimary = primaryTtsLang ? l.code === primaryTtsLang : false;
+        const isPrimary = effectivePrimaryLang ? l.code === effectivePrimaryLang : false;
         const palette = getLanguageColorPalette(l.code);
         const isUncalculated = !columnText || columnText.trim().length === 0;
         const uncalculatedCellPattern =

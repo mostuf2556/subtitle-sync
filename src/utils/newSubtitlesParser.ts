@@ -213,7 +213,9 @@ export function isCompleteSentence(text: string): boolean {
 export function splitCuesIntoSentences(
   cues: Cue[],
   config: SimpleParserConfig = DEFAULT_SIMPLE_PARSER_CONFIG,
+  options?: { preserveTrailingComma?: boolean },
 ): SplitSegment[] {
+  const preserveComma = Boolean(config.skipIncompleteSentences || options?.preserveTrailingComma);
   if (!cues || cues.length === 0) return [];
   if (!config.enabled) {
     return cues.map((c) => ({ start: c.start, end: c.end, text: c.text.trim() }));
@@ -259,9 +261,9 @@ export function splitCuesIntoSentences(
       }
 
       let partText = cueText.slice(lastMatchEnd, delimiterEnd).trim();
-      if (config.shortCompleteSentences && !config.skipIncompleteSentences) {
+      if (config.shortCompleteSentences && !preserveComma) {
         partText = partText.replace(/^[,\s;:]+|[,\s;:]+$/g, "").trim();
-      } else if (config.shortCompleteSentences && config.skipIncompleteSentences) {
+      } else if (config.shortCompleteSentences && preserveComma) {
         partText = partText.replace(/^[,\s;:]+|[;\s:]+$/g, "").trim();
       }
       const charStartFraction = Math.min(1, Math.max(0, lastMatchEnd / cueText.length));
@@ -278,9 +280,9 @@ export function splitCuesIntoSentences(
     }
 
     let leftover = cueText.slice(lastMatchEnd).trim();
-    if (config.shortCompleteSentences && !config.skipIncompleteSentences) {
+    if (config.shortCompleteSentences && !preserveComma) {
       leftover = leftover.replace(/^[,\s;:]+|[,\s;:]+$/g, "").trim();
-    } else if (config.shortCompleteSentences && config.skipIncompleteSentences) {
+    } else if (config.shortCompleteSentences && preserveComma) {
       leftover = leftover.replace(/^[,\s;:]+|[;\s:]+$/g, "").trim();
     }
     if (leftover && /[^\s\p{P}]/u.test(leftover)) {
@@ -409,6 +411,7 @@ export function simpleAlign(
   tracks: Record<string, Json3>,
   baseLanguage: string,
   config: SimpleParserConfig = DEFAULT_SIMPLE_PARSER_CONFIG,
+  options?: { preserveTrailingComma?: boolean },
 ): Row[] {
   if (!tracks || Object.keys(tracks).length === 0) return [];
 
@@ -434,7 +437,7 @@ export function simpleAlign(
   if (baseCues.length === 0) return [];
 
   // Split base cues into sentences using simple parser
-  let segments = splitCuesIntoSentences(baseCues, config);
+  let segments = splitCuesIntoSentences(baseCues, config, options);
   if (!segments || segments.length === 0) {
     const hasWordFilter =
       config.enabled &&
@@ -461,11 +464,19 @@ export function simpleAlign(
   for (const [code, cues] of Object.entries(parsedTracks)) {
     if (code === effectiveBaseLang || code === baseLanguage) continue;
     if (config.enabled && config.splitIntraCue && cues.length > 0) {
-      const splitTarget = splitCuesIntoSentences(cues, {
-        ...config,
-        maxWordsPerSentence: 0,
-        skipIncompleteSentences: false,
-      });
+      const splitTarget = splitCuesIntoSentences(
+        cues,
+        {
+          ...config,
+          maxWordsPerSentence: 0,
+          skipIncompleteSentences: false,
+        },
+        {
+          preserveTrailingComma: Boolean(
+            config.skipIncompleteSentences || options?.preserveTrailingComma,
+          ),
+        },
+      );
       alignedTargetTracks[code] = splitTarget.length > 0 ? splitTarget : cues;
     } else {
       alignedTargetTracks[code] = cues;
@@ -529,18 +540,22 @@ export function isSubtitleRowMatchingCriteria(
   const baseText = defaultLang
     ? subtitleTextForColumn(row, defaultLang) || ""
     : Object.values(row.texts || {}).find((t) => Boolean(t && t.trim())) || "";
+  const hasBaseText = baseText.trim().length > 0;
+  const baseWordCount = hasBaseText ? countWords(baseText) : 0;
 
-  if (
-    effectiveDefaultLimit > 0 &&
-    baseText.trim().length > 0 &&
-    countWords(baseText) > effectiveDefaultLimit
-  ) {
+  if (effectiveDefaultLimit > 0 && hasBaseText && baseWordCount > effectiveDefaultLimit) {
     return false;
   }
 
   if (languageMaxWords) {
     for (const [langCode, limit] of Object.entries(languageMaxWords)) {
       if (typeof limit !== "number" || limit <= 0) continue;
+      if (hasBaseText) {
+        if (baseWordCount > limit) {
+          return false;
+        }
+        continue;
+      }
       const text = subtitleTextForColumn(row, langCode);
       if (text && text.trim().length > 0 && countWords(text) > limit) {
         return false;
@@ -643,7 +658,7 @@ export function getEligibleLanguageRecords(
     const evaluatedText = languageText || defaultLanguageText;
     if (!evaluatedText) return;
 
-    const wordCount = countWords(evaluatedText);
+    const wordCount = countWords(defaultLanguageText || languageText);
     const withinWords = maxWords <= 0 || wordCount <= maxWords;
     const punctOk = !skipIncomplete || isCompleteSentence(evaluatedText);
     if (withinWords && punctOk) {

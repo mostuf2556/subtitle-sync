@@ -105,13 +105,13 @@ function runVerifyCriteriaStatistics() {
     { he: 3 },
     { es: true },
   );
-  // Row 0: en 2w, he 2w (<=3), es ends '.' => VALID
-  // Row 1: en 9w, he 1w (<=3), es ends '.' => VALID
-  // Row 2: he 8w (>3) & es incomplete => INVALID
-  // Row 3: en 2w, he 2w (<=3), es ends '?' => VALID
+  // Row 0: en 2w (<=3), es ends '.' => VALID
+  // Row 1: en 9w (>3 for he limit) => INVALID (word count calculated from source lang)
+  // Row 2: es incomplete => INVALID
+  // Row 3: en 2w (<=3), es ends '?' => VALID
   assert(
-    overall.eligible === 3 && overall.total === 4 && overall.percentage === 75,
-    `Expected overall 3/4 (75%), got ${JSON.stringify(overall)}`,
+    overall.eligible === 2 && overall.total === 4 && overall.percentage === 50,
+    `Expected overall 2/4 (50%), got ${JSON.stringify(overall)}`,
   );
 
   const filtered = filterSubtitleRowsByCriteria(sampleRows, "en", 10, false, { he: 3 }, { es: true });

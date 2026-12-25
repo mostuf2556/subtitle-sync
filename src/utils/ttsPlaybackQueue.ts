@@ -2,11 +2,17 @@ import type { Row } from "@/types";
 import {
   getLanguageTtsRatio,
   isLanguageEligibleForTtsWithRole,
-  computePrimaryTtsLang,
+  isTtsSpeakableLanguage,
+  resolveEffectivePrimaryTtsLang,
   getEffectiveLanguageMaxWords,
   getEffectiveLanguageSkipIncomplete,
 } from "@/lib/playback-preferences";
-import { isCompleteSentence, isSentenceWithinWordLimit } from "@/utils/newSubtitlesParser";
+import { subtitleTextForColumn } from "@/lib/subtitles";
+import {
+  countWords,
+  isCompleteSentence,
+  isSentenceWithinWordLimit,
+} from "@/utils/newSubtitlesParser";
 import type { TtsPlayHistoryEntry } from "@/utils/ttsPlayHistory";
 
 export type TtsQueueItemStatus = "played" | "playing" | "upcoming";
@@ -99,8 +105,17 @@ export function buildTtsPlaybackQueue(params: BuildTtsPlaybackQueueParams): TtsP
   } = params;
 
   const uniqueSpoken = Array.from(new Set(spokenLanguages.filter(Boolean)));
-  const resolvedPrimary =
-    params.primaryTtsLang || computePrimaryTtsLang(uniqueSpoken, ttsRatios) || "";
+  const blacklistArr = Array.isArray(ttsBlacklist)
+    ? ttsBlacklist
+    : ttsBlacklist
+      ? Object.keys(ttsBlacklist).filter((k) => ttsBlacklist[k])
+      : undefined;
+  const resolvedPrimary = resolveEffectivePrimaryTtsLang({
+    primaryLang: params.primaryTtsLang,
+    spoken: uniqueSpoken,
+    baseLanguage,
+    blacklist: blacklistArr,
+  });
   const primaryRatio = resolvedPrimary ? getLanguageTtsRatio(ttsRatios, resolvedPrimary) : 1;
 
   // Map video-scoped history records by rowIndex + normalized lang
@@ -122,13 +137,19 @@ export function buildTtsPlaybackQueue(params: BuildTtsPlaybackQueueParams): TtsP
 
   for (let rowIdx = 0; rowIdx < rows.length; rowIdx += 1) {
     const row = rows[rowIdx];
-    const baseText = (row.texts?.[baseLanguage] ?? Object.values(row.texts || {})[0] ?? "").trim();
+    const baseText = (
+      subtitleTextForColumn(row, baseLanguage) ||
+      Object.values(row.texts || {})[0] ||
+      ""
+    ).trim();
+    const sourceWordCount = baseText ? countWords(baseText) : 0;
 
     for (const langCode of uniqueSpoken) {
       if (isBlacklistedLang(langCode, ttsBlacklist)) continue;
+      if (!isTtsSpeakableLanguage(langCode, baseLanguage, blacklistArr)) continue;
 
-      const textToSpeak = (row.texts?.[langCode] || "").trim();
-      const sourceTextForCheck = baseText || textToSpeak;
+      const textToSpeak = (subtitleTextForColumn(row, langCode) || "").trim();
+      const sourceTextForCheck = textToSpeak || baseText;
       if (!sourceTextForCheck) continue;
 
       const effMaxWords = getEffectiveLanguageMaxWords(
@@ -136,8 +157,13 @@ export function buildTtsPlaybackQueue(params: BuildTtsPlaybackQueueParams): TtsP
         languageMaxWords,
         maxWordsPerSentence,
       );
-      if (effMaxWords > 0 && !isSentenceWithinWordLimit(sourceTextForCheck, effMaxWords)) {
-        continue;
+      if (effMaxWords > 0) {
+        const withinWords = baseText
+          ? sourceWordCount <= effMaxWords
+          : isSentenceWithinWordLimit(sourceTextForCheck, effMaxWords);
+        if (!withinWords) {
+          continue;
+        }
       }
 
       const effSkipIncomplete = getEffectiveLanguageSkipIncomplete(
@@ -149,11 +175,6 @@ export function buildTtsPlaybackQueue(params: BuildTtsPlaybackQueueParams): TtsP
         continue;
       }
 
-      const blacklistArr = Array.isArray(ttsBlacklist)
-        ? ttsBlacklist
-        : ttsBlacklist
-          ? Object.keys(ttsBlacklist).filter((k) => ttsBlacklist[k])
-          : undefined;
       const ratio = getLanguageTtsRatio(ttsRatios, langCode);
       const isEligible = isLanguageEligibleForTtsWithRole({
         rowIdx,

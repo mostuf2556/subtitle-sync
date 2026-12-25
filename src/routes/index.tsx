@@ -76,6 +76,12 @@ import {
 } from "lucide-react";
 import { getPlaybackSectionId } from "@/lib/playback-section-identity";
 import {
+  hasSpokenLanguageEntry,
+  isSectionExhaustedAtRevision,
+  reconcileSpokenForBaseLanguage,
+  toggleSpokenLanguageList,
+} from "@/lib/tts-spoken-sync";
+import {
   detectManualProgressBarSeek,
   findRowIndexAtTimeMs,
   getEffectivePlayerTimeSec,
@@ -106,6 +112,7 @@ import {
   type Json3,
   type Row,
   type Strategy,
+  subtitleTextForColumn,
 } from "@/lib/subtitles";
 import {
   buildLangReplacedCaptionUrl,
@@ -354,6 +361,7 @@ import { SurfaceModeToggle } from "@/components/user-mode/SurfaceModeToggle";
 import { UserModeView } from "@/components/user-mode/UserModeView";
 import {
   simpleAlign,
+  countWords,
   isSentenceWithinWordLimit,
   isCompleteSentence,
   type SimpleParserConfig,
@@ -361,6 +369,7 @@ import {
 } from "@/utils/newSubtitlesParser";
 import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceModeSettingsPanel";
 import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
+import { WordOrSentenceLangSelect } from "@/components/shared/WordOrSentenceLangSelect";
 import { PerformanceLevelGraphWidget } from "@/components/PerformanceLevelGraphWidget";
 import { applySavedVisualPerfFlags } from "@/utils/performanceTelemetry";
 import { OpenRouterSettingsPanel } from "@/components/OpenRouterSettingsPanel";
@@ -405,7 +414,7 @@ import {
   getPrimaryTtsLang,
   setPrimaryTtsLang,
   setTtsLanguageOrderPreference,
-  computePrimaryTtsLang,
+  resolveEffectivePrimaryTtsLang,
   isLanguageEligibleForTtsWithRole,
   shouldHighlightSentenceForTtsWithRole,
   setSubtitleRequestMode as saveSubtitleRequestMode,
@@ -570,6 +579,13 @@ import {
   resolveInitialSurfaceMode,
   saveSurfaceMode,
 } from "@/utils/surfaceMode";
+import {
+  type DeveloperMenuMode,
+  resolveInitialDeveloperMenuMode,
+  saveDeveloperMenuMode,
+} from "@/utils/developerMenuMode";
+import { DeveloperMenuModeToggle } from "@/components/developer/DeveloperMenuModeToggle";
+import { FilteredUnfoldButton } from "@/components/developer/UnfoldFilteredOptions";
 import {
   STORAGE_KEYS,
   APP_VERSION,
@@ -1918,6 +1934,14 @@ function Index() {
   const [appSurfaceMode, setAppSurfaceMode] = useState<AppSurfaceMode>(() =>
     resolveInitialSurfaceMode(typeof window !== "undefined" ? window.location.search : ""),
   );
+  const [developerMenuMode, setDeveloperMenuMode] = useState<DeveloperMenuMode>(() =>
+    resolveInitialDeveloperMenuMode(typeof window !== "undefined" ? window.location.search : ""),
+  );
+  const isFilteredDevMenus = developerMenuMode === "filtered";
+  const [devFilteredHeaderExpanded, setDevFilteredHeaderExpanded] = useState(false);
+  const [devFilteredStagesExpanded, setDevFilteredStagesExpanded] = useState(false);
+  const [devFilteredSettingsExpanded, setDevFilteredSettingsExpanded] = useState(false);
+  const [devFilteredGoalsExpanded, setDevFilteredGoalsExpanded] = useState(false);
   const [debugMode, setDebugModeState] = useState<boolean>(() => {
     return isDeveloperModeEnabled(typeof window !== "undefined" ? window.location.search : "");
   });
@@ -1999,6 +2023,17 @@ function Index() {
   const handleSurfaceModeChange = useCallback((nextMode: AppSurfaceMode) => {
     setAppSurfaceMode(nextMode);
     saveSurfaceMode(nextMode);
+  }, []);
+
+  const handleDeveloperMenuModeChange = useCallback((nextMode: DeveloperMenuMode) => {
+    setDeveloperMenuMode(nextMode);
+    saveDeveloperMenuMode(nextMode);
+    if (nextMode === "filtered") {
+      setDevFilteredHeaderExpanded(false);
+      setDevFilteredStagesExpanded(false);
+      setDevFilteredSettingsExpanded(false);
+      setDevFilteredGoalsExpanded(false);
+    }
   }, []);
 
   const [videoId, setVideoId] = useState<string>(() => {
@@ -2542,7 +2577,6 @@ function Index() {
     const unsubscribe = subscribeDefaultLanguage((newLang) => {
       if (newLang) {
         setExplicitBaseLanguage(newLang);
-        setPrimaryTtsLangState(newLang);
       }
     });
     return unsubscribe;
@@ -2693,7 +2727,6 @@ function Index() {
     setManualBaseOverrideVideoId("");
     lastAutoKingSyncRef.current = `${videoId}|${kingOfCommaLang}`;
     setBaseLanguage(generatedMotherTongue);
-    setPrimaryTtsLangState(generatedMotherTongue);
     setMotherTongueLanguage(generatedMotherTongue, true);
     setBaseLanguagePreference(generatedMotherTongue);
     if (videoId) {
@@ -2715,7 +2748,6 @@ function Index() {
         setManualBaseOverrideVideoId(videoId);
       }
       setBaseLanguage(langCode);
-      setPrimaryTtsLangState(langCode);
       setDefaultLanguage(langCode);
       setMotherTongueLanguage(langCode, false);
       setBaseLanguagePreference(langCode);
@@ -2762,7 +2794,6 @@ function Index() {
     }
     lastAutoKingSyncRef.current = syncKey;
     setExplicitBaseLanguage(generatedMotherTongue);
-    setPrimaryTtsLangState(generatedMotherTongue);
     setMotherTongueLanguage(generatedMotherTongue, true);
     setBaseLanguagePreference(generatedMotherTongue);
     if (videoId) {
@@ -2842,11 +2873,34 @@ function Index() {
     videoId,
   ]);
 
+  const autoRemovedSpokenByBaseRef = useRef<Set<string>>(new Set());
+  const favoriteLanguagesRef = useRef<string[]>(favoriteLanguages);
+  favoriteLanguagesRef.current = favoriteLanguages;
+
+  const handleToggleSpokenLanguage = useCallback((langCode: string) => {
+    const targetIdentity = subtitleLanguageIdentity(langCode);
+    for (const code of Array.from(autoRemovedSpokenByBaseRef.current)) {
+      if (subtitleLanguageIdentity(code) === targetIdentity) {
+        autoRemovedSpokenByBaseRef.current.delete(code);
+      }
+    }
+    setSpoken((prev) => toggleSpokenLanguageList(prev, langCode));
+  }, []);
+
   useEffect(() => {
     if (!baseLanguage) return;
     setSpoken((prev) => {
-      const next = prev.filter((lang) => isTtsSpeakableLanguage(lang, baseLanguage));
-      return next.length === prev.length ? prev : next;
+      const { nextSpoken, changed, nextAutoRemoved } = reconcileSpokenForBaseLanguage({
+        prevSpoken: prev,
+        baseLanguage,
+        autoRemovedByBase: autoRemovedSpokenByBaseRef.current,
+        eligibleRestoreCodes: [
+          ...(targetLanguagesRef.current || []),
+          ...favoriteLanguagesRef.current,
+        ],
+      });
+      autoRemovedSpokenByBaseRef.current = nextAutoRemoved;
+      return changed ? nextSpoken : prev;
     });
   }, [baseLanguage]);
 
@@ -3704,6 +3758,13 @@ function Index() {
 
       const currentUrl = observedUrlRef.current;
       removedLangs.forEach((prevLang) => {
+        const prevIdentity = subtitleLanguageIdentity(prevLang);
+        processedDefaultFavsRef.current?.delete(prevLang);
+        for (const code of Array.from(autoRemovedSpokenByBaseRef.current)) {
+          if (subtitleLanguageIdentity(code) === prevIdentity) {
+            autoRemovedSpokenByBaseRef.current.delete(code);
+          }
+        }
         subtitleRequestQueue.removeLanguage(prevLang);
         if (currentUrl) {
           attemptedRef.current.delete(`${currentUrl}|${prevLang}`);
@@ -6842,13 +6903,16 @@ function Index() {
     const processedSet =
       processedDefaultFavsRef.current ??
       (processedDefaultFavsRef.current = new Set([...favoriteLanguages, ...targetLanguages]));
+    const allFavs = Array.from(new Set([...favoriteLanguages, ...targetLanguages]));
+    const newFavsToDefault = allFavs.filter((lang) => !processedSet.has(lang));
+    if (newFavsToDefault.length > 0) {
+      newFavsToDefault.forEach((l) => processedSet.add(l));
+    }
+
     setShown((prevShown) => {
       const missingInShown = targetLanguages.filter((l) => !prevShown.includes(l));
-      const allFavs = Array.from(new Set([...favoriteLanguages, ...targetLanguages]));
-      const newFavsToDefault = allFavs.filter((lang) => !processedSet.has(lang));
       const toAdd = Array.from(new Set([...missingInShown, ...newFavsToDefault]));
       if (toAdd.length === 0) return prevShown;
-      newFavsToDefault.forEach((l) => processedSet.add(l));
       const next = Array.from(new Set([...prevShown, ...toAdd]));
       if (prevShown.length === next.length && prevShown.every((c, i) => c === next[i])) {
         return prevShown;
@@ -6856,10 +6920,7 @@ function Index() {
       return next;
     });
 
-    const allFavs = Array.from(new Set([...favoriteLanguages, ...targetLanguages]));
-    const newFavsToDefault = allFavs.filter((lang) => !processedSet.has(lang));
     if (newFavsToDefault.length > 0) {
-      newFavsToDefault.forEach((l) => processedSet.add(l));
       setSpoken((prevSpoken) => {
         const next = Array.from(new Set([...prevSpoken, ...newFavsToDefault]));
         if (prevSpoken.length === next.length && prevSpoken.every((c, i) => c === next[i])) {
@@ -7213,9 +7274,18 @@ function Index() {
     };
   }, [isAndroid, videoId]);
 
+  const hasPerLangSkipIncomplete = useMemo(
+    () => Object.values(languageSkipIncomplete).some((v) => v === true),
+    [languageSkipIncomplete],
+  );
   const rawRows = useMemo<Row[]>(
-    () => (tracks && baseLanguage ? simpleAlign(tracks, baseLanguage, simpleParserConfig) : []),
-    [tracks, baseLanguage, simpleParserConfig],
+    () =>
+      tracks && baseLanguage
+        ? simpleAlign(tracks, baseLanguage, simpleParserConfig, {
+            preserveTrailingComma: hasPerLangSkipIncomplete,
+          })
+        : [],
+    [tracks, baseLanguage, simpleParserConfig, hasPerLangSkipIncomplete],
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -7315,7 +7385,12 @@ function Index() {
             return false;
           }
           const ratio = getLanguageTtsRatio(ttsRatios, targetLang);
-          const pLang = primaryTtsLang || computePrimaryTtsLang(spoken, ttsRatios);
+          const pLang = resolveEffectivePrimaryTtsLang({
+            primaryLang: primaryTtsLang,
+            spoken,
+            baseLanguage,
+            blacklist: ttsBlacklist,
+          });
           const pRatio = pLang ? getLanguageTtsRatio(ttsRatios, pLang) : 1;
           return isLanguageEligibleForTtsWithRole({
             rowIdx: idx,
@@ -7323,6 +7398,7 @@ function Index() {
             ratio,
             primaryLang: pLang,
             primaryRatio: pRatio,
+            blacklist: ttsBlacklist,
           });
         },
         onSentenceTranslated: (idx, trans) => {
@@ -7359,6 +7435,7 @@ function Index() {
     onDemandAheadCount,
     ttsRatios,
     primaryTtsLang,
+    ttsBlacklist,
     simpleParserConfig.maxWordsPerSentence,
     simpleParserConfig.skipIncompleteSentences,
   ]);
@@ -8185,6 +8262,10 @@ function Index() {
   const pendingSeekTargetRef = useRef<PendingSeekTarget | null>(null);
   const lastTickWallTimeRef = useRef(0);
   const playedTtsRecords = useRef<Set<string>>(new Set());
+  const playedTtsRecordsRevision = useRef<Map<string, number>>(new Map());
+  const ttsEligibilityRevisionRef = useRef(0);
+  const seenOnDemandKeysRef = useRef<Set<string>>(new Set());
+  const hasMountedEligibilityRevRef = useRef(false);
   const playedTtsLanguageRecords = useRef<Map<string, Set<string>>>(new Map());
   const handledTtsFirstSections = useRef<Set<string>>(new Set());
   const handledVideoFirstSections = useRef<Set<string>>(new Set());
@@ -8239,14 +8320,17 @@ function Index() {
   const resetTtsPlaybackProgress = useCallback((sectionId?: string) => {
     if (sectionId) {
       playedTtsRecords.current.delete(sectionId);
+      playedTtsRecordsRevision.current.delete(sectionId);
       playedTtsLanguageRecords.current.delete(sectionId);
       handledTtsFirstSections.current.delete(sectionId);
       handledVideoFirstSections.current.delete(sectionId);
     } else {
       playedTtsRecords.current.clear();
+      playedTtsRecordsRevision.current.clear();
       playedTtsLanguageRecords.current.clear();
       handledTtsFirstSections.current.clear();
       handledVideoFirstSections.current.clear();
+      seenOnDemandKeysRef.current.clear();
     }
     setPlayedRecordsCount(playedTtsRecords.current.size);
   }, []);
@@ -8254,6 +8338,50 @@ function Index() {
   useEffect(() => {
     resetTtsPlaybackProgress();
   }, [videoId, resetTtsPlaybackProgress]);
+
+  useEffect(() => {
+    if (!hasMountedEligibilityRevRef.current) {
+      hasMountedEligibilityRevRef.current = true;
+      return;
+    }
+    ttsEligibilityRevisionRef.current += 1;
+    handledTtsFirstSections.current.clear();
+    handledVideoFirstSections.current.clear();
+  }, [
+    spoken,
+    targetLanguages,
+    ttsRatios,
+    ttsBlacklist,
+    languageMaxWords,
+    languageSkipIncomplete,
+    tracks,
+  ]);
+
+  useEffect(() => {
+    const currentRows = st.current.rows;
+    if (!currentRows || currentRows.length === 0) return;
+    let releasedAny = false;
+    for (const [lang, rowMap] of Object.entries(onDemandTranslations || {})) {
+      if (!rowMap) continue;
+      for (const [rowIdxStr, translatedText] of Object.entries(rowMap)) {
+        if (!translatedText || !translatedText.trim()) continue;
+        const key = `${lang}:${rowIdxStr}`;
+        if (seenOnDemandKeysRef.current.has(key)) continue;
+        seenOnDemandKeysRef.current.add(key);
+        const row = currentRows[Number(rowIdxStr)];
+        if (!row) continue;
+        const sid = getPlaybackSectionId(row);
+        if (!sid) continue;
+        handledTtsFirstSections.current.delete(sid);
+        handledVideoFirstSections.current.delete(sid);
+        playedTtsRecordsRevision.current.delete(sid);
+        releasedAny = true;
+      }
+    }
+    if (releasedAny) {
+      ttsEligibilityRevisionRef.current += 1;
+    }
+  }, [onDemandTranslations]);
 
   const handleSwitchToViewerAtTime = useCallback(
     (timeSec: number) => {
@@ -8710,11 +8838,28 @@ function Index() {
         baseLanguage: currentBaseLanguage,
         ttsBlacklist: currentTtsBlacklist,
       } = st.current;
-      const effectivePrimary = currentPrimaryTtsLang || spoken[0] || "";
-      const primaryRatio = getLanguageTtsRatio(currentTtsRatios, effectivePrimary);
+      const effectivePrimary = resolveEffectivePrimaryTtsLang({
+        primaryLang: currentPrimaryTtsLang,
+        spoken,
+        baseLanguage: currentBaseLanguage,
+        blacklist: currentTtsBlacklist,
+      });
+      const primaryRatio = effectivePrimary
+        ? getLanguageTtsRatio(currentTtsRatios, effectivePrimary)
+        : 1;
       const targetRow = rowIdx >= 0 ? rows[rowIdx] : undefined;
-      if (!targetRow || playedTtsRecords.current.has(getPlaybackSectionId(targetRow))) return [];
-      const baseText = st.current.rows[rowIdx]?.texts[st.current.baseLanguage] ?? "";
+      if (
+        !targetRow ||
+        isSectionExhaustedAtRevision(
+          getPlaybackSectionId(targetRow),
+          playedTtsRecords.current,
+          playedTtsRecordsRevision.current,
+          ttsEligibilityRevisionRef.current,
+        )
+      ) {
+        return [];
+      }
+      const baseText = (subtitleTextForColumn(targetRow, currentBaseLanguage) || "").trim();
       const subtitlesSourceLang = currentBaseLanguage || "en";
       const effectiveWordBaseLang = resolveEffectiveWordTranslationLanguage(
         subtitlesSourceLang,
@@ -8736,24 +8881,36 @@ function Index() {
         currentBaseLanguage,
         currentTtsBlacklist,
       );
+      const sourceWordCount = baseText ? countWords(baseText) : 0;
       let eligibleLanguages = orderedLangs.filter((l) => {
+        const langText = (subtitleTextForColumn(targetRow, l.code) || "").trim();
+        const evaluatedText = langText || baseText;
         const langMaxWords = getEffectiveLanguageMaxWords(
           l.code,
           languageMaxWordsRef.current,
           maxTtsWordsRef.current,
         );
-        if (!isSentenceWithinWordLimit(baseText, langMaxWords)) return false;
+        if (langMaxWords > 0) {
+          const withinWords = baseText
+            ? sourceWordCount <= langMaxWords
+            : isSentenceWithinWordLimit(evaluatedText, langMaxWords);
+          if (!withinWords) return false;
+        }
         const langSkipIncomplete = getEffectiveLanguageSkipIncomplete(
           l.code,
           languageSkipIncompleteRef.current,
           skipIncompleteRef.current,
         );
-        if (langSkipIncomplete && !isCompleteSentence(baseText)) return false;
+        if (langSkipIncomplete && !isCompleteSentence(evaluatedText)) return false;
         if (
           !isRowLanguageSpeakableForTts({
-            targetSentence: targetRow.texts?.[l.code],
-            baseSentence: targetRow.texts?.[effectiveWordBaseLang],
-            fallbackBaseSentence: targetRow.texts?.[subtitlesSourceLang],
+            targetSentence: langText || targetRow.texts?.[l.code],
+            baseSentence:
+              subtitleTextForColumn(targetRow, effectiveWordBaseLang) ||
+              targetRow.texts?.[effectiveWordBaseLang],
+            fallbackBaseSentence:
+              subtitleTextForColumn(targetRow, subtitlesSourceLang) ||
+              targetRow.texts?.[subtitlesSourceLang],
             isZeroKnowledge: getZeroKnowledgeInLang(l.code),
             isAudioTrackMode,
             canFallbackToTts3,
@@ -8823,7 +8980,7 @@ function Index() {
       const sectionId = getPlaybackSectionId(rows[rowIdx]!);
       const alreadySpoken = playedTtsLanguageRecords.current.get(sectionId) ?? new Set<string>();
       const pendingLanguages = eligibleLanguages.filter(
-        (language) => !alreadySpoken.has(language.code),
+        (language) => !hasSpokenLanguageEntry(alreadySpoken, language.code),
       );
       if (!requestedOrder) return pendingLanguages;
       const orderGroups = partitionTtsLanguagesByOrder(
@@ -8845,7 +9002,7 @@ function Index() {
       const isAnonymous = typeof window !== "undefined" ? getAlternativeTtsAnonymousMode() : false;
       for (const l of candidateLangs) {
         if (getZeroKnowledgeInLang(l.code)) continue;
-        const text = rows[targetRowIdx]?.texts?.[l.code]?.trim();
+        const text = (subtitleTextForColumn(rows[targetRowIdx]!, l.code) || "").trim();
         if (!text) continue;
         void prefetchAlternativeTtsAudio(text, l.tts, {
           provider: provider || "auto",
@@ -8875,7 +9032,7 @@ function Index() {
         for (const l of candidateLangs) {
           if (items.length >= maxSentences) break;
           if (getZeroKnowledgeInLang(l.code)) continue;
-          const text = rows[r]?.texts?.[l.code]?.trim();
+          const text = (subtitleTextForColumn(rows[r]!, l.code) || "").trim();
           if (!text) continue;
           items.push({
             text,
@@ -8911,11 +9068,28 @@ function Index() {
         wordTranslationLanguage: currentWordTranslationLanguage,
         ttsBlacklist: currentTtsBlacklist,
       } = st.current;
-      const effectivePrimary = currentPrimaryTtsLang || spoken[0] || "";
-      const primaryRatio = getLanguageTtsRatio(currentTtsRatios, effectivePrimary);
+      const effectivePrimary = resolveEffectivePrimaryTtsLang({
+        primaryLang: currentPrimaryTtsLang,
+        spoken,
+        baseLanguage: currentBaseLanguage,
+        blacklist: currentTtsBlacklist,
+      });
+      const primaryRatio = effectivePrimary
+        ? getLanguageTtsRatio(currentTtsRatios, effectivePrimary)
+        : 1;
       const p = player.current || multiVideoPlayerRegistry.get("primary");
       const targetRow = rowIdx >= 0 ? rows[rowIdx] : undefined;
-      if (!targetRow || playedTtsRecords.current.has(getPlaybackSectionId(targetRow))) return;
+      if (
+        !targetRow ||
+        isSectionExhaustedAtRevision(
+          getPlaybackSectionId(targetRow),
+          playedTtsRecords.current,
+          playedTtsRecordsRevision.current,
+          ttsEligibilityRevisionRef.current,
+        )
+      ) {
+        return;
+      }
       const langs = preparedPlan
         ? preparedPlan.playableLangs
         : getEligibleLangs(rowIdx, requestedOrder);
@@ -8958,6 +9132,7 @@ function Index() {
             ratio,
             primaryLang: effectivePrimary,
             primaryRatio,
+            blacklist: currentTtsBlacklist,
           });
           if (!isEligible) {
             logStateMachineAction("TTS_RATIO_SKIPPED", {
@@ -8990,7 +9165,7 @@ function Index() {
                 },
               });
             } else {
-              const rawText = rows[rowIdx]?.texts[l.code] ?? "";
+              const rawText = subtitleTextForColumn(rows[rowIdx]!, l.code) || "";
               const isZeroKnowledge = getZeroKnowledgeInLang(l.code);
               if (isZeroKnowledge) {
                 const preResolved = preparedPlan?.wordEntriesByLang.get(l.code);
@@ -9003,10 +9178,12 @@ function Index() {
                     currentWordTranslationLanguage,
                   );
                 const baseSentenceText =
-                  preResolved?.baseSentenceText ?? rows[rowIdx]?.texts?.[effectiveBaseLang] ?? "";
+                  preResolved?.baseSentenceText ??
+                  subtitleTextForColumn(rows[rowIdx]!, effectiveBaseLang) ??
+                  "";
                 const fallbackSourceSentenceText =
                   preResolved?.fallbackSourceSentenceText ??
-                  rows[rowIdx]?.texts?.[subtitlesSourceLang] ??
+                  subtitleTextForColumn(rows[rowIdx]!, subtitlesSourceLang) ??
                   "";
                 let resolvedPair = preResolved?.resolvedPair;
                 let utterances = preResolved?.utterances;
@@ -9110,7 +9287,9 @@ function Index() {
                     baseVol,
                     {
                       progressLang: sourceUtterance.lang,
-                      sentenceText: rows[rowIdx]?.texts?.[sourceUtterance.lang] ?? baseSentenceText,
+                      sentenceText:
+                        subtitleTextForColumn(rows[rowIdx]!, sourceUtterance.lang) ||
+                        baseSentenceText,
                     },
                   );
                   const wordSpeed = Math.max(0.25, baseRate || 1.0);
@@ -9177,7 +9356,7 @@ function Index() {
                   videoTitle: historyContextRef.current.videoTitle,
                   videoTimeSec: p?.getCurrentTime?.() ?? (rows[rowIdx]?.start ?? 0) / 1000,
                   rowIndex: rowIdx,
-                  sentence: rows[rowIdx]?.texts?.[currentBaseLanguage] || rawText,
+                  sentence: subtitleTextForColumn(rows[rowIdx]!, currentBaseLanguage) || rawText,
                   playedText: rawText,
                   spokenLang: l.code,
                   baseLang: currentBaseLanguage,
@@ -9221,6 +9400,7 @@ function Index() {
         }
         if (playbackSeekEpochRef.current === runEpoch && getEligibleLangs(rowIdx).length === 0) {
           playedTtsRecords.current.add(sectionId);
+          playedTtsRecordsRevision.current.set(sectionId, ttsEligibilityRevisionRef.current);
           setPlayedRecordsCount(playedTtsRecords.current.size);
         }
       } catch (error) {
@@ -9405,6 +9585,16 @@ function Index() {
         st.current.isSetupPaused ||
         userExplicitlyPausedRef.current
       ) {
+        if (
+          !busy.current ||
+          playbackSeekEpochRef.current !== runEpoch ||
+          !st.current.isTtsPlayEnabled ||
+          st.current.isSetupPaused ||
+          userExplicitlyPausedRef.current
+        ) {
+          handledTtsFirstSections.current.delete(sectionId);
+          handledVideoFirstSections.current.delete(sectionId);
+        }
         if (playbackSeekEpochRef.current === runEpoch) {
           busy.current = false;
           isPausedForTtsRef.current = false;
@@ -9660,7 +9850,12 @@ function Index() {
         if (
           activeRowObj &&
           sectionId &&
-          !playedTtsRecords.current.has(sectionId) &&
+          !isSectionExhaustedAtRevision(
+            sectionId,
+            playedTtsRecords.current,
+            playedTtsRecordsRevision.current,
+            ttsEligibilityRevisionRef.current,
+          ) &&
           !handledTtsFirstSections.current.has(sectionId)
         ) {
           const eligibleLangs = getEligibleLangs(idx, "tts-first");
@@ -9679,6 +9874,7 @@ function Index() {
               st.current.isSetupPaused ||
               userExplicitlyPausedRef.current
             ) {
+              handledTtsFirstSections.current.delete(sectionId);
               if (playbackSeekEpochRef.current === runEpoch) {
                 busy.current = false;
                 isPausedForTtsRef.current = false;
@@ -9687,6 +9883,9 @@ function Index() {
               return;
             }
             if (!preparedPlan?.hasPlayableOutput || !busy.current || !st.current.isTtsPlayEnabled) {
+              if (!busy.current || !st.current.isTtsPlayEnabled) {
+                handledTtsFirstSections.current.delete(sectionId);
+              }
               busy.current = false;
               isPausedForTtsRef.current = false;
               setPauseReason(null);
@@ -9761,7 +9960,12 @@ function Index() {
         if (
           candidateRow >= 0 &&
           candidateSectionId &&
-          !playedTtsRecords.current.has(candidateSectionId) &&
+          !isSectionExhaustedAtRevision(
+            candidateSectionId,
+            playedTtsRecords.current,
+            playedTtsRecordsRevision.current,
+            ttsEligibilityRevisionRef.current,
+          ) &&
           !handledVideoFirstSections.current.has(candidateSectionId)
         ) {
           const eligibleLangs = getEligibleLangs(candidateRow, "video-first");
@@ -9782,6 +9986,15 @@ function Index() {
               st.current.isSetupPaused ||
               userExplicitlyPausedRef.current
             ) {
+              if (
+                !busy.current ||
+                playbackSeekEpochRef.current !== runEpoch ||
+                !st.current.isTtsPlayEnabled ||
+                st.current.isSetupPaused ||
+                userExplicitlyPausedRef.current
+              ) {
+                handledVideoFirstSections.current.delete(candidateSectionId);
+              }
               if (playbackSeekEpochRef.current === runEpoch) {
                 busy.current = false;
                 isPausedForTtsRef.current = false;
@@ -11152,7 +11365,9 @@ function Index() {
               <div
                 id="top-tabs-nav"
                 data-testid="top-tabs-nav"
-                className="flex flex-wrap max-w-full items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm"
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden" : "flex"
+                } flex-wrap max-w-full items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-sm`}
                 role="tablist"
                 aria-label="App Navigation Tabs"
               >
@@ -11267,12 +11482,14 @@ function Index() {
             </div>
 
             {/* Colorful Accent Palette Selector layered over dominant background */}
-            <AccentPaletteSelector
-              accent={accentPalette}
-              onChange={setAccentPalette}
-              bgOpacity={accentBgOpacity}
-              onBgOpacityChange={setAccentBgOpacity}
-            />
+            <div className={isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden" : ""}>
+              <AccentPaletteSelector
+                accent={accentPalette}
+                onChange={setAccentPalette}
+                bgOpacity={accentBgOpacity}
+                onBgOpacityChange={setAccentBgOpacity}
+              />
+            </div>
 
             {/* Action Toolbar Cluster */}
             <div className="flex flex-wrap max-w-full items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-2xs">
@@ -11284,7 +11501,9 @@ function Index() {
                   size="sm"
                   variant="ghost"
                   onClick={() => setNetworkInspectorOpen(true)}
-                  className="h-7 px-2 sm:px-2.5 text-xs gap-1.5 text-foreground hover:bg-muted"
+                  className={`${
+                    isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                  }h-7 px-2 sm:px-2.5 text-xs gap-1.5 text-foreground hover:bg-muted`}
                   title="Inspect captured network requests"
                 >
                   <Activity className="h-3.5 w-3.5 text-blue-500" />
@@ -11300,7 +11519,9 @@ function Index() {
                   data-testid="open-state-machine-action-logs-button"
                   onClick={() => setActionLogsOpen(true)}
                   aria-label="Open state machine action logs"
-                  className="h-7 px-2 sm:px-2.5 text-xs gap-1.5 text-foreground hover:bg-muted"
+                  className={`${
+                    isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                  }h-7 px-2 sm:px-2.5 text-xs gap-1.5 text-foreground hover:bg-muted`}
                   title="Inspect timestamped playback actions and errors"
                 >
                   <History className="h-3.5 w-3.5 text-sky-500" />
@@ -11314,7 +11535,9 @@ function Index() {
                 size="sm"
                 variant={showQuickLoader ? "default" : "ghost"}
                 onClick={handleToggleQuickLoader}
-                className={`h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium ${
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                }h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium ${
                   showQuickLoader
                     ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50"
                     : "border-sky-500/30 text-sky-700 dark:text-sky-300 hover:bg-sky-500/10"
@@ -11331,7 +11554,9 @@ function Index() {
                 size="sm"
                 variant="ghost"
                 onClick={() => setApkModalOpen(true)}
-                className="h-7 px-2 sm:px-2.5 text-xs gap-1.5 border border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium"
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                }h-7 px-2 sm:px-2.5 text-xs gap-1.5 border border-emerald-500/30 hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium`}
                 title="Download latest APK release (mostuf2556 & mostuf25561)"
               >
                 <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
@@ -11344,7 +11569,9 @@ function Index() {
                 size="sm"
                 variant={showAutoFetchSubtitles ? "default" : "ghost"}
                 onClick={handleToggleAutoFetchSubtitles}
-                className={`h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                }h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
                   showAutoFetchSubtitles
                     ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border-amber-500/50 shadow-xs"
                     : "border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
@@ -11369,7 +11596,9 @@ function Index() {
                 size="sm"
                 variant={showBottomLogViewer ? "default" : "ghost"}
                 onClick={handleToggleBottomLogViewer}
-                className={`h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                }h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
                   showBottomLogViewer
                     ? "bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/50 shadow-xs"
                     : "border-indigo-500/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10"
@@ -11394,7 +11623,9 @@ function Index() {
                 size="sm"
                 variant={showPerformanceGraph ? "default" : "ghost"}
                 onClick={() => setShowPerformanceGraph((prev) => !prev)}
-                className={`h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden " : ""
+                }h-7 px-2 sm:px-2.5 text-xs gap-1.5 border font-medium transition-all ${
                   showPerformanceGraph
                     ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/50 shadow-xs"
                     : "border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
@@ -11471,14 +11702,33 @@ function Index() {
               <a
                 href="/storybook"
                 data-testid="header-storybook-button"
-                className="h-7 px-2 sm:px-2.5 text-xs gap-1.5 border border-pink-500/30 hover:bg-pink-500/10 text-pink-700 dark:text-pink-300 font-medium inline-flex items-center rounded-md transition-colors"
+                className={`${
+                  isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden" : "inline-flex"
+                } h-7 px-2 sm:px-2.5 text-xs gap-1.5 border border-pink-500/30 hover:bg-pink-500/10 text-pink-700 dark:text-pink-300 font-medium items-center rounded-md transition-colors`}
                 title="Open Storybook component isolation workbench"
               >
                 <BookOpen className="h-3.5 w-3.5 text-pink-500" />
                 <span className="hidden sm:inline">Storybook</span>
               </a>
+              {isFilteredDevMenus && (
+                <FilteredUnfoldButton
+                  inline
+                  testId="dev-filtered-header-menus"
+                  expanded={devFilteredHeaderExpanded}
+                  onToggle={() => setDevFilteredHeaderExpanded((prev) => !prev)}
+                  label="More menus"
+                  expandedLabel="Hide menus"
+                  count={8}
+                />
+              )}
             </div>
-            <SurfaceModeToggle mode={appSurfaceMode} onChange={handleSurfaceModeChange} />
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <SurfaceModeToggle mode={appSurfaceMode} onChange={handleSurfaceModeChange} />
+              <DeveloperMenuModeToggle
+                mode={developerMenuMode}
+                onChange={handleDeveloperMenuModeChange}
+              />
+            </div>
           </header>
 
           {/* Mode Switcher Header: Toggle between Guided Beginner Mode & Advanced Studio */}
@@ -12349,7 +12599,13 @@ function Index() {
                           setShowWordBalloonLearningView(true);
                           setOpenPanels((prev) => ({ ...prev, player: true }));
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                        className={`${
+                          isFilteredDevMenus &&
+                          !devFilteredStagesExpanded &&
+                          currentAccordionStage !== 5
+                            ? "hidden"
+                            : "flex"
+                        } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                           currentAccordionStage === 5
                             ? "bg-primary text-primary-foreground shadow"
                             : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12370,7 +12626,13 @@ function Index() {
                             setShowWordBalloonLearningView(false);
                             setCurrentAccordionStage(6);
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                          className={`${
+                            isFilteredDevMenus &&
+                            !devFilteredStagesExpanded &&
+                            currentAccordionStage !== 6
+                              ? "hidden"
+                              : "flex"
+                          } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                             currentAccordionStage === 6
                               ? "bg-primary text-primary-foreground shadow"
                               : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12384,7 +12646,19 @@ function Index() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2" />
+                    <div className="flex items-center gap-2">
+                      {isFilteredDevMenus && (
+                        <FilteredUnfoldButton
+                          inline
+                          testId="dev-filtered-stage-menus"
+                          expanded={devFilteredStagesExpanded}
+                          onToggle={() => setDevFilteredStagesExpanded((prev) => !prev)}
+                          label="More stages"
+                          expandedLabel="Hide stages"
+                          count={debugMode ? 2 : 1}
+                        />
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -13339,11 +13613,23 @@ function Index() {
                             {panelId === "playback" && (
                               <div className="space-y-4">
                                 {/* Performance Mode: Fast (Default) vs. Slow Mode */}
-                                <PerformanceModeSettingsPanel />
+                                <div
+                                  className={
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden"
+                                      : ""
+                                  }
+                                >
+                                  <PerformanceModeSettingsPanel />
+                                </div>
 
                                 {/* OpenRouter Key & Models Accordion (1st accordion, moved upper into its own dedicated accordion) */}
                                 <details
-                                  className="group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs"
+                                  className={`${
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden "
+                                      : ""
+                                  }group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs`}
                                   data-testid="settings-openrouter-accordion"
                                 >
                                   <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
@@ -14464,9 +14750,24 @@ function Index() {
                                   </div>
                                 </details>
 
+                                {isFilteredDevMenus && (
+                                  <FilteredUnfoldButton
+                                    testId="dev-filtered-settings-menus"
+                                    expanded={devFilteredSettingsExpanded}
+                                    onToggle={() => setDevFilteredSettingsExpanded((prev) => !prev)}
+                                    label="Unfold filtered settings"
+                                    expandedLabel="Hide filtered settings"
+                                    count={6}
+                                  />
+                                )}
+
                                 {/* Sub-Accordion 2: Special Characters Removal (Stage 3) */}
                                 <details
-                                  className="group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs"
+                                  className={`${
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden "
+                                      : ""
+                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
                                   open
                                   data-testid="settings-chars-removal-accordion"
                                 >
@@ -14502,7 +14803,11 @@ function Index() {
 
                                 {/* Sub-Accordion 3: Parser (Sentence Splitting) (Stage 4) */}
                                 <details
-                                  className="group rounded-xl border border-amber-500/30 bg-card/60 overflow-hidden shadow-xs"
+                                  className={`${
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden "
+                                      : ""
+                                  }group rounded-xl border border-amber-500/30 bg-card/60 overflow-hidden shadow-xs`}
                                   open
                                   data-testid="settings-parser-accordion"
                                 >
@@ -14538,7 +14843,11 @@ function Index() {
 
                                 {/* Sub-Accordion 4: Fetched Subtitles Info & Statistics */}
                                 <details
-                                  className="group rounded-xl border border-sky-500/30 bg-card/60 overflow-hidden shadow-xs"
+                                  className={`${
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden "
+                                      : ""
+                                  }group rounded-xl border border-sky-500/30 bg-card/60 overflow-hidden shadow-xs`}
                                   data-testid="settings-fetched-subtitles-accordion"
                                 >
                                   <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-sky-700 dark:text-sky-300 hover:bg-sky-50/50 dark:hover:bg-sky-950/30 transition">
@@ -14599,7 +14908,11 @@ function Index() {
 
                                 {/* Sub-Accordion 5: Subtitle Fetch & Automation Settings */}
                                 <details
-                                  className="group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs"
+                                  className={`${
+                                    isFilteredDevMenus && !devFilteredSettingsExpanded
+                                      ? "hidden "
+                                      : ""
+                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
                                   data-testid="settings-subtitle-fetching-accordion"
                                 >
                                   <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition">
@@ -15536,6 +15849,24 @@ function Index() {
 
                                     return (
                                       <div className="space-y-2 text-xs">
+                                        <WordOrSentenceLangSelect
+                                          value={wordTranslationLang}
+                                          subtitlesBaseLang={baseLanguage}
+                                          subtitlesBaseLangName={baseLanguageName}
+                                          prioritizedLanguages={orderedLearningCodes.map(
+                                            (code) => ({
+                                              code,
+                                              name:
+                                                LANGS.find((l) => l.code === code)?.name ||
+                                                SUPPORTED_LANGUAGES_CATALOG.find(
+                                                  (l) => l.code === code,
+                                                )?.name ||
+                                                code.toUpperCase(),
+                                            }),
+                                          )}
+                                          onChange={handleSetWordTranslationLang}
+                                          testId="word-or-sentence-lang"
+                                        />
                                         {/* 1. Language Targets (Approve Favorite Languages to Learn) */}
                                         <LearningGoalAccordion
                                           id="approved-languages"
@@ -15802,97 +16133,106 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 2. Blacklisted Languages */}
-                                        <LearningGoalAccordion
-                                          id="narration-blacklist"
-                                          title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
-                                          icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
-                                          badge={
-                                            <span className="text-[10px] text-muted-foreground font-mono truncate max-w-full block">
-                                              {ttsBlacklist.length > 0
-                                                ? `${ttsBlacklist.join(", ")} (Skip sentence, allow word)`
-                                                : "Blacklisted (Skip sentence, allow word)"}
-                                            </span>
+                                        <div
+                                          className={
+                                            isFilteredDevMenus && !devFilteredGoalsExpanded
+                                              ? "hidden"
+                                              : ""
                                           }
-                                          defaultOpen={false}
-                                          autoTimeout={false}
                                         >
-                                          <MemoBlock deps={[blacklistKey, ttsBlacklist]}>
-                                            {() => (
-                                              <div
-                                                id="stage-2-blacklisted-languages-container"
-                                                data-testid="stage-2-ingredient-blacklist-section"
-                                                className="space-y-1.5"
-                                              >
-                                                <div className="flex flex-col space-y-1">
-                                                  {blacklistDisplayCodes.map((langCode, idx) => {
-                                                    const meta =
-                                                      LANGS.find((l) => l.code === langCode) ||
-                                                      SUPPORTED_LANGUAGES_CATALOG.find(
-                                                        (l) => l.code === langCode,
-                                                      );
-                                                    const isBlacklisted = isLanguageTtsBlacklisted(
-                                                      langCode,
-                                                      ttsBlacklist,
-                                                    );
+                                          <LearningGoalAccordion
+                                            id="narration-blacklist"
+                                            title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
+                                            icon={<VolumeX className="h-3.5 w-3.5 text-primary" />}
+                                            badge={
+                                              <span className="text-[10px] text-muted-foreground font-mono truncate max-w-full block">
+                                                {ttsBlacklist.length > 0
+                                                  ? `${ttsBlacklist.join(", ")} (Skip sentence, allow word)`
+                                                  : "Blacklisted (Skip sentence, allow word)"}
+                                              </span>
+                                            }
+                                            defaultOpen={false}
+                                            autoTimeout={false}
+                                          >
+                                            <MemoBlock deps={[blacklistKey, ttsBlacklist]}>
+                                              {() => (
+                                                <div
+                                                  id="stage-2-blacklisted-languages-container"
+                                                  data-testid="stage-2-ingredient-blacklist-section"
+                                                  className="space-y-1.5"
+                                                >
+                                                  <div className="flex flex-col space-y-1">
+                                                    {blacklistDisplayCodes.map((langCode, idx) => {
+                                                      const meta =
+                                                        LANGS.find((l) => l.code === langCode) ||
+                                                        SUPPORTED_LANGUAGES_CATALOG.find(
+                                                          (l) => l.code === langCode,
+                                                        );
+                                                      const isBlacklisted =
+                                                        isLanguageTtsBlacklisted(
+                                                          langCode,
+                                                          ttsBlacklist,
+                                                        );
 
-                                                    return (
-                                                      <div
-                                                        key={`blacklist-${langCode}-${idx}`}
-                                                        data-testid={`stage-2-blacklist-container-${langCode}`}
-                                                        className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
-                                                      >
-                                                        <div className="flex items-center gap-2 min-w-0">
-                                                          {isBlacklisted ? (
-                                                            <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
-                                                          ) : (
-                                                            <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-                                                          )}
-                                                          <span className="font-medium text-foreground truncate">
-                                                            {meta?.name || langCode.toUpperCase()}
-                                                          </span>
-                                                          <span className="text-[10px] text-muted-foreground font-mono">
-                                                            ({langCode})
-                                                          </span>
-                                                        </div>
-
-                                                        <button
-                                                          type="button"
-                                                          data-testid={`stage-2-toggle-blacklist-${langCode}`}
-                                                          aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
-                                                          title={
-                                                            isBlacklisted
-                                                              ? `Whitelisted (click to whitelist)`
-                                                              : `Blacklist ${meta?.name || langCode}`
-                                                          }
-                                                          onClick={() =>
-                                                            handleToggleTtsBlacklist(langCode)
-                                                          }
-                                                          className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
-                                                            isBlacklisted
-                                                              ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
-                                                              : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
-                                                          }`}
+                                                      return (
+                                                        <div
+                                                          key={`blacklist-${langCode}-${idx}`}
+                                                          data-testid={`stage-2-blacklist-container-${langCode}`}
+                                                          className="flex items-center justify-between gap-2 p-1.5 px-2.5 rounded-md bg-background/80 border border-border/60 text-xs"
                                                         >
-                                                          {isBlacklisted ? (
-                                                            <>
-                                                              <VolumeX className="h-3 w-3" />
-                                                              <span>Muted</span>
-                                                            </>
-                                                          ) : (
-                                                            <>
-                                                              <Volume2 className="h-3 w-3 text-emerald-500" />
-                                                              <span>Active</span>
-                                                            </>
-                                                          )}
-                                                        </button>
-                                                      </div>
-                                                    );
-                                                  })}
+                                                          <div className="flex items-center gap-2 min-w-0">
+                                                            {isBlacklisted ? (
+                                                              <VolumeX className="h-3.5 w-3.5 text-destructive shrink-0" />
+                                                            ) : (
+                                                              <Volume2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                                            )}
+                                                            <span className="font-medium text-foreground truncate">
+                                                              {meta?.name || langCode.toUpperCase()}
+                                                            </span>
+                                                            <span className="text-[10px] text-muted-foreground font-mono">
+                                                              ({langCode})
+                                                            </span>
+                                                          </div>
+
+                                                          <button
+                                                            type="button"
+                                                            data-testid={`stage-2-toggle-blacklist-${langCode}`}
+                                                            aria-label={`Toggle TTS sentence playback for ${meta?.name || langCode} (preserves word TTS)`}
+                                                            title={
+                                                              isBlacklisted
+                                                                ? `Whitelisted (click to whitelist)`
+                                                                : `Blacklist ${meta?.name || langCode}`
+                                                            }
+                                                            onClick={() =>
+                                                              handleToggleTtsBlacklist(langCode)
+                                                            }
+                                                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
+                                                              isBlacklisted
+                                                                ? "bg-destructive/15 text-destructive border-destructive/40 font-semibold"
+                                                                : "bg-muted/60 text-muted-foreground hover:text-foreground border-border"
+                                                            }`}
+                                                          >
+                                                            {isBlacklisted ? (
+                                                              <>
+                                                                <VolumeX className="h-3 w-3" />
+                                                                <span>Muted</span>
+                                                              </>
+                                                            ) : (
+                                                              <>
+                                                                <Volume2 className="h-3 w-3 text-emerald-500" />
+                                                                <span>Active</span>
+                                                              </>
+                                                            )}
+                                                          </button>
+                                                        </div>
+                                                      );
+                                                    })}
+                                                  </div>
                                                 </div>
-                                              </div>
-                                            )}
-                                          </MemoBlock>
-                                        </LearningGoalAccordion>
+                                              )}
+                                            </MemoBlock>
+                                          </LearningGoalAccordion>
+                                        </div>
 
                                         {/* 3. Language Ratios & Narration */}
                                         <LearningGoalAccordion
@@ -17103,94 +17443,117 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 4. Default Source Language from Successfully Fetched Subtitles */}
-                                        <LearningGoalAccordion
-                                          id="default-source-lang"
-                                          title="4. Default Source Language"
-                                          icon={<Globe className="h-3.5 w-3.5 text-primary" />}
-                                          badge={
-                                            <span className="text-primary font-mono text-[11px] font-medium inline-flex items-center gap-1 max-w-full min-w-0">
-                                              <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
-                                              <span className="truncate">
-                                                {LANGS.find((l) => l.code === baseLanguage)?.name ||
-                                                  baseLanguage ||
-                                                  "Awaiting fetch"}
-                                              </span>
-                                            </span>
+                                        <div
+                                          className={
+                                            isFilteredDevMenus && !devFilteredGoalsExpanded
+                                              ? "hidden"
+                                              : ""
                                           }
-                                          defaultOpen={false}
-                                          autoTimeout={false}
                                         >
-                                          <MemoBlock
-                                            deps={[fetchedSubtitleLanguages, baseLanguage]}
+                                          <LearningGoalAccordion
+                                            id="default-source-lang"
+                                            title="4. Default Source Language"
+                                            icon={<Globe className="h-3.5 w-3.5 text-primary" />}
+                                            badge={
+                                              <span className="text-primary font-mono text-[11px] font-medium inline-flex items-center gap-1 max-w-full min-w-0">
+                                                <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
+                                                <span className="truncate">
+                                                  {LANGS.find((l) => l.code === baseLanguage)
+                                                    ?.name ||
+                                                    baseLanguage ||
+                                                    "Awaiting fetch"}
+                                                </span>
+                                              </span>
+                                            }
+                                            defaultOpen={false}
+                                            autoTimeout={false}
                                           >
-                                            {() => (
-                                              <div
-                                                id="stage-2-default-source-lang-container"
-                                                data-testid="stage-2-default-source-lang-container"
-                                                className="space-y-2"
-                                              >
-                                                <div className="flex flex-col space-y-1">
-                                                  {fetchedSubtitleLanguages.length > 0 ? (
-                                                    fetchedSubtitleLanguages.map(
-                                                      (langCode, idx) => {
-                                                        const isDefault = baseLanguage === langCode;
-                                                        const langMeta = LANGS.find(
-                                                          (l) => l.code === langCode,
-                                                        );
-                                                        return (
-                                                          <button
-                                                            key={`${langCode}-${idx}`}
-                                                            type="button"
-                                                            data-testid={`stage-2-default-lang-${langCode}`}
-                                                            onClick={() => {
-                                                              if (
-                                                                fetchedSubtitleLanguages.includes(
-                                                                  langCode,
-                                                                )
-                                                              ) {
-                                                                handleSelectDefaultSubtitle(
-                                                                  langCode,
-                                                                );
-                                                              }
-                                                            }}
-                                                            className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
-                                                              isDefault
-                                                                ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
-                                                                : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
-                                                            }`}
-                                                          >
-                                                            <div className="flex items-center gap-1.5">
-                                                              {isDefault ? (
-                                                                <Check className="h-3.5 w-3.5 text-primary" />
-                                                              ) : (
-                                                                <Globe className="h-3.5 w-3.5 text-muted-foreground" />
-                                                              )}
-                                                              <span>
-                                                                {langMeta?.name ||
-                                                                  langCode.toUpperCase()}
+                                            <MemoBlock
+                                              deps={[fetchedSubtitleLanguages, baseLanguage]}
+                                            >
+                                              {() => (
+                                                <div
+                                                  id="stage-2-default-source-lang-container"
+                                                  data-testid="stage-2-default-source-lang-container"
+                                                  className="space-y-2"
+                                                >
+                                                  <div className="flex flex-col space-y-1">
+                                                    {fetchedSubtitleLanguages.length > 0 ? (
+                                                      fetchedSubtitleLanguages.map(
+                                                        (langCode, idx) => {
+                                                          const isDefault =
+                                                            baseLanguage === langCode;
+                                                          const langMeta = LANGS.find(
+                                                            (l) => l.code === langCode,
+                                                          );
+                                                          return (
+                                                            <button
+                                                              key={`${langCode}-${idx}`}
+                                                              type="button"
+                                                              data-testid={`stage-2-default-lang-${langCode}`}
+                                                              onClick={() => {
+                                                                if (
+                                                                  fetchedSubtitleLanguages.includes(
+                                                                    langCode,
+                                                                  )
+                                                                ) {
+                                                                  handleSelectDefaultSubtitle(
+                                                                    langCode,
+                                                                  );
+                                                                }
+                                                              }}
+                                                              className={`w-full px-2.5 py-1.5 rounded-md text-xs font-medium border flex items-center justify-between transition-all cursor-pointer ${
+                                                                isDefault
+                                                                  ? "border-primary bg-primary/15 text-primary font-semibold shadow-xs ring-1 ring-primary/40"
+                                                                  : "border-border/60 bg-background/80 hover:bg-muted text-foreground"
+                                                              }`}
+                                                            >
+                                                              <div className="flex items-center gap-1.5">
+                                                                {isDefault ? (
+                                                                  <Check className="h-3.5 w-3.5 text-primary" />
+                                                                ) : (
+                                                                  <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                                                                )}
+                                                                <span>
+                                                                  {langMeta?.name ||
+                                                                    langCode.toUpperCase()}
+                                                                </span>
+                                                                <span className="text-[10px] text-muted-foreground font-mono">
+                                                                  ({langCode})
+                                                                </span>
+                                                              </div>
+                                                              <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
+                                                                Fetched
                                                               </span>
-                                                              <span className="text-[10px] text-muted-foreground font-mono">
-                                                                ({langCode})
-                                                              </span>
-                                                            </div>
-                                                            <span className="text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono px-1.5 py-0.2 rounded">
-                                                              Fetched
-                                                            </span>
-                                                          </button>
-                                                        );
-                                                      },
-                                                    )
-                                                  ) : (
-                                                    <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
-                                                      <Info className="h-3.5 w-3.5" />
-                                                      <span>No fetched tracks yet</span>
-                                                    </div>
-                                                  )}
+                                                            </button>
+                                                          );
+                                                        },
+                                                      )
+                                                    ) : (
+                                                      <div className="flex items-center gap-1.5 text-muted-foreground italic text-[11px] py-1">
+                                                        <Info className="h-3.5 w-3.5" />
+                                                        <span>No fetched tracks yet</span>
+                                                      </div>
+                                                    )}
+                                                  </div>
                                                 </div>
-                                              </div>
-                                            )}
-                                          </MemoBlock>
-                                        </LearningGoalAccordion>
+                                              )}
+                                            </MemoBlock>
+                                          </LearningGoalAccordion>
+                                        </div>
+
+                                        {isFilteredDevMenus && (
+                                          <FilteredUnfoldButton
+                                            testId="dev-filtered-learning-goals-menus"
+                                            expanded={devFilteredGoalsExpanded}
+                                            onToggle={() =>
+                                              setDevFilteredGoalsExpanded((prev) => !prev)
+                                            }
+                                            label="Unfold filtered goal options"
+                                            expandedLabel="Hide filtered goal options"
+                                            count={2}
+                                          />
+                                        )}
                                       </div>
                                     );
                                   })()}
@@ -17759,7 +18122,9 @@ function Index() {
                                                                 )
                                                               }
                                                               onChange={() =>
-                                                                toggle(spoken, setSpoken, lang.code)
+                                                                handleToggleSpokenLanguage(
+                                                                  lang.code,
+                                                                )
                                                               }
                                                             />
                                                             <button

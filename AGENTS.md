@@ -110,12 +110,9 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-the app shows:
-King of Comma: English (en · 115,)
-
-but it doesnt show the number of commas to the hebrew subtitles which is also a default / auto-translated subtitles according to youtube
-
-https://mostuf2556.github.io/subtitle-sync/?v=IUpwMNDha2Q&target_lang=en&subtitles_url=https%3A%2F%2Fwww.youtube.com%2Fapi%2Ftimedtext%3Fv%3DIUpwMNDha2Q%26ei%3DsXQoa-H_M_zKp-oPy7nH2Q8%26caps%3Dasr%26opi%3D112496729%26exp%3Dxpo%252Cxwmhp%26xoaf%3D5%26xowf%3D1%26xowatf%3D1%26xospf%3D1%26hl%3Diw%26ip%3D0.0.0.0%26ipbits%3D0%26expire%3D1797838625%26sparams%3Dip%252Cipbits%252Cexpire%252Cv%252Cei%252Ccaps%252Copi%252Cexp%252Cxoaf%26signature%3D94230B56B4455E1D64A06382B5AD84A41DDA3B64.710E905AC623CA1505900520787143BD08B8A898%26key%3Dyt8%26kind%3Dasr%26lang%3Den%26variant%3Dtiming-optimized%26fmt%3Djson3%26xorb%3D2%26xobt%3D3%26xovt%3D3%26cbr%3DChrome%26cbrver%3D158.0.0.0%26c%3DWEB_EMBEDDED_PLAYER%26cver%3D2.20261218.00.00%26cplayer%3DUNIPLAYER%26cos%3DWindows%26cosver%3D10.0%26cplatform%3DDESKTOP&tts=1
+divide developer mode to 2:
+1. use current menus
+2. filter out the menus and move the filtered options to be seen only when clicking on an unfold button (there are many options which are not used at-all ). after correct hiding of not-important options the next step would be to hide those options and later maybe to deprecate and hide/remove those options.
 ```
 
 

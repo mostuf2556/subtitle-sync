@@ -29,6 +29,7 @@ import type { LanguageRatioComposition } from "@/utils/ratioCompositionsManager"
 import { LanguageRatioCompositionSelector } from "@/components/LanguageRatioCompositionSelector";
 import { LearningGoalsFiltersPanel } from "@/components/shared/LearningGoalsFiltersPanel";
 import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
+import { WordOrSentenceLangSelect } from "@/components/shared/WordOrSentenceLangSelect";
 
 export interface UserModeLanguageGoalsProps {
   /** Active ratio/goal profile ID */
@@ -489,6 +490,16 @@ export const UserModeLanguageGoalsPanel: React.FC<UserModeLanguageGoalsProps> = 
             );
           })}
         </div>
+
+        {/* Explicit word-vs-sentence language selector (shared component) */}
+        <WordOrSentenceLangSelect
+          value={wordTranslationLang}
+          subtitlesBaseLang={baseLanguage}
+          subtitlesBaseLangName={baseLanguageName}
+          prioritizedLanguages={learningLanguageOptions}
+          onChange={onWordTranslationLangChange}
+          testId="word-or-sentence-lang"
+        />
 
         {/* Word Translation Language Override (shared component) */}
         <WordTranslationLanguageSelector

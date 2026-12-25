@@ -674,6 +674,33 @@ export const computePrimaryTtsLang = (
   return minLang;
 };
 
+/**
+ * Resolves the effective primary TTS language for relative ratio gating.
+ * Returns `primaryLang` only when it is actually active for TTS playback
+ * (non-empty, not the excluded base language, not blacklisted, and selected in `spoken`
+ * when a spoken list is provided). Otherwise returns "" so every active spoken language
+ * strictly obeys its own configured ratio (`rowIdx % ratio === 0`) instead of being
+ * silently throttled by an unspoken/base/blacklisted language.
+ */
+export const resolveEffectivePrimaryTtsLang = (params: {
+  primaryLang?: string | null;
+  spoken?: unknown[] | null;
+  baseLanguage?: string | null;
+  blacklist?: string[] | null;
+}): string => {
+  const candidate = extractLanguageCodeString(params.primaryLang);
+  if (!candidate) return "";
+  if (!isTtsSpeakableLanguage(candidate, params.baseLanguage, params.blacklist)) {
+    return "";
+  }
+  if (Array.isArray(params.spoken) && params.spoken.length > 0) {
+    if (!isLanguageSpoken(candidate, params.spoken)) {
+      return "";
+    }
+  }
+  return candidate;
+};
+
 export interface TtsRoleEvaluationParams {
   rowIdx: number;
   langCode: string;
@@ -903,17 +930,39 @@ export const saveAllLearningGoalsLanguageMaxWords = (map: Record<string, number>
   write(KEYS.learningGoalsLangMaxWords, JSON.stringify(map));
 };
 
+function getLangOverrideCandidates(langCode: string): string[] {
+  const clean = langCode.trim().toLowerCase();
+  if (!clean) return [];
+  const candidates = [langCode.trim(), clean];
+  if (clean === "he") candidates.push("iw", "il");
+  else if (clean === "iw" || clean === "il") candidates.push("he");
+  const base = clean.split("-")[0];
+  if (base && base !== clean) {
+    candidates.push(base);
+    if (base === "he") candidates.push("iw", "il");
+    else if (base === "iw" || base === "il") candidates.push("he");
+  }
+  return Array.from(new Set(candidates));
+}
+
 export const getEffectiveLanguageMaxWords = (
   langCode: string,
   langMap?: Record<string, number> | null,
   fallback = 10,
 ): number => {
-  if (langMap && typeof langMap[langCode] === "number" && langMap[langCode] > 0) {
-    return langMap[langCode];
+  const candidates = getLangOverrideCandidates(langCode);
+  if (langMap) {
+    for (const key of candidates) {
+      if (typeof langMap[key] === "number" && langMap[key] > 0) {
+        return langMap[key];
+      }
+    }
   }
   const stored = getLearningGoalsLanguageMaxWords();
-  if (typeof stored[langCode] === "number" && stored[langCode] > 0) {
-    return stored[langCode];
+  for (const key of candidates) {
+    if (typeof stored[key] === "number" && stored[key] > 0) {
+      return stored[key];
+    }
   }
   return fallback;
 };
@@ -964,12 +1013,19 @@ export const getEffectiveLanguageSkipIncomplete = (
   langMap?: Record<string, boolean> | null,
   fallback = false,
 ): boolean => {
-  if (langMap && typeof langMap[langCode] === "boolean") {
-    return langMap[langCode];
+  const candidates = getLangOverrideCandidates(langCode);
+  if (langMap) {
+    for (const key of candidates) {
+      if (typeof langMap[key] === "boolean") {
+        return langMap[key];
+      }
+    }
   }
   const stored = getLearningGoalsLanguageSkipIncomplete();
-  if (typeof stored[langCode] === "boolean") {
-    return stored[langCode];
+  for (const key of candidates) {
+    if (typeof stored[key] === "boolean") {
+      return stored[key];
+    }
   }
   return fallback;
 };

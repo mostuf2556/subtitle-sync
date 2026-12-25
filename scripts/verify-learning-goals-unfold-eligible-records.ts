@@ -55,19 +55,17 @@ function runVerifyUnfoldEligibleRecords() {
     },
   ];
 
-  // 1. Verify eligible records extraction and matching default language text
+  // 1. Verify eligible records extraction uses source-language word count
   const heEligible = getEligibleLanguageRecords(sampleRows, "he", "en", 3, true);
-  assert(heEligible.length === 2, `Expected 2 eligible Hebrew records, got ${heEligible.length}`);
   assert(
-    heEligible[0]!.languageText === "ברוכים הבאים חזרה." &&
-      heEligible[0]!.defaultLanguageText === "Welcome back.",
-    `Unexpected row 0 mapping: ${JSON.stringify(heEligible[0])}`,
+    heEligible.length === 1,
+    `Expected 1 eligible Hebrew record (source en word count), got ${heEligible.length}`,
   );
   assert(
-    heEligible[1]!.languageText === "שלום." &&
-      heEligible[1]!.defaultLanguageText ===
-        "This subtitle sentence is definitely much longer than three words.",
-    `Unexpected row 1 mapping: ${JSON.stringify(heEligible[1])}`,
+    heEligible[0]!.languageText === "ברוכים הבאים חזרה." &&
+      heEligible[0]!.defaultLanguageText === "Welcome back." &&
+      heEligible[0]!.wordCount === 2,
+    `Unexpected row 0 mapping: ${JSON.stringify(heEligible[0])}`,
   );
 
   // 2. Verify single-source parity with computeLanguageCriteriaStats

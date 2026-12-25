@@ -22,6 +22,7 @@ import {
   type PickWordStrategy,
 } from "@/lib/playback-preferences";
 import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
+import { WordOrSentenceLangSelect } from "@/components/shared/WordOrSentenceLangSelect";
 import {
   VideoPlaybackPrecedenceBar,
   getVideoBarIndex,
@@ -162,6 +163,15 @@ export const PerLanguageTtsPreferences: React.FC<PerLanguageTtsPreferencesProps>
         Choose narration frequency, speed, and device voice. Secondary languages are activated
         relative to the primary language.
       </p>
+
+      <WordOrSentenceLangSelect
+        value={effectiveWordTranslationValue}
+        subtitlesBaseLang={effectiveSubtitlesBaseLang}
+        subtitlesBaseLangName={subtitlesBaseLangName}
+        prioritizedLanguages={languages.map((l) => ({ code: l.code, name: l.name }))}
+        onChange={handleWordTranslationLangChange}
+        testId="word-or-sentence-lang"
+      />
 
       <WordTranslationLanguageSelector
         value={effectiveWordTranslationValue}

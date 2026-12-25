@@ -603,3 +603,15 @@ This document serves as the master catalog and directory of all repository docum
 - `src/components/user-mode/UserModeTtsQueuePanel.tsx` — User Mode panel displaying future and played TTS-play records (Task 497).
 - `src/components/user-mode/UserModeTtsQueuePanel.stories.tsx` — Storybook stories for `UserModeTtsQueuePanel` (Task 497).
 - `scripts/verify-prompt-258-features.ts` — Automated verification for Tasks 495, 496, and 497.
+- `scripts/verify-learning-goals-tts-play-count.ts` — Unit and live Chromium E2E regression tests ensuring TTS-play follows Learning Goals setup without unspoken-primary throttling or mismatched row criteria.
+
+- `src/lib/tts-spoken-sync.ts` — Pure helpers for alias-safe spoken-language reconciliation, toggle, and revision-scoped TTS section exhaustion guards.
+- `scripts/verify-tts-language-readd-and-row-skip.ts` — Unit and live Chromium E2E regression tests for spoken-language preservation, alias toggling, and automatic row playback without manual row clicks or language remove/re-add.
+
+- `src/components/shared/WordOrSentenceLangSelect.tsx` — Explicit language selector (`data-testid="word-or-sentence-lang"`) surfaced directly on Learning Goals showing the concrete language used for Word vs Sentence translation (defaults to active source subtitle language; clears override when reset or set back to source).
+- `scripts/verify-word-or-sentence-lang.ts` — Static parity and live Chromium E2E verification script for `data-testid="word-or-sentence-lang"` across Advanced, Beginner, and User Mode.
+- `src/utils/developerMenuMode.ts` — Helper for resolving and persisting Developer Mode menu profile (`"full"` vs `"filtered"` via `localStorage` and `?dev_menus=`).
+- `src/components/developer/DeveloperMenuModeToggle.tsx` — Segmented switch toggling between Developer Mode `All Menus` (current menus) and `Filtered` (unfold rarely used options).
+- `src/components/developer/UnfoldFilteredOptions.tsx` — Reusable `UnfoldFilteredOptions` and controlled `FilteredUnfoldButton` components hiding filtered options with CSS `hidden` so child state is preserved.
+- `src/components/developer/UnfoldFilteredOptions.stories.tsx` — Storybook stories for `DeveloperMenuModeToggle` and `UnfoldFilteredOptions`.
+- `scripts/verify-developer-menu-modes.ts` — Unit and live Chromium E2E verification for Full vs Filtered Developer Mode menus and unfold toggles.

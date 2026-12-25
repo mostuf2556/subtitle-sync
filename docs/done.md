@@ -101,3 +101,80 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
   - `npm run test:default-subtitles-comma-recommendation` — PASS
   - `compile_applet` — PASS
   - `lint_applet` — PASS (0 errors)
+
+
+### Fix TTS-play skipping rows when Learning Goals are set (2026-12-24, v2.1.163)
+- **Root causes fixed**:
+  - Unspoken/excluded `baseLanguage` (or blacklisted/unspoken language) was auto-assigned as `primaryTtsLang` and used as the parent ratio gate in `isLanguageEligibleForTtsWithRole`, silently throttling spoken target languages (e.g., `en` 1:3 caused `he` 1:1 to play only every 3rd row).
+  - `getEligibleLangs` evaluated per-language `maxWords` / `skipIncomplete` against `baseText` only without `subtitleTextForColumn` or `he`/`iw` alias resolution in `getEffectiveLanguageMaxWords` / `getEffectiveLanguageSkipIncomplete`.
+  - `simpleAlign` stripped trailing commas on target cues when global `skipIncompleteSentences` was `false`, breaking per-language `languageSkipIncomplete` complete-sentence matching.
+  - Aborted `preparePlayableLangsBeforePause` (seek/pause/disable) left rows permanently locked inside `handledTtsFirstSections` / `handledVideoFirstSections`.
+- **Changes**:
+  - `src/lib/playback-preferences.ts`: Added `resolveEffectivePrimaryTtsLang` and `he`/`iw` + case-insensitive lookup in `getEffectiveLanguageMaxWords` and `getEffectiveLanguageSkipIncomplete`.
+  - `src/utils/newSubtitlesParser.ts`: Added optional `preserveTrailingComma` option to `splitCuesIntoSentences` and `simpleAlign`.
+  - `src/routes/index.tsx`: Stopped overwriting `primaryTtsLangState` with `baseLanguage`; passed `preserveTrailingComma` when per-language `languageSkipIncomplete` is active; used `resolveEffectivePrimaryTtsLang` in `getEligibleLangs`, `speakRow`, and on-demand translation ahead; evaluated per-language criteria against `(subtitleTextForColumn(row, lang) || baseText)`; passed `blacklist` to `isLanguageEligibleForTtsWithRole` in `speakRow`; cleared `handled*` mark when pre-pause preparation is cancelled.
+  - `src/utils/ttsPlaybackQueue.ts` & `src/components/SubtitleRow.tsx`: Aligned with `resolveEffectivePrimaryTtsLang` (and base-language exclusion + target-first criteria evaluation in queue).
+  - `scripts/verify-learning-goals-tts-play-count.ts`: Added unit + live Chromium E2E regression tests.
+- **Verification**:
+  - `npx tsx scripts/verify-learning-goals-tts-play-count.ts` — PASS (including live Chromium E2E verifying rows 0, 1, 2 spoken and incomplete row 3 skipped).
+  - `npm run test:primary-secondary-tts-ratio` — PASS.
+  - `npx tsx scripts/verify-learning-goals-word-and-sentence-filters.ts` — PASS.
+  - `npx tsx scripts/verify-tts-target-language-fallback.ts` — PASS.
+  - `npx tsx scripts/verify-skip-empty-tts-pauses.ts` — PASS (including live Chromium E2E).
+  - `npx tsx scripts/verify-tts-playback-coordination.ts` — PASS.
+  - `compile_applet` & `lint_applet` — PASS (0 errors).
+
+
+### Fix TTS-play requiring language remove/re-add and manual table row click (2026-12-24, v2.1.164)
+- **Changes**:
+  - `src/lib/tts-spoken-sync.ts`: Added `reconcileSpokenForBaseLanguage` (restores languages temporarily displaced by `baseLanguage` switches and stops permanently stripping blacklisted languages from `spoken`), `toggleSpokenLanguageList` & `hasSpokenLanguageEntry` (`he`/`iw`/`il` alias-safe), and `isSectionExhaustedAtRevision`.
+  - `src/routes/index.tsx`: Fixed `processedDefaultFavsRef` mutation inside `setShown` updater before `setSpoken`; cleared `processedDefaultFavsRef`/`autoRemovedSpokenByBaseRef` on explicit removal; added revision-scoped `playedTtsRecordsRevision` + `ttsEligibilityRevisionRef` and per-row `onDemandTranslations` release (preserving `playedTtsLanguageRecords` so already-spoken languages never repeat); cleared stuck `handledTtsFirstSections`/`handledVideoFirstSections` when immediate TTS prep is aborted or `!busy.current`; switched `speakRow`, `prefetchRowTtsAudio`, `prefetchTtsServiceOnDemandAhead`, and Speak checkbox toggle to alias-safe `subtitleTextForColumn` / `handleToggleSpokenLanguage`.
+  - `scripts/verify-tts-language-readd-and-row-skip.ts`: Added unit, static, and live Chromium E2E regression tests.
+- **Verification**:
+  - `npx tsx scripts/verify-tts-language-readd-and-row-skip.ts` — PASS (Pass 1: `['משפט ראשון בעברית.']`; Pass 2 after enabling `es` without remove/re-add or row click: `['Primera frase.', 'משפט שני בעברית.', 'Segunda frase.']`).
+  - `npx tsx scripts/verify-learning-goals-tts-play-count.ts` — PASS (live Chromium E2E).
+  - `npx tsx scripts/verify-exclude-default-subtitles-tts.ts` — PASS.
+  - `npx tsx scripts/verify-tts-playback-coordination.ts` — PASS.
+  - `npx tsx scripts/verify-skip-empty-tts-pauses.ts` — PASS (live Chromium E2E).
+  - `npm run test:primary-secondary-tts-ratio` — PASS.
+
+### Source-language sentence word count & explicit `word-or-sentence-lang` selector (2026-12-24, v2.1.165)
+- **Task 1 — Calculate sentence word count from source language**:
+  - `src/utils/newSubtitlesParser.ts`: Computed `baseWordCount` once per row in `isSubtitleRowMatchingCriteria` and reused it across default and per-language limits; updated `getEligibleLanguageRecords` to count `defaultLanguageText || languageText` (punctuation checks remain on evaluated text).
+  - `src/utils/ttsPlaybackQueue.ts`: Computed `sourceWordCount` once per row outside the `uniqueSpoken` loop and evaluated `effMaxWords` against `sourceWordCount` (target fallback only when source text is empty).
+  - `src/routes/index.tsx`: Imported `countWords`, computed `sourceWordCount` once per row outside `orderedLangs.filter` inside `getEligibleLangs`, and evaluated `langMaxWords` against it (target fallback only when source text is empty).
+  - Updated word-count assertions in `scripts/verify-learning-goals-unfold-eligible-records.ts`, `scripts/verify-learning-goals-criteria-statistics.ts`, and `scripts/verify-learning-goals-tts-play-count.ts`.
+- **Task 2 — Explicit `word-or-sentence-lang` selector on Learning Goals**:
+  - `src/components/shared/WordOrSentenceLangSelect.tsx`: Renders `<select data-testid="word-or-sentence-lang">` showing the concrete effective language (`wordTranslationLang || baseLanguage || "en"`) with `source` / `override` badge and `Reset` button; selecting the active source language clears the override (`onChange("")`) so companion selectors remain aligned.
+  - Mounted directly on Learning Goals in Advanced Mode (`stage-2-learning-goals-card` in `src/routes/index.tsx`), Beginner Mode (`src/components/beginner/PerLanguageTtsPreferences.tsx`), and User Mode (`src/components/user-mode/UserModeLanguageGoalsPanel.tsx`) while preserving existing `WordTranslationLanguageSelector` contracts and test IDs.
+  - Added `scripts/verify-word-or-sentence-lang.ts`.
+- **Verification**:
+  - `npx tsx scripts/verify-learning-goals-unfold-eligible-records.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-criteria-statistics.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-word-and-sentence-filters.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-tts-play-count.ts` — PASS (Live E2E: `['שורה שנייה,', 'שורה שלישית?']`).
+  - `npx tsx scripts/verify-word-or-sentence-lang.ts` — PASS (Advanced default `ru`, override sync to `fr`, direct source selection clear, Reset button, Beginner single DOM instance).
+  - `npx tsx scripts/verify-word-translation-language-override.ts` — PASS (unit, static parity, Advanced & Beginner live E2E).
+  - `npx tsx scripts/verify-tts-language-readd-and-row-skip.ts` — PASS.
+
+### Clarify native-language label on `word-or-sentence-lang` selector (2026-12-24, v2.1.166)
+- **Changes**:
+  - `src/components/shared/WordOrSentenceLangSelect.tsx`: Replaced `"Word vs sentence language:"` with `"Your native language (for word mode):"` plus concise helper description (`"Your known language spoken before the translation when learning individual words instead of full sentences."`) and matching `aria-label` / `title`, while preserving `data-testid="word-or-sentence-lang"`.
+  - `scripts/verify-word-or-sentence-lang.ts`: Added static and live DOM assertions checking the native-language label text and ensuring no jargon/test-id text leaks into the label.
+- **Verification**:
+  - `npx tsx scripts/verify-word-or-sentence-lang.ts` — PASS.
+
+### Divide Developer Mode into All Menus & Filtered Menus (2026-12-24, v2.1.167)
+- **Changes**:
+  - `src/utils/developerMenuMode.ts`: Added `DeveloperMenuMode` (`"full" | "filtered"`), `resolveInitialDeveloperMenuMode`, and `saveDeveloperMenuMode` (persisted via `yt_dev_menu_mode_v1` and optional `?dev_menus=full|filtered`).
+  - `src/components/developer/DeveloperMenuModeToggle.tsx`: Segmented toggle switching between **All Menus** (current menus unchanged, default) and **Filtered** (rarely used options folded behind unfold buttons).
+  - `src/components/developer/UnfoldFilteredOptions.tsx` (+ `.stories.tsx`): Reusable `UnfoldFilteredOptions` wrapper and controlled `FilteredUnfoldButton` using CSS `hidden` so child state survives fold/unfold cycles and mode switches.
+  - `src/routes/index.tsx`: Mounted `DeveloperMenuModeToggle` beside `SurfaceModeToggle`; in **Filtered** mode, tucked rarely used options behind one unfold button per area:
+    - Header (`More menus`, 8 items: `top-tabs-nav`, `AccentPaletteSelector`, `Network`, `Actions`, `quick-loader`, `APK`, `Auto-Fetch`, `Log View`, `Perf Level`, `Storybook`).
+    - Stage Stepper (`More stages`: `5 Sentence & Word Game`, `6 History`).
+    - Settings (`Unfold filtered settings`, 6 items: `PerformanceModeSettingsPanel`, `OpenRouter AI Key & Models`, `Special Characters Removal`, `Parser`, `Fetched Subtitles Info & Statistics`, `Subtitle Fetch & Automation Settings`).
+    - Learning Goals (`Unfold filtered goal options`, 2 items: `2. Blacklisted Languages`, `4. Default Source Language`).
+  - `scripts/verify-developer-menu-modes.ts`: Unit and live Chromium E2E checks across both profiles, unfold/fold toggles, reload persistence, and state continuity.
+- **Verification**:
+  - `npx tsx scripts/verify-developer-menu-modes.ts` — PASS.
+  - `npx tsx scripts/verify-user-developer-mode.ts` — PASS.
