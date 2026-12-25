@@ -312,3 +312,25 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
   - `npx tsx scripts/verify-subtitle-fetch-notification-method.ts` — PASS.
   - `compile_applet` — PASS.
   - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 270 — Simplify Approved Languages Accordion Label to "Language Targets" (2026-12-24, v2.1.179)
+- **Changes**:
+  - `src/routes/index.tsx`: Changed `learning-goal-accordion-approved-languages` title from `` `1. Language Targets & Approved Languages (${targetLanguages.length})` `` to `"Language Targets"`.
+  - Synced `src/components/LearningGoalAccordion.stories.tsx`, `scripts/verify-language-goals-importance-order.ts`, and `scripts/verify-learning-goals-folded-accordions.ts`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.179 / code 20279) — PASS.
+  - `npx tsx scripts/verify-learning-goals-folded-accordions.ts` — PASS.
+  - `npx tsx scripts/verify-language-goals-importance-order.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 271 — Remove "Show More" Unfold Buttons from Stage Stepper & Learning Goals (2026-12-24, v2.1.180)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `dev-filtered-stage-menus` ("More stages") and `dev-filtered-learning-goals-menus` ("Unfold filtered goal options") `FilteredUnfoldButton` elements, deleted unused `devFilteredStagesExpanded` / `devFilteredGoalsExpanded` state and their setter calls in `handleDeveloperMenuModeChange`, and kept `stage-step-learning`, `stage-step-history`, `narration-blacklist`, and `default-source-lang` always visible.
+  - `scripts/verify-developer-menu-modes.ts`: Updated Stage Stepper and Learning Goals assertions to confirm those items remain visible without unfold buttons.
+- **Verification**:
+  - `npm run sync-version` (v2.1.180 / code 20280) — PASS.
+  - `npx tsx scripts/verify-developer-menu-modes.ts` (unit + live Chromium E2E, 0 page errors) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).

@@ -111,9 +111,21 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-1. use the filterted by default
-2. upon fetch - show notification regarding how fetch was made (server/client , etc.)
+the "show more" is not required here
+Apply style changes to the selected element(s).
+[AIS_METADATA_SECTION_START]
+CSS selector 1: div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > details:nth-of-type(1) > div:nth-of-type(1) > div#stage-2-learning-goals-card:nth-of-type(1) > div:nth-of-type(3) > button:nth-of-type(1)
+CSS 1: {
+
+}
+CSS selector 2: div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div#accordion-stages-stepper:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(1)
+CSS 2: {
+
+}
+[AIS_METADATA_SECTION_END]
 ```
+
+
 
 
 

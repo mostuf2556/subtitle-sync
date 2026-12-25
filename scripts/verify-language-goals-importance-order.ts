@@ -43,7 +43,7 @@ assert.ok(
 
 assert.ok(
   indexTsx.includes(
-    "title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}",
+    'title="Language Targets"',
   ),
   "Advanced Mode Language Targets title must reflect #1 priority",
 );

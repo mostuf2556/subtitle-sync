@@ -68,7 +68,7 @@ export const MobileNarrowLongTitleAndBadge: Story = {
     <div className="w-[300px] space-y-2 border border-dashed border-border p-2 rounded-lg bg-background">
       <LearningGoalAccordion
         id="mobile-approved"
-        title="1. Language Targets & Approved Languages (3)"
+        title="Language Targets"
         icon={<BookOpen className="h-3.5 w-3.5" />}
         badge={
           <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-44 block">

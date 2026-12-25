@@ -108,16 +108,14 @@ async function runLiveE2E() {
     assert.equal(await page.locator("#quick-loader-button").isVisible(), false);
     console.log("PASS (Header Filtered & Unfold): rare tools hidden until unfolded.");
 
-    // Stage Stepper: secondary stages folded
+    // Stage Stepper: all stages stay visible without an unfold button
     assert.equal(await page.getByTestId("stage-step-1").isVisible(), true);
     assert.equal(await page.getByTestId("stage-step-2").isVisible(), true);
     assert.equal(await page.getByTestId("stage-step-3").isVisible(), true);
     assert.equal(await page.getByTestId("stage-step-4").isVisible(), true);
-    assert.equal(await page.getByTestId("stage-step-learning").isVisible(), false);
-    const stageUnfoldBtn = page.getByTestId("dev-filtered-stage-menus-toggle");
-    await stageUnfoldBtn.click();
     assert.equal(await page.getByTestId("stage-step-learning").isVisible(), true);
-    console.log("PASS (Stage Stepper Filtered & Unfold): extra stages hidden until unfolded.");
+    assert.equal(await page.getByTestId("dev-filtered-stage-menus-toggle").count(), 0);
+    console.log("PASS (Stage Stepper Always Visible): no unfold button rendered.");
 
     // Stage 4 Settings: core visible, 6 filtered accordions hidden until unfolded
     await page.getByTestId("stage-step-4").click();
@@ -138,7 +136,7 @@ async function runLiveE2E() {
     assert.equal(await page.getByTestId("settings-subtitle-fetching-accordion").isVisible(), true);
     console.log("PASS (Settings Filtered & Unfold): 6 rare sections hidden until unfolded.");
 
-    // Stage 1 Learning Goals: core visible, 2 filtered accordions hidden until unfolded
+    // Stage 1 Learning Goals: all goal accordions stay visible without an unfold button
     await page.getByTestId("stage-step-1").click();
     const langDetails = page.locator('details[data-panel-id="languages"]');
     if ((await langDetails.getAttribute("open")) === null) {
@@ -155,24 +153,14 @@ async function runLiveE2E() {
     );
     assert.equal(
       await page.getByTestId("learning-goal-accordion-narration-blacklist").isVisible(),
-      false,
-    );
-    assert.equal(
-      await page.getByTestId("learning-goal-accordion-default-source-lang").isVisible(),
-      false,
-    );
-
-    const goalsUnfoldBtn = page.getByTestId("dev-filtered-learning-goals-menus-toggle");
-    await goalsUnfoldBtn.click();
-    assert.equal(
-      await page.getByTestId("learning-goal-accordion-narration-blacklist").isVisible(),
       true,
     );
     assert.equal(
       await page.getByTestId("learning-goal-accordion-default-source-lang").isVisible(),
       true,
     );
-    console.log("PASS (Learning Goals Filtered & Unfold): 2 rare sections hidden until unfolded.");
+    assert.equal(await page.getByTestId("dev-filtered-learning-goals-menus-toggle").count(), 0);
+    console.log("PASS (Learning Goals Always Visible): no unfold button rendered.");
 
     // Reload persistence
     await page.reload({ waitUntil: "domcontentloaded", timeout: 25000 });

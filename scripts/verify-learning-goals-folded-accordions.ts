@@ -61,7 +61,7 @@ const subtitlesTableContent = fs.readFileSync(
 
 assert.ok(
   indexContent.includes('id="approved-languages"') &&
-    indexContent.includes('title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}'),
+    indexContent.includes('title="Language Targets"'),
   "Language Targets must be wrapped in LearningGoalAccordion",
 );
 assert.ok(

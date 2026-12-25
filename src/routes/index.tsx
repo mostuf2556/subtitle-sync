@@ -1944,9 +1944,7 @@ function Index() {
   );
   const isFilteredDevMenus = developerMenuMode === "filtered";
   const [devFilteredHeaderExpanded, setDevFilteredHeaderExpanded] = useState(false);
-  const [devFilteredStagesExpanded, setDevFilteredStagesExpanded] = useState(false);
   const [devFilteredSettingsExpanded, setDevFilteredSettingsExpanded] = useState(false);
-  const [devFilteredGoalsExpanded, setDevFilteredGoalsExpanded] = useState(false);
   const [debugMode, setDebugModeState] = useState<boolean>(() => {
     return isDeveloperModeEnabled(typeof window !== "undefined" ? window.location.search : "");
   });
@@ -2025,9 +2023,7 @@ function Index() {
     saveDeveloperMenuMode(nextMode);
     if (nextMode === "filtered") {
       setDevFilteredHeaderExpanded(false);
-      setDevFilteredStagesExpanded(false);
       setDevFilteredSettingsExpanded(false);
-      setDevFilteredGoalsExpanded(false);
     }
   }, []);
 
@@ -12591,13 +12587,7 @@ function Index() {
                           setShowWordBalloonLearningView(true);
                           setOpenPanels((prev) => ({ ...prev, player: true }));
                         }}
-                        className={`${
-                          isFilteredDevMenus &&
-                          !devFilteredStagesExpanded &&
-                          currentAccordionStage !== 5
-                            ? "hidden"
-                            : "flex"
-                        } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
+                        className={`flex px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                           currentAccordionStage === 5
                             ? "bg-primary text-primary-foreground shadow"
                             : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12618,13 +12608,7 @@ function Index() {
                             setShowWordBalloonLearningView(false);
                             setCurrentAccordionStage(6);
                           }}
-                          className={`${
-                            isFilteredDevMenus &&
-                            !devFilteredStagesExpanded &&
-                            currentAccordionStage !== 6
-                              ? "hidden"
-                              : "flex"
-                          } px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
+                          className={`flex px-3 py-1.5 rounded-lg text-xs font-medium transition-colors items-center gap-1.5 ${
                             currentAccordionStage === 6
                               ? "bg-primary text-primary-foreground shadow"
                               : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
@@ -12635,20 +12619,6 @@ function Index() {
                           </span>
                           <span>History</span>
                         </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {isFilteredDevMenus && (
-                        <FilteredUnfoldButton
-                          inline
-                          testId="dev-filtered-stage-menus"
-                          expanded={devFilteredStagesExpanded}
-                          onToggle={() => setDevFilteredStagesExpanded((prev) => !prev)}
-                          label="More stages"
-                          expandedLabel="Hide stages"
-                          count={debugMode ? 2 : 1}
-                        />
                       )}
                     </div>
                   </div>
@@ -15967,7 +15937,7 @@ function Index() {
                                         {/* 1. Language Targets (Approve Favorite Languages to Learn) */}
                                         <LearningGoalAccordion
                                           id="approved-languages"
-                                          title={`1. Language Targets & Approved Languages (${targetLanguages.length})`}
+                                          title="Language Targets"
                                           icon={<BookOpen className="h-3.5 w-3.5 text-primary" />}
                                           badge={
                                             <span className="text-muted-foreground text-[10px] font-mono truncate max-w-full sm:max-w-44 block">
@@ -16230,13 +16200,7 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 2. Blacklisted Languages */}
-                                        <div
-                                          className={
-                                            isFilteredDevMenus && !devFilteredGoalsExpanded
-                                              ? "hidden"
-                                              : ""
-                                          }
-                                        >
+                                        <div>
                                           <LearningGoalAccordion
                                             id="narration-blacklist"
                                             title={`2. Blacklisted Languages (${ttsBlacklist.length})`}
@@ -17543,13 +17507,7 @@ function Index() {
                                         </LearningGoalAccordion>
 
                                         {/* 4. Default Source Language from Successfully Fetched Subtitles */}
-                                        <div
-                                          className={
-                                            isFilteredDevMenus && !devFilteredGoalsExpanded
-                                              ? "hidden"
-                                              : ""
-                                          }
-                                        >
+                                        <div>
                                           <LearningGoalAccordion
                                             id="default-source-lang"
                                             title="4. Default Source Language"
@@ -17641,19 +17599,6 @@ function Index() {
                                             </MemoBlock>
                                           </LearningGoalAccordion>
                                         </div>
-
-                                        {isFilteredDevMenus && (
-                                          <FilteredUnfoldButton
-                                            testId="dev-filtered-learning-goals-menus"
-                                            expanded={devFilteredGoalsExpanded}
-                                            onToggle={() =>
-                                              setDevFilteredGoalsExpanded((prev) => !prev)
-                                            }
-                                            label="Unfold filtered goal options"
-                                            expandedLabel="Hide filtered goal options"
-                                            count={2}
-                                          />
-                                        )}
                                       </div>
                                     );
                                   })()}
