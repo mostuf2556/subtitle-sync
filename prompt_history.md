@@ -25,3 +25,52 @@ user mode vs developer mode - the user mode lacks language goals settings
 
 4. user mode -  show future tts-play records and signify which records already played
 ```
+
+### Prompt 259 (2026-12-24)
+```
+1. use distinct coloring per accordion type make it easier to spot and quickly using it
+
+2. export localstorage settings should exclude video related info and include only user preferences
+
+3. user should be able to duplicate, rename,select  and edit language goals profiles
+```
+
+### Prompt 260 (2026-12-24)
+```
+AGENTS.md - all use prefernces are to be saved to localstorage using auto-save mode
+```
+
+### Prompt 261 (2026-12-24)
+```
+api keys are to be saved persistently between app installs
+```
+
+
+### Prompt 262 (2026-12-24)
+```
+after clicking it once - enlarge the floating buttons for x=5 secods (configurable on settings)
+Apply style changes to the selected element(s).
+[AIS_METADATA_SECTION_START]
+CSS selector 1: div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(5) > button:nth-of-type(1)
+CSS 1: {
+
+}
+[AIS_METADATA_SECTION_END]
+```
+
+
+### Prompt 263 (2026-12-24)
+```
+rm it
+Apply style changes to the selected element(s).
+[AIS_METADATA_SECTION_START]
+CSS selector 1: div#root:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1)
+CSS 1: {
+
+}
+CSS selector 2: div#root:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button#header-bg-diversity-toggle:nth-of-type(3)
+CSS 2: {
+
+}
+[AIS_METADATA_SECTION_END]
+```

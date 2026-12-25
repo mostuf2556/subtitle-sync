@@ -11,6 +11,10 @@ import {
 } from "@/utils/logBuffer";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import {
+  subscribeFloatingButtonsEnlarge,
+  triggerFloatingButtonsEnlarge,
+} from "@/utils/floatingButtonPreferences";
 
 export interface FloatingErrorButtonProps {
   className?: string;
@@ -30,6 +34,33 @@ export const FloatingErrorButton: React.FC<FloatingErrorButtonProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [copiedMode, setCopiedMode] = useState<string | null>(null);
   const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
+  const [isEnlarged, setIsEnlarged] = useState(false);
+  const enlargeTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = subscribeFloatingButtonsEnlarge((durationSec) => {
+      if (enlargeTimerRef.current) {
+        clearTimeout(enlargeTimerRef.current);
+        enlargeTimerRef.current = null;
+      }
+      if (durationSec <= 0) {
+        setIsEnlarged(false);
+        return;
+      }
+      setIsEnlarged(true);
+      enlargeTimerRef.current = setTimeout(() => {
+        setIsEnlarged(false);
+        enlargeTimerRef.current = null;
+      }, durationSec * 1000);
+    });
+    return () => {
+      unsubscribe();
+      if (enlargeTimerRef.current) {
+        clearTimeout(enlargeTimerRef.current);
+        enlargeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Position state with default top-right (offset from top bar)
   const [position, setPosition] = useState<{ x: number; y: number }>(() => {
@@ -224,6 +255,7 @@ export const FloatingErrorButton: React.FC<FloatingErrorButtonProps> = ({
           type="button"
           data-testid="floating-error-button"
           data-action="floating-alert-button"
+          data-enlarged={isEnlarged ? "true" : "false"}
           aria-label={`Open error inspector: ${errors.length} active error${errors.length > 1 ? "s" : ""}`}
           title={`Error rising: ${errors.length} error${errors.length > 1 ? "s" : ""}. Latest: ${latestError?.message}. Click to inspect in log.`}
           onClick={(e) => {
@@ -231,6 +263,7 @@ export const FloatingErrorButton: React.FC<FloatingErrorButtonProps> = ({
               e.preventDefault();
               return;
             }
+            triggerFloatingButtonsEnlarge();
             // Lead directly to universal log element and open inspector modal
             if (latestError) {
               leadToLogRecord(latestError.id);
@@ -239,7 +272,9 @@ export const FloatingErrorButton: React.FC<FloatingErrorButtonProps> = ({
             }
             setIsOpen(true);
           }}
-          className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-rose-500 bg-rose-600 text-white shadow-2xl shadow-rose-500/50 hover:bg-rose-700 active:scale-95 transition-transform duration-150 animate-bounce"
+          className={`relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-rose-500 bg-rose-600 text-white shadow-2xl shadow-rose-500/50 hover:bg-rose-700 active:scale-95 transition-all duration-200 ${
+            isEnlarged ? "scale-[1.35]" : "animate-bounce"
+          }`}
         >
           <AlertTriangle className="h-6 w-6 fill-current text-white shrink-0" />
           <span

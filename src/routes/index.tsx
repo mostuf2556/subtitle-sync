@@ -67,7 +67,6 @@ import {
   X,
   Globe,
   Shuffle,
-  Palette,
   Download,
   Upload,
   Gamepad2,
@@ -316,7 +315,6 @@ import { VideoInstancesSwiper } from "@/components/VideoInstancesSwiper";
 import { VideoPlaybackControls } from "@/components/VideoPlaybackControls";
 import { ExperimentalAutomateSubtitlesBar } from "@/components/ExperimentalAutomateSubtitlesBar";
 import {
-  AccentPaletteSelector,
   applyAccentPalette,
   applyAccentBgOpacity,
   getSavedAccentPalette,
@@ -368,6 +366,7 @@ import {
   DEFAULT_SIMPLE_PARSER_CONFIG,
 } from "@/utils/newSubtitlesParser";
 import { PerformanceModeSettingsPanel } from "@/components/shared/PerformanceModeSettingsPanel";
+import { FloatingButtonEnlargeSettingCard } from "@/components/shared/FloatingButtonEnlargeSettingCard";
 import { WordTranslationLanguageSelector } from "@/components/shared/WordTranslationLanguageSelector";
 import { WordOrSentenceLangSelect } from "@/components/shared/WordOrSentenceLangSelect";
 import { PerformanceLevelGraphWidget } from "@/components/PerformanceLevelGraphWidget";
@@ -567,6 +566,7 @@ import {
   getStoredRatioCompositions,
   saveRatioComposition,
   updateRatioComposition,
+  duplicateRatioComposition,
   deleteRatioComposition,
   getActiveRatioCompositionId,
   setActiveRatioCompositionId,
@@ -655,7 +655,12 @@ declare global {
 
 type SpeechProgress = { lang: string; row: number; start: number; end: number } | null;
 type Theme = "light" | "dark" | "dark-blue";
-import { type PanelId, PANELS, ACCORDION_THEMES } from "@/config/accordionThemes";
+import {
+  type PanelId,
+  PANELS,
+  ACCORDION_THEMES,
+  SETTINGS_ACCORDION_THEMES,
+} from "@/config/accordionThemes";
 
 let activeSpeechJobId = 0;
 let speechQueueGeneration = 0;
@@ -4300,6 +4305,19 @@ function Index() {
     ],
   );
 
+  const handleDuplicateRatioComposition = useCallback((id: string) => {
+    try {
+      const duplicated = duplicateRatioComposition(id);
+      if (duplicated) {
+        setStoredCompositions(getStoredRatioCompositions());
+        setActiveRatioCompositionIdState(duplicated.id);
+        notifySubtitleFetch("completed", `Duplicated profile "${duplicated.name}"!`, duplicated.id);
+      }
+    } catch (err: unknown) {
+      console.warn("Duplicate learning profile error:", err);
+    }
+  }, []);
+
   const handleDeleteRatioComposition = useCallback(
     (id: string) => {
       deleteRatioComposition(id);
@@ -4561,10 +4579,8 @@ function Index() {
   }, [videoId]);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [theme, setTheme] = useState<Theme>("dark-blue");
-  const [accentPalette, setAccentPalette] = useState<AccentPaletteId>(() =>
-    getSavedAccentPalette(),
-  );
-  const [accentBgOpacity, setAccentBgOpacity] = useState<number>(() => getSavedAccentBgOpacity());
+  const [accentPalette] = useState<AccentPaletteId>(() => getSavedAccentPalette());
+  const [accentBgOpacity] = useState<number>(() => getSavedAccentBgOpacity());
   useEffect(() => {
     applyAccentPalette(accentPalette);
   }, [accentPalette]);
@@ -4807,7 +4823,7 @@ function Index() {
     });
   }, []);
 
-  const [bgDiversity, setBgDiversity] = useState<boolean>(() => {
+  const [bgDiversity] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       try {
         return localStorage.getItem("yt_bg_diversity_mode") === "true";
@@ -4817,20 +4833,6 @@ function Index() {
     }
     return false;
   });
-
-  const handleToggleBgDiversity = useCallback(() => {
-    setBgDiversity((prev) => {
-      const next = !prev;
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("yt_bg_diversity_mode", String(next));
-        } catch {
-          // ignore
-        }
-      }
-      return next;
-    });
-  }, []);
   const [onDemandTranslations, setOnDemandTranslations] = useState<
     Record<string, Record<number, string>>
   >({});
@@ -11097,6 +11099,7 @@ function Index() {
             onSelectComposition: handleSelectRatioComposition,
             onSaveProfile: handleSaveComposition,
             onUpdateProfile: handleUpdateRatioComposition,
+            onDuplicateProfile: handleDuplicateRatioComposition,
             onDeleteProfile: handleDeleteRatioComposition,
             baseLanguage,
             baseLanguageName,
@@ -11262,29 +11265,6 @@ function Index() {
                     className={`h-3 w-3 ${debugMode ? "text-amber-500 dark:text-amber-400" : "text-muted-foreground"}`}
                   />
                   <span>Debug {debugMode ? "ON" : "OFF"}</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  id="header-bg-diversity-toggle"
-                  data-testid="header-bg-diversity-toggle"
-                  onClick={handleToggleBgDiversity}
-                  className={`h-6 px-2 text-[11px] font-medium rounded-full border flex items-center gap-1 transition-all shrink-0 ${
-                    bgDiversity
-                      ? "bg-purple-500/20 text-purple-700 dark:text-purple-300 border-purple-500/50 shadow-xs ring-1 ring-purple-500/30"
-                      : "bg-muted/40 text-muted-foreground border-border/80 hover:text-foreground hover:bg-muted"
-                  }`}
-                  title={
-                    bgDiversity
-                      ? "Diverse background styling is active. Click to switch to standard background."
-                      : "Switch to diverse background styling (subtle ambient gradient and contrast)."
-                  }
-                >
-                  <Palette
-                    className={`h-3 w-3 ${bgDiversity ? "text-purple-500 dark:text-purple-400" : "text-muted-foreground"}`}
-                  />
-                  <span>Theme {bgDiversity ? "Diverse" : "Standard"}</span>
                 </Button>
                 <Button
                   type="button"
@@ -11479,16 +11459,6 @@ function Index() {
                   </Button>
                 );
               })}
-            </div>
-
-            {/* Colorful Accent Palette Selector layered over dominant background */}
-            <div className={isFilteredDevMenus && !devFilteredHeaderExpanded ? "hidden" : ""}>
-              <AccentPaletteSelector
-                accent={accentPalette}
-                onChange={setAccentPalette}
-                bgOpacity={accentBgOpacity}
-                onBgOpacityChange={setAccentBgOpacity}
-              />
             </div>
 
             {/* Action Toolbar Cluster */}
@@ -11718,7 +11688,7 @@ function Index() {
                   onToggle={() => setDevFilteredHeaderExpanded((prev) => !prev)}
                   label="More menus"
                   expandedLabel="Hide menus"
-                  count={8}
+                  count={7}
                 />
               )}
             </div>
@@ -12013,6 +11983,7 @@ function Index() {
                           onSelectComposition={handleSelectRatioComposition}
                           onSaveProfile={handleSaveComposition}
                           onUpdateProfile={handleUpdateRatioComposition}
+                          onDuplicateProfile={handleDuplicateRatioComposition}
                           onDeleteProfile={handleDeleteRatioComposition}
                           compositions={storedCompositions}
                         />
@@ -12203,6 +12174,7 @@ function Index() {
                     onSelectComposition={handleSelectRatioComposition}
                     onSaveProfile={handleSaveComposition}
                     onUpdateProfile={handleUpdateRatioComposition}
+                    onDuplicateProfile={handleDuplicateRatioComposition}
                     onDeleteProfile={handleDeleteRatioComposition}
                     compositions={storedCompositions}
                   />
@@ -13206,6 +13178,7 @@ function Index() {
                                       onSelectComposition={handleSelectRatioComposition}
                                       onSaveProfile={handleSaveComposition}
                                       onUpdateProfile={handleUpdateRatioComposition}
+                                      onDuplicateProfile={handleDuplicateRatioComposition}
                                       onDeleteProfile={handleDeleteRatioComposition}
                                       compositions={storedCompositions}
                                     />
@@ -13625,16 +13598,23 @@ function Index() {
 
                                 {/* OpenRouter Key & Models Accordion (1st accordion, moved upper into its own dedicated accordion) */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.openrouter.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.openrouter.panelBg} ${SETTINGS_ACCORDION_THEMES.openrouter.borderLeft}`}
                                   data-testid="settings-openrouter-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.openrouter.summaryBg} ${SETTINGS_ACCORDION_THEMES.openrouter.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <Key className="h-4 w-4 text-primary" />
+                                      <Key
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.openrouter.iconText}`}
+                                      />
                                       <span>OpenRouter AI Key &amp; Models</span>
                                       <Badge
                                         variant="outline"
@@ -13681,12 +13661,19 @@ function Index() {
 
                                 {/* TTS Service Accordion (2nd accordion, moved upper into its own dedicated accordion) */}
                                 <details
-                                  className="group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs"
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.ttsService.tagColor
+                                  }
+                                  className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.ttsService.panelBg} ${SETTINGS_ACCORDION_THEMES.ttsService.borderLeft}`}
                                   data-testid="settings-tts-service-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.ttsService.summaryBg} ${SETTINGS_ACCORDION_THEMES.ttsService.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Volume2 className="h-4 w-4 text-primary" />
+                                      <Volume2
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.ttsService.iconText}`}
+                                      />
                                       <span>TTS Service (Alternative Speech &amp; Voices)</span>
                                       <Badge
                                         variant="outline"
@@ -13887,12 +13874,17 @@ function Index() {
 
                                 {/* General Playback & Audio Settings */}
                                 <details
-                                  className="group rounded-xl border border-border bg-card/60 overflow-hidden shadow-xs"
+                                  data-accordion-color={SETTINGS_ACCORDION_THEMES.playback.tagColor}
+                                  className={`group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.playback.panelBg} ${SETTINGS_ACCORDION_THEMES.playback.borderLeft}`}
                                   data-testid="settings-playback-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-foreground hover:bg-muted/40 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.playback.summaryBg} ${SETTINGS_ACCORDION_THEMES.playback.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Volume2 className="h-4 w-4 text-emerald-500" />
+                                      <Volume2
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.playback.iconText}`}
+                                      />
                                       <span>General Playback &amp; Audio Settings</span>
                                     </div>
                                     <ChevronDown className="h-4 w-4 text-muted-foreground group-open:rotate-180 transition-transform" />
@@ -14746,6 +14738,8 @@ function Index() {
                                           </span>
                                         </label>
                                       </div>
+                                      {/* Floating Buttons Enlarge Duration Setting */}
+                                      <FloatingButtonEnlargeSettingCard />
                                     </div>
                                   </div>
                                 </details>
@@ -14763,17 +14757,24 @@ function Index() {
 
                                 {/* Sub-Accordion 2: Special Characters Removal (Stage 3) */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.charsRemoval.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.charsRemoval.panelBg} ${SETTINGS_ACCORDION_THEMES.charsRemoval.borderLeft}`}
                                   open
                                   data-testid="settings-chars-removal-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.charsRemoval.summaryBg} ${SETTINGS_ACCORDION_THEMES.charsRemoval.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Sparkles className="h-4 w-4 text-indigo-500" />
+                                      <Sparkles
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.charsRemoval.iconText}`}
+                                      />
                                       <span>Special Characters Removal</span>
                                       <Badge
                                         variant="outline"
@@ -14803,17 +14804,22 @@ function Index() {
 
                                 {/* Sub-Accordion 3: Parser (Sentence Splitting) (Stage 4) */}
                                 <details
+                                  data-accordion-color={SETTINGS_ACCORDION_THEMES.parser.tagColor}
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-amber-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.parser.panelBg} ${SETTINGS_ACCORDION_THEMES.parser.borderLeft}`}
                                   open
                                   data-testid="settings-parser-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.parser.summaryBg} ${SETTINGS_ACCORDION_THEMES.parser.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Split className="h-4 w-4 text-amber-500" />
+                                      <Split
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.parser.iconText}`}
+                                      />
                                       <span>Parser (Sentence Splitting)</span>
                                       <Badge
                                         variant="outline"
@@ -14843,16 +14849,23 @@ function Index() {
 
                                 {/* Sub-Accordion 4: Fetched Subtitles Info & Statistics */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.fetchedSubtitles.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-sky-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.panelBg} ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.borderLeft}`}
                                   data-testid="settings-fetched-subtitles-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-sky-700 dark:text-sky-300 hover:bg-sky-50/50 dark:hover:bg-sky-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.summaryBg} ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Film className="h-4 w-4 text-sky-500" />
+                                      <Film
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.fetchedSubtitles.iconText}`}
+                                      />
                                       <span>Fetched Subtitles Info &amp; Statistics</span>
                                       <Badge
                                         variant="outline"
@@ -14908,20 +14921,27 @@ function Index() {
 
                                 {/* Sub-Accordion 5: Subtitle Fetch & Automation Settings */}
                                 <details
+                                  data-accordion-color={
+                                    SETTINGS_ACCORDION_THEMES.subtitleFetching.tagColor
+                                  }
                                   className={`${
                                     isFilteredDevMenus && !devFilteredSettingsExpanded
                                       ? "hidden "
                                       : ""
-                                  }group rounded-xl border border-indigo-500/30 bg-card/60 overflow-hidden shadow-xs`}
+                                  }group rounded-xl border overflow-hidden shadow-xs ${SETTINGS_ACCORDION_THEMES.subtitleFetching.panelBg} ${SETTINGS_ACCORDION_THEMES.subtitleFetching.borderLeft}`}
                                   data-testid="settings-subtitle-fetching-accordion"
                                 >
-                                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition">
+                                  <summary
+                                    className={`flex items-center justify-between p-3 cursor-pointer list-none select-none font-semibold text-xs uppercase tracking-wider transition ${SETTINGS_ACCORDION_THEMES.subtitleFetching.summaryBg} ${SETTINGS_ACCORDION_THEMES.subtitleFetching.titleText}`}
+                                  >
                                     <div className="flex items-center gap-2">
-                                      <Sliders className="h-4 w-4 text-indigo-500" />
+                                      <Sliders
+                                        className={`h-4 w-4 ${SETTINGS_ACCORDION_THEMES.subtitleFetching.iconText}`}
+                                      />
                                       <span>Subtitle Fetch &amp; Automation Settings</span>
                                       <Badge
                                         variant="outline"
-                                        className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30"
+                                        className={`text-[10px] ${SETTINGS_ACCORDION_THEMES.subtitleFetching.badgeBg}`}
                                       >
                                         Fetch &amp; Pacing
                                       </Badge>
@@ -15794,6 +15814,7 @@ function Index() {
                                       onSelectComposition={handleSelectRatioComposition}
                                       onSaveProfile={handleSaveComposition}
                                       onUpdateProfile={handleUpdateRatioComposition}
+                                      onDuplicateProfile={handleDuplicateRatioComposition}
                                       onDeleteProfile={handleDeleteRatioComposition}
                                       compositions={storedCompositions}
                                     />
@@ -16280,6 +16301,9 @@ function Index() {
                                                     }
                                                     onSaveProfile={handleSaveComposition}
                                                     onUpdateProfile={handleUpdateRatioComposition}
+                                                    onDuplicateProfile={
+                                                      handleDuplicateRatioComposition
+                                                    }
                                                     onDeleteProfile={handleDeleteRatioComposition}
                                                     compositions={storedCompositions}
                                                   />

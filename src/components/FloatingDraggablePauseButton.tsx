@@ -42,6 +42,12 @@ import {
   isWebSpeechTtsAvailable,
   stopActiveNativeTtsDiagnostic,
 } from "@/utils/nativeTtsDiagnostic";
+import {
+  getFloatingEnlargeDurationSec,
+  subscribeFloatingButtonsEnlarge,
+  subscribeFloatingEnlargeDuration,
+  triggerFloatingButtonsEnlarge,
+} from "@/utils/floatingButtonPreferences";
 
 export interface FloatingDraggablePauseButtonProps {
   isSetupPaused: boolean;
@@ -208,12 +214,55 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
     const [isDragging, setIsDragging] = useState(false);
     const [isHovered, setIsHovered] = useState(false);
     const [showPlaytimeMobile, setShowPlaytimeMobile] = useState(false);
+    const [isEnlarged, setIsEnlarged] = useState(false);
+    const [enlargeDurationSec, setEnlargeDurationSec] = useState<number>(() =>
+      getFloatingEnlargeDurationSec(),
+    );
+    const enlargeTimerRef = useRef<NodeJS.Timeout | null>(null);
     const mobileTooltipTimerRef = useRef<NodeJS.Timeout | null>(null);
     const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
     const dragStartRef = useRef<{ clientX: number; clientY: number } | null>(null);
     const startPosRef = useRef<Position>({ x: 0, y: 0 });
     const hasMovedRef = useRef<boolean>(false);
     const containerRef = useRef<HTMLDivElement>(null);
+
+    const activateEnlarge = useCallback((durationSec: number) => {
+      if (enlargeTimerRef.current) {
+        clearTimeout(enlargeTimerRef.current);
+        enlargeTimerRef.current = null;
+      }
+      if (durationSec <= 0) {
+        setIsEnlarged(false);
+        return;
+      }
+      setIsEnlarged(true);
+      enlargeTimerRef.current = setTimeout(() => {
+        setIsEnlarged(false);
+        enlargeTimerRef.current = null;
+      }, durationSec * 1000);
+    }, []);
+
+    useEffect(() => {
+      const unsubscribeDuration = subscribeFloatingEnlargeDuration((next) => {
+        setEnlargeDurationSec(next);
+        if (next <= 0 && enlargeTimerRef.current) {
+          clearTimeout(enlargeTimerRef.current);
+          enlargeTimerRef.current = null;
+          setIsEnlarged(false);
+        }
+      });
+      const unsubscribeEnlarge = subscribeFloatingButtonsEnlarge((durationSec) => {
+        activateEnlarge(durationSec);
+      });
+      return () => {
+        unsubscribeDuration();
+        unsubscribeEnlarge();
+        if (enlargeTimerRef.current) {
+          clearTimeout(enlargeTimerRef.current);
+          enlargeTimerRef.current = null;
+        }
+      };
+    }, [activateEnlarge]);
 
     const refreshCredentialState = useCallback(() => {
       setCredentialSnapshot(getCredentialStatusSnapshot());
@@ -421,6 +470,8 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         e?.stopPropagation();
         return;
       }
+
+      triggerFloatingButtonsEnlarge();
 
       // Active state of combined (tts-play & video-player & listening-game) player
       const isPlayingCombined = Boolean(isVideoPlaying || isSpeaking);
@@ -656,6 +707,8 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
       <div
         ref={containerRef}
         data-testid="floating-draggable-pause-container"
+        data-enlarged={isEnlarged ? "true" : "false"}
+        data-enlarge-seconds={enlargeDurationSec}
         role="region"
         aria-label="Floating Controls Controller"
         style={{
@@ -679,6 +732,8 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
           type="button"
           data-testid="floating-pause-button"
           data-dropdown-trigger="true"
+          data-enlarged={isEnlarged ? "true" : "false"}
+          data-enlarge-seconds={enlargeDurationSec}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-pressed={isSetupPaused}
@@ -709,8 +764,12 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
             e.stopPropagation();
             setIsOpen((prev) => !prev);
           }}
-          className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl backdrop-blur-md transition-all duration-150 active:scale-95 ${
-            isDragging ? "cursor-grabbing opacity-90 scale-105" : "cursor-grab hover:scale-105"
+          className={`flex h-12 w-12 items-center justify-center rounded-full border shadow-2xl backdrop-blur-md transition-all duration-200 active:scale-95 ${
+            isDragging
+              ? "cursor-grabbing opacity-90 scale-105"
+              : isEnlarged
+                ? "cursor-grab scale-[1.35] z-10 ring-4 ring-primary/40"
+                : "cursor-grab hover:scale-105"
           } ${
             !isPlaybackActive
               ? "border-emerald-500 bg-emerald-600 text-white shadow-emerald-500/40 hover:bg-emerald-700 ring-2 ring-emerald-400/50"
@@ -741,6 +800,7 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
         <button
           type="button"
           data-testid="floating-menu-toggle-btn"
+          data-enlarged={isEnlarged ? "true" : "false"}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           aria-label={`Floating settings (OpenRouter: ${getCredentialBadgeText(effectiveOpenRouterStatus)}, TTS Token: ${getCredentialBadgeText(effectiveTtsTokenStatus)})`}
@@ -759,7 +819,9 @@ export const FloatingDraggablePauseButton: React.FC<FloatingDraggablePauseButton
             hasMovedRef.current = false;
             setIsOpen((prev) => !prev);
           }}
-          className={`absolute -top-3 ${alignsRight ? "-right-1" : "-left-1"} flex items-center gap-1 rounded-full bg-background/95 border border-border/90 px-1.5 py-0.5 text-[9px] font-semibold text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-transform active:scale-95 whitespace-nowrap cursor-pointer`}
+          className={`absolute -top-3 ${alignsRight ? "-right-1 origin-bottom-right" : "-left-1 origin-bottom-left"} flex items-center gap-1 rounded-full bg-background/95 border border-border/90 px-1.5 py-0.5 text-[9px] font-semibold text-foreground shadow-md backdrop-blur-sm hover:bg-muted transition-all duration-200 active:scale-95 whitespace-nowrap cursor-pointer ${
+            isEnlarged ? "scale-125 -translate-y-2.5 z-20" : ""
+          }`}
         >
           <SlidersHorizontal className="h-2.5 w-2.5 text-muted-foreground shrink-0" />
           <span

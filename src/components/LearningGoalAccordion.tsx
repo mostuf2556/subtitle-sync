@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronDown, Hourglass, Pin, PinOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { resolveLearningGoalAccordionTheme } from "@/config/accordionThemes";
 
 export const LEARNING_GOAL_AUTO_FOLD_SECONDS = 10;
 
@@ -93,6 +94,7 @@ export const LearningGoalAccordion: React.FC<LearningGoalAccordionProps> = React
     };
 
     const actualTestId = testId || `learning-goal-accordion-${id}`;
+    const theme = resolveLearningGoalAccordionTheme(id);
 
     const showTimeout = autoTimeout && open && !pinned;
 
@@ -100,32 +102,42 @@ export const LearningGoalAccordion: React.FC<LearningGoalAccordionProps> = React
       <details
         data-testid={actualTestId}
         data-learning-goal-accordion={id}
+        data-accordion-color={theme.tagColor}
         open={open}
         onPointerDown={markActivity}
         onKeyDown={markActivity}
         onFocus={markActivity}
         onToggle={(event) => setOpen(event.currentTarget.open)}
-        className={`group min-w-0 max-w-full overflow-hidden rounded-lg border border-border/80 bg-card/70 shadow-xs transition-all [overflow-anchor:none] ${className}`}
+        className={`group min-w-0 max-w-full overflow-hidden rounded-lg border shadow-xs transition-all [overflow-anchor:none] ${theme.panelBg} ${theme.borderLeft} ${className}`}
       >
         <summary
           data-testid={`learning-goal-summary-${id}`}
-          className="flex flex-wrap sm:flex-nowrap cursor-pointer list-none items-start sm:items-center gap-x-2 gap-y-1.5 p-2.5 marker:hidden [&::-webkit-details-marker]:hidden hover:bg-muted/40 transition-colors select-none rounded-lg min-w-0 max-w-full"
+          className={`flex flex-wrap sm:flex-nowrap cursor-pointer list-none items-start sm:items-center gap-x-2 gap-y-1.5 p-2.5 marker:hidden [&::-webkit-details-marker]:hidden transition-colors select-none min-w-0 max-w-full ${theme.summaryBg}`}
         >
           <ChevronDown
             aria-hidden="true"
-            className={`size-4 text-muted-foreground transition-transform duration-200 shrink-0 mt-0.5 sm:mt-0 order-1 ${
-              open ? "rotate-180 text-foreground" : ""
+            className={`size-4 transition-transform duration-200 shrink-0 mt-0.5 sm:mt-0 order-1 ${theme.iconText || "text-muted-foreground"} ${
+              open ? "rotate-180" : ""
             }`}
           />
 
           <div className="flex items-start sm:items-center gap-2 flex-1 min-w-0 sm:mr-auto order-1">
-            {icon && <span className="text-primary shrink-0 mt-0.5 sm:mt-0">{icon}</span>}
+            {icon && (
+              <span className={`shrink-0 mt-0.5 sm:mt-0 ${theme.iconText || "text-primary"}`}>
+                {icon}
+              </span>
+            )}
             <span
               data-testid={`learning-goal-title-${id}`}
-              className="font-semibold text-xs text-foreground leading-snug whitespace-normal break-words sm:truncate"
+              className={`font-semibold text-xs leading-snug whitespace-normal break-words sm:truncate ${theme.titleText || "text-foreground"}`}
             >
               {title}
             </span>
+            <span
+              data-testid={`learning-goal-color-dot-${id}`}
+              className={`hidden sm:inline-block size-2 rounded-full shrink-0 ${theme.dotBg}`}
+              aria-hidden="true"
+            />
           </div>
 
           {(badge || showTimeout) && (

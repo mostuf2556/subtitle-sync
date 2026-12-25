@@ -178,3 +178,74 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
 - **Verification**:
   - `npx tsx scripts/verify-developer-menu-modes.ts` — PASS.
   - `npx tsx scripts/verify-user-developer-mode.ts` — PASS.
+
+### Prompt 259 (2026-12-24, v2.1.168)
+1. **Distinct coloring per accordion type**
+   - Added `SETTINGS_ACCORDION_THEMES`, `LEARNING_GOAL_ACCORDION_THEMES`, and `resolveLearningGoalAccordionTheme` in `src/config/accordionThemes.ts`, and refined top-level `ACCORDION_THEMES` header/border contrast with `titleText`/`iconText`.
+   - Bound distinct color themes in `src/components/AccordionSection.tsx`, `src/components/LearningGoalAccordion.tsx`, Settings sub-accordions in `src/routes/index.tsx`, and Settings sub-accordions in `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`.
+2. **Export localStorage settings excludes video-related info**
+   - Added `VIDEO_RELATED_KEY_PREFIXES`, `VIDEO_RELATED_EXACT_KEYS`, `isVideoRelatedStorageKey`, and `isExportablePreferenceKey` in `src/utils/settingsBackupManager.ts` so exports (and imports) strictly exclude video library/history, cached subtitles, per-video settings, observed timedtext URLs, multi-instance state, and ephemeral caches.
+   - Updated `src/components/SettingsBackupModal.tsx` export description copy.
+3. **Duplicate, rename, select, and edit language goals profiles**
+   - Added `duplicateRatioComposition` in `src/utils/ratioCompositionsManager.ts` supporting both built-in presets and custom profiles with collision-free `(Copy)` naming.
+   - Added Duplicate button and full inline Edit Profile panel in shared `src/components/LanguageRatioCompositionSelector.tsx` (allowing editing name, ratios, speech rates, max words per sentence, skip incomplete sentences, playback order, pick word strategy, word translation language, and syncing from current app settings, with one-click Duplicate & Edit on presets).
+   - Wired `handleDuplicateRatioComposition` across all `LanguageRatioCompositionSelector` instances in `src/routes/index.tsx` and `src/components/user-mode/UserModeLanguageGoalsPanel.tsx`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.168 / code 20268) — PASS.
+  - `npx tsx scripts/verify-accordion-colors.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-profiles-crud.ts` — PASS.
+  - `npx tsx scripts/verify-prompt-259-features.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 260 (2026-12-24, v2.1.169)
+- Added **User Preferences Auto-Save to `localStorage`** rule to `AGENTS.md`: all user preferences must auto-save immediately to `localStorage` on change (no manual Save button required) and restore on load across Developer, Beginner, and User modes via shared helpers, guarding for SSR/storage errors and keeping video-specific/cache data excluded from preference exports.
+- Updated `## Last raw prompt` in `AGENTS.md` and recorded Prompt 260 in `prompt_history.md`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.169 / code 20269) — PASS.
+  - `npx tsx scripts/verify-agents-all.ts` — 23/24 PASS (Size Budget, Last Raw Prompt, Version Sync all PASS; 1 pre-existing unrelated failure in `verify-parallel-planning-mode.ts` checking an older entry in `prompt_history.md`).
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+### Prompt 261 (2026-12-24, v2.1.170)
+- Added dedicated app-private API key persistence across app installs:
+  - `src/lib/android-local-storage.ts`: Added `API_KEY_STORAGE_KEYS`, `isApiKeyStorageKey`, `serializeApiKeysSnapshotJson` (supports `allowEmpty` so intentional key clears persist), `flushAndroidApiKeysBackup`, priority sorting for `yt_speak_api_token_v1` & `yt_provider_api_key_v1`, startup hydration from `readApiKeysBackup` prior to React mount, and immediate non-debounced flush on any API key mutation.
+  - `src/types.ts`: Declared `saveApiKeysBackup` and `readApiKeysBackup` on `AndroidNativeShell`.
+  - `android-shell/app/src/main/java/com/ytviewer/app/MainActivity.kt`: Added dedicated `PREFS_API_KEYS_BACKUP` (`yt_viewer_api_keys_backup`) + `filesDir/api_keys_backup.json` atomic private storage, synchronous `saveApiKeysBackup`/`readApiKeysBackup` `@JavascriptInterface` methods, and `stripApiKeysFromSnapshot` so raw API keys are never written to public Documents external storage or logs.
+  - `update.apk.sh` & `install-apk.sh`: Back up and restore `files/api_keys_backup.json` across APK collision reinstalls using `umask 077` and guaranteed temp-file cleanup.
+  - Updated `AGENTS.md` with cross-install API key persistence note and `Last raw prompt`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.170 / code 20270) — PASS.
+  - `npx tsx scripts/verify-android-localstorage-persistence.ts` — PASS.
+  - `npx tsx scripts/verify-api-keys-persistence.ts` — PASS.
+  - `npx tsx scripts/verify-header-import-export-unredacted.ts` — PASS.
+  - `bash -n update.apk.sh && bash -n install-apk.sh` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Prompt 262 — Enlarge Floating Buttons After Single Click (Configurable Duration) (2026-12-24, v2.1.171)
+- **Changes**:
+  - `src/utils/floatingButtonPreferences.ts`: Added shared `localStorage`-backed auto-saved preference (`yt_floating_enlarge_duration_sec_v1`, default `5s`, clamped `0..30s`) and event bus (`yt:floating-enlarge-duration-changed`, `yt:floating-buttons-enlarge`).
+  - `src/components/shared/FloatingButtonEnlargeSettingCard.tsx`: Shared settings control (number input + quick presets `Off`, `3s`, `5s`, `10s`, `15s`) with immediate `localStorage` auto-save and cross-mode sync.
+  - `src/components/FloatingDraggablePauseButton.tsx`: Trigger enlargement on single click (non-drag), enlarge both `floating-pause-button` (`scale-[1.35]`, preserving `h-12 w-12 rounded-full`) and attached `floating-menu-toggle-btn` (`scale-125 -translate-y-2.5`) for the configured duration with timer reset/cleanup and `data-enlarged` / `data-enlarge-seconds` attributes.
+  - `src/components/FloatingErrorButton.tsx`: Subscribed to synchronized enlargement events and triggered enlargement on single click (non-drag) with timer cleanup and `data-enlarged`.
+  - `src/routes/index.tsx` & `src/components/beginner/tabs/BeginnerPreferencesTab.tsx`: Mounted shared `FloatingButtonEnlargeSettingCard` in both Advanced Mode Settings and Beginner Mode Global Features for parity.
+  - `scripts/verify-floating-button-enlarge.ts`: Added automated unit + static parity verification.
+- **Verification**:
+  - `npm run sync-version` (v2.1.171 / code 20271) — PASS.
+  - `npx tsx scripts/verify-floating-button-enlarge.ts` — PASS.
+  - `npx tsx scripts/verify-single-icon-floating-button.ts` — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+  - Note: `scripts/verify-floating-play-pause-toggle.ts` failed on a pre-existing unrelated assertion expecting `!isVideoPlaying ? <Play` instead of `!isPlaybackActive ? <Play`.
+
+
+### Prompt 263 — Remove Header Accent Palette Selector & Theme Diverse Toggle (2026-12-24, v2.1.172)
+- **Changes**:
+  - `src/routes/index.tsx`: Removed `<AccentPaletteSelector />` wrapper block from the main header (CSS selector 1) and `#header-bg-diversity-toggle` button (CSS selector 2), removed now-unused `Palette` and `AccentPaletteSelector` component imports, dropped unused `setAccentPalette` / `setAccentBgOpacity` / `setBgDiversity` setters and `handleToggleBgDiversity` callback (preserving saved preference reads), and updated header `FilteredUnfoldButton` count from `8` to `7`.
+- **Verification**:
+  - `npm run sync-version` (v2.1.172 / code 20272) — PASS.
+  - `compile_applet` — PASS.
+  - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).

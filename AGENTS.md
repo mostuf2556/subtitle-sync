@@ -74,6 +74,7 @@ Sequential subtitle pipeline:
 - **README.md is to be created by GitHub Actions — do not copy it when syncing git**: Managed by `.github/workflows/update-readme.yml` and `scripts/update-readme.mjs` (`README.md merge=ours`); never overwrite or copy from other repos.
 - **App version updates & single source of truth**: The app version number must not stay 1.0 always; update for prompt response with `package.json` as single source of truth, synced via `npm run sync-version` and `.github/workflows/version-sync.yml`.
 - **Strict UI & Web-Demo Design Preservation Mandate**: NEVER alter, redesign, replace, re-theme, or disrupt UI layout, component structure, or web-demo design without explicit user confirmation and request.
+- **User Preferences Auto-Save to `localStorage`**: ALL user preferences MUST be saved to `localStorage` in auto-save mode immediately on change (no manual Save button required) and restored on load across Developer, Beginner, and User modes via shared helpers (guarding for SSR/storage errors and keeping video-specific/cache data excluded from preference exports). User API keys persist across app installs via dedicated app-private backup storage (`yt_viewer_api_keys_backup` / `filesDir/api_keys_backup.json`) and Android Auto Backup, never written to public external storage.
 ### Android app E2E validation, screencast video & GitHub Pages reporting
 
 - Validate Android shell/WebView bridges on API 34 emulator/device (`scripts/run-android-e2e.sh`, `scripts/android-e2e-assert.sh`, `e2e/emulation.spec.ts`); record with `adb shell screenrecord` and finalize with SIGINT `adb shell pkill -2 -f screenrecord` before `adb pull`. Never store video/build binaries on `main` (use `gh-pages`). Specs: `docs/android.md`, `docs/parser.md`, `docs/self-verification.md`.
@@ -110,9 +111,17 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-divide developer mode to 2:
-1. use current menus
-2. filter out the menus and move the filtered options to be seen only when clicking on an unfold button (there are many options which are not used at-all ). after correct hiding of not-important options the next step would be to hide those options and later maybe to deprecate and hide/remove those options.
-```
+rm it
+Apply style changes to the selected element(s).
+[AIS_METADATA_SECTION_START]
+CSS selector 1: div#root:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div:nth-of-type(1)
+CSS 1: {
 
+}
+CSS selector 2: div#root:nth-of-type(1) > div:nth-of-type(1) > header:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > button#header-bg-diversity-toggle:nth-of-type(3)
+CSS 2: {
+
+}
+[AIS_METADATA_SECTION_END]
+```
 

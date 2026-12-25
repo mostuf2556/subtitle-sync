@@ -181,6 +181,8 @@ declare global {
       setBackgroundAudioEnabled?: (enabled: boolean) => boolean;
       saveLocalStorageBackup?: (snapshotJson: string) => boolean;
       readLocalStorageBackup?: () => string;
+      saveApiKeysBackup?: (snapshotJson: string) => boolean;
+      readApiKeysBackup?: () => string;
       updateMediaMetadata?: (
         title: string,
         artist: string,

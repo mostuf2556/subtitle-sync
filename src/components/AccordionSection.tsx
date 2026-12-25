@@ -167,13 +167,15 @@ export const AccordionSection = React.memo(function AccordionSection({
       >
         <ChevronDown
           aria-hidden="true"
-          className={`size-4 text-muted-foreground/80 transition-transform duration-200 ${open ? "rotate-180 text-foreground" : ""}`}
+          className={`size-4 transition-transform duration-200 ${theme.iconText || "text-muted-foreground/80"} ${open ? "rotate-180" : ""}`}
         />
-        <h2 className="mr-auto text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-2">
+        <h2
+          className={`mr-auto text-xs font-semibold uppercase tracking-wider flex items-center gap-2 ${theme.titleText || "text-foreground"}`}
+        >
           <span>{title}</span>
           <span
             data-testid={`accordion-color-badge-${id}`}
-            className={`inline-block size-2 rounded-full ${theme.dotBg}`}
+            className={`inline-block size-2.5 rounded-full ring-1 ring-black/10 dark:ring-white/20 ${theme.dotBg}`}
             aria-hidden="true"
           />
         </h2>
