@@ -111,18 +111,7 @@ Sequential subtitle pipeline:
 
 ## Last raw prompt
 ```
-the "show more" is not required here
-Apply style changes to the selected element(s).
-[AIS_METADATA_SECTION_START]
-CSS selector 1: div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(2) > div:nth-of-type(2) > details:nth-of-type(1) > div:nth-of-type(1) > div#stage-2-learning-goals-card:nth-of-type(1) > div:nth-of-type(3) > button:nth-of-type(1)
-CSS 1: {
-
-}
-CSS selector 2: div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > div:nth-of-type(1) > div#accordion-stages-stepper:nth-of-type(1) > div:nth-of-type(2) > button:nth-of-type(1)
-CSS 2: {
-
-}
-[AIS_METADATA_SECTION_END]
+it should ensure the subtitles table is updated. the tts is validated for all languages. and re-enable the app features ensuring tts-play will play.
 ```
 
 

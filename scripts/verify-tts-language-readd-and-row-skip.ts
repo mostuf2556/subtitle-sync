@@ -314,7 +314,7 @@ async function runLiveE2E() {
       });
     })();`);
 
-    await page.goto(`${baseUrl}/?v=L2Ryrr6txwA`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${baseUrl}/?v=L2Ryrr6txwA&dev_menus=full`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid="stage-step-2"]', { timeout: 15000 });
 
     const quickLoaderBtn = page.getByTestId("quick-loader-button header-quick-loader-button");

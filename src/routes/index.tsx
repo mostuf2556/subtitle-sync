@@ -78,7 +78,9 @@ import {
   hasSpokenLanguageEntry,
   isSectionExhaustedAtRevision,
   reconcileSpokenForBaseLanguage,
+  recoverSpeakableTargetCode,
   toggleSpokenLanguageList,
+  validateAllLanguagesForTtsPlay,
 } from "@/lib/tts-spoken-sync";
 import {
   detectManualProgressBarSeek,
@@ -4786,19 +4788,17 @@ function Index() {
           curBlacklist,
         );
         if (!hasSpeakableSelected) {
-          const preferredTargets = targetLanguagesRef.current || [];
-          const candidateCodes = Array.from(
-            new Set([...preferredTargets, ...curOrdered.map((l) => l.code)]),
-          ).filter((code) => {
-            if (isLanguageTtsBlacklisted(code, curBlacklist)) return false;
-            if (!isTtsSpeakableLanguage(code, curBaseLang, curBlacklist)) return false;
-            if (curRows.length > 0) {
-              return curRows.some((r) => Boolean(r.texts?.[code]?.trim()));
-            }
-            return true;
+          const recoveredCode = recoverSpeakableTargetCode({
+            preferredTargets: targetLanguagesRef.current || [],
+            orderedCodes: curOrdered.map((l) => l.code),
+            baseLanguage: curBaseLang,
+            blacklist: curBlacklist,
+            hasTextForCode:
+              curRows.length > 0
+                ? (code) => curRows.some((r) => Boolean(subtitleTextForColumn(r, code)?.trim()))
+                : undefined,
           });
-          if (candidateCodes.length > 0) {
-            const recoveredCode = candidateCodes[0]!;
+          if (recoveredCode) {
             const nextSpoken = Array.from(new Set([...curSpoken, recoveredCode]));
             setSpoken(nextSpoken);
             if (st.current) {
@@ -6013,6 +6013,7 @@ function Index() {
         // ignore
       }
     }
+    playbackSeekEpochRef.current += 1;
     cancelSpeech();
     busy.current = false;
     isPausedForTtsRef.current = false;
@@ -6035,6 +6036,8 @@ function Index() {
     }
 
     // Activate the video stage so the player is mounted, unfolded, and not eclipsed by the word game
+    activeTopTabRef.current = "viewer";
+    showWordBalloonLearningViewRef.current = false;
     setShowWordBalloonLearningView(false);
     if (typeof window !== "undefined") {
       try {
@@ -6066,6 +6069,7 @@ function Index() {
       p = player.current || multiVideoPlayerRegistry.get("primary");
     }
     multiVideoPlayerRegistry.unmuteOnly("primary");
+    playbackSeekEpochRef.current += 1;
     cancelSpeech();
     busy.current = false;
     isPausedForTtsRef.current = false;
@@ -6074,70 +6078,164 @@ function Index() {
     setSpeakingRow(-1);
     setSpeechProgress(null);
     setPauseReason(null);
-    setIsVideoPlaying(true);
 
-    if (p) {
-      pendingPlayRequestedRef.current = false;
-      try {
-        const state = p.getPlayerState?.();
-        logStateMachineAction("PLAYBACK_RESUME_REQUESTED", {
-          videoId,
-          fromPlayerState: state,
-        });
-        if (state === 0) {
-          p.seekTo?.(0, true);
-        }
-        p.playVideo?.();
-      } catch (e) {
-        logError("State Machine", "Playback play failed", {
-          error: e instanceof Error ? e.message : String(e),
-          videoId,
-        });
-        console.warn("Play video error:", e);
+    // Ensure TTS-Play stays synced with latest Learning Goals & updated subtitles table on Play
+    let targetRowIdxForTts = -1;
+    if (st.current?.isTtsPlayEnabled) {
+      if (!st.current.pauseMode) {
+        setPauseMode(true);
+        st.current.pauseMode = true;
       }
-      const kick1 = setTimeout(() => {
-        try {
-          if (
-            !busy.current &&
-            !userExplicitlyPausedRef.current &&
-            !st.current?.isSetupPaused &&
-            p.getPlayerState?.() !== 1
-          ) {
-            p.playVideo?.();
-          }
-        } catch {
-          // ignore
+      const curBaseLang = st.current.baseLanguage || "";
+      const curBlacklist = st.current.ttsBlacklist || [];
+      const curOrdered = st.current.orderedLangs || [];
+      const curSpoken = st.current.spoken || [];
+      const curRows = st.current.rows || [];
+      if (
+        !hasSpeakableTtsSelection(
+          curOrdered.map((language) => language.code),
+          curSpoken,
+          curBaseLang,
+          curBlacklist,
+        )
+      ) {
+        const recoveredCode = recoverSpeakableTargetCode({
+          preferredTargets: targetLanguagesRef.current || [],
+          orderedCodes: curOrdered.map((l) => l.code),
+          baseLanguage: curBaseLang,
+          blacklist: curBlacklist,
+          hasTextForCode:
+            curRows.length > 0
+              ? (code) => curRows.some((r) => Boolean(subtitleTextForColumn(r, code)?.trim()))
+              : undefined,
+        });
+        if (recoveredCode) {
+          const nextSpoken = Array.from(new Set([...curSpoken, recoveredCode]));
+          setSpoken(nextSpoken);
+          st.current.spoken = nextSpoken;
         }
-      }, 100);
-      const kick2 = setTimeout(() => {
-        try {
-          if (
-            !busy.current &&
-            !userExplicitlyPausedRef.current &&
-            !st.current?.isSetupPaused &&
-            p.getPlayerState?.() !== 1
-          ) {
-            p.playVideo?.();
+      }
+
+      ttsEligibilityRevisionRef.current += 1;
+      handledTtsFirstSections.current.clear();
+      handledVideoFirstSections.current.clear();
+
+      if (curRows.length > 0) {
+        const pState = p?.getPlayerState?.();
+        const rawSec = pState === 0 ? 0 : p?.getCurrentTime?.();
+        const curMs =
+          typeof rawSec === "number" && Number.isFinite(rawSec) ? rawSec * 1000 : lastMs.current;
+        const exactIdx = findRowIndexAtTimeMs(curRows, curMs);
+        targetRowIdxForTts =
+          exactIdx >= 0
+            ? exactIdx
+            : lastRow.current >= 0 && lastRow.current < curRows.length
+              ? lastRow.current
+              : 0;
+        lastMs.current = curMs;
+        lastRow.current = targetRowIdxForTts;
+        const targetRow = curRows[targetRowIdxForTts];
+        if (targetRow) {
+          const sectionId = getPlaybackSectionId(targetRow);
+          if (sectionId) {
+            playedTtsRecords.current.delete(sectionId);
+            playedTtsRecordsRevision.current.delete(sectionId);
+            setPlayedRecordsCount(playedTtsRecords.current.size);
           }
-        } catch {
-          // ignore
         }
-      }, 300);
-      playKickTimersRef.current.push(kick1, kick2);
+      }
     }
 
-    const iframe = p?.getIframe?.() || playerEl.current?.querySelector("iframe");
-    if (iframe?.contentWindow) {
+    const startVideoPlayback = () => {
+      setIsVideoPlaying(true);
+      if (p) {
+        pendingPlayRequestedRef.current = false;
+        try {
+          const state = p.getPlayerState?.();
+          logStateMachineAction("PLAYBACK_RESUME_REQUESTED", {
+            videoId,
+            fromPlayerState: state,
+          });
+          if (state === 0) {
+            p.seekTo?.(0, true);
+          }
+          p.playVideo?.();
+        } catch (e) {
+          logError("State Machine", "Playback play failed", {
+            error: e instanceof Error ? e.message : String(e),
+            videoId,
+          });
+          console.warn("Play video error:", e);
+        }
+        const kick1 = setTimeout(() => {
+          try {
+            if (
+              !busy.current &&
+              !userExplicitlyPausedRef.current &&
+              !st.current?.isSetupPaused &&
+              p.getPlayerState?.() !== 1
+            ) {
+              p.playVideo?.();
+            }
+          } catch {
+            // ignore
+          }
+        }, 100);
+        const kick2 = setTimeout(() => {
+          try {
+            if (
+              !busy.current &&
+              !userExplicitlyPausedRef.current &&
+              !st.current?.isSetupPaused &&
+              p.getPlayerState?.() !== 1
+            ) {
+              p.playVideo?.();
+            }
+          } catch {
+            // ignore
+          }
+        }, 300);
+        playKickTimersRef.current.push(kick1, kick2);
+      }
+
+      const iframe = p?.getIframe?.() || playerEl.current?.querySelector("iframe");
+      if (iframe?.contentWindow) {
+        try {
+          iframe.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', "*");
+        } catch {
+          // ignore
+        }
+      }
+      const htmlVideo = playerEl.current?.querySelector("video");
+      if (htmlVideo) {
+        htmlVideo.play().catch(() => {});
+      }
+    };
+
+    if (
+      p &&
+      st.current?.isTtsPlayEnabled &&
+      st.current?.pauseMode &&
+      targetRowIdxForTts >= 0 &&
+      triggerImmediateCurrentRowTtsRef.current
+    ) {
+      pendingPlayRequestedRef.current = false;
       try {
-        iframe.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', "*");
+        if (p.getPlayerState?.() === 0) {
+          p.seekTo?.(0, true);
+        }
       } catch {
         // ignore
       }
+      void triggerImmediateCurrentRowTtsRef.current(targetRowIdxForTts, {
+        ttsFirstOnly: true,
+        resumeAfter: true,
+        onNoImmediateTts: startVideoPlayback,
+      });
+      return;
     }
-    const htmlVideo = playerEl.current?.querySelector("video");
-    if (htmlVideo) {
-      htmlVideo.play().catch(() => {});
-    }
+
+    startVideoPlayback();
   }, [
     appSurfaceMode,
     clearPlayKickTimers,
@@ -8249,6 +8347,187 @@ function Index() {
     ],
   );
 
+  const handleFloatingPlayVideo = useCallback(() => {
+    unlockTtsAudioPlayback();
+    const reEnabledFeatures: string[] = [];
+
+    // 1. Re-enable app features required for TTS-Play to work
+    if (!isTtsPlayEnabled || !st.current.isTtsPlayEnabled) {
+      setIsTtsPlayEnabled(true);
+      st.current.isTtsPlayEnabled = true;
+      const curSettings = loadAppSettings();
+      saveAppSettings({ ...curSettings, autoPlayTTS: true });
+      reEnabledFeatures.push("ttsPlay");
+    }
+    if (!pauseMode || !st.current.pauseMode) {
+      setPauseMode(true);
+      st.current.pauseMode = true;
+      reEnabledFeatures.push("pauseMode");
+    }
+    if (audioTrackMode || st.current.audioTrackMode) {
+      setAudioTrackModeState(false);
+      setAudioTrackMode(false);
+      st.current.audioTrackMode = false;
+      reEnabledFeatures.push("disabledAudioTrackMode");
+    }
+    if (isSetupPaused || st.current.isSetupPaused) {
+      setIsSetupPaused(false);
+      st.current.isSetupPaused = false;
+      setupPauseActivatedAtRef.current = 0;
+      reEnabledFeatures.push("clearedSetupPause");
+    }
+    if (showWordBalloonLearningViewRef.current) {
+      showWordBalloonLearningViewRef.current = false;
+      setShowWordBalloonLearningView(false);
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("subtitle_sync_word_balloon_learning_view", "false");
+        } catch {
+          // ignore storage error
+        }
+      }
+      reEnabledFeatures.push("exitedWordBalloon");
+    }
+    activeTopTabRef.current = "viewer";
+    userExplicitlyPausedRef.current = false;
+    isPausedForTtsRef.current = false;
+    busy.current = false;
+
+    // 2. Ensure the subtitles table is updated from the latest tracks & parser settings
+    const latestTracks = tracksRef.current;
+    const trackKeys = latestTracks
+      ? Object.keys(latestTracks).filter((k) => Boolean(latestTracks[k]?.events?.length))
+      : [];
+    const effectiveBaseLanguage =
+      baseLanguage || st.current.baseLanguage || (trackKeys.length > 0 ? trackKeys[0] : "") || "";
+    if (effectiveBaseLanguage && !st.current.baseLanguage) {
+      st.current.baseLanguage = effectiveBaseLanguage;
+    }
+
+    let freshRows = st.current.rows || rows;
+    if (latestTracks && effectiveBaseLanguage && trackKeys.length > 0) {
+      const aligned = simpleAlign(latestTracks, effectiveBaseLanguage, simpleParserConfig, {
+        preserveTrailingComma: hasPerLangSkipIncomplete,
+      });
+      const cleaned = aligned.map((row) => {
+        let changed = false;
+        const texts = { ...row.texts };
+        for (const [lang, text] of Object.entries(texts)) {
+          const cleanedText = removeAngleBrackets(text);
+          if (cleanedText !== text) {
+            texts[lang] = cleanedText;
+            changed = true;
+          }
+        }
+        return changed ? { ...row, texts } : row;
+      });
+      freshRows = mergeOnDemandSubtitleRows(cleaned, onDemandTranslations, latestTracks);
+      st.current.rows = freshRows;
+    }
+
+    const candidateCodes = Array.from(
+      new Set([
+        ...targetLanguages,
+        ...favoriteLanguages,
+        ...orderedLangs.map((l) => l.code),
+        ...spoken,
+        ...trackKeys,
+      ]),
+    ).filter(Boolean);
+
+    const missingTrackLangs = candidateCodes.filter((code) => {
+      if (
+        effectiveBaseLanguage &&
+        subtitleLanguageIdentity(code) === subtitleLanguageIdentity(effectiveBaseLanguage)
+      ) {
+        return false;
+      }
+      if (isLanguageTtsBlacklisted(code, ttsBlacklist)) {
+        return false;
+      }
+      return !latestTracks || !findFetchedSubtitleLanguage(latestTracks, code);
+    });
+
+    if (missingTrackLangs.length > 0) {
+      if (!enableOnDemandTranslation) {
+        setEnableOnDemandTranslationState(true);
+        setOnDemandTranslationSetting(true);
+        reEnabledFeatures.push("onDemandTranslation");
+      }
+      void fetchFavoriteLanguageSubtitles(missingTrackLangs);
+    } else if (trackKeys.length === 0 && candidateCodes.length > 0) {
+      void fetchFavoriteLanguageSubtitles(candidateCodes);
+    }
+
+    const loadedShownMissing = Array.from(new Set([...targetLanguages, ...spoken])).filter(
+      (code) =>
+        code &&
+        latestTracks &&
+        findFetchedSubtitleLanguage(latestTracks, code) &&
+        !shown.some((s) => subtitleLanguageIdentity(s) === subtitleLanguageIdentity(code)),
+    );
+    if (loadedShownMissing.length > 0) {
+      setShown((prev) => Array.from(new Set([...prev, ...loadedShownMissing])));
+    }
+
+    // 3. Validate TTS across ALL languages and sync spoken selection
+    const validation = validateAllLanguagesForTtsPlay({
+      candidateCodes,
+      currentSpoken: st.current.spoken || spoken,
+      baseLanguage: effectiveBaseLanguage,
+      blacklist: st.current.ttsBlacklist || ttsBlacklist,
+      hasTextForCode:
+        freshRows.length > 0
+          ? (code) => freshRows.some((r) => Boolean(subtitleTextForColumn(r, code)?.trim()))
+          : undefined,
+    });
+    if (validation.spokenChanged) {
+      setSpoken(validation.nextSpoken);
+      st.current.spoken = validation.nextSpoken;
+      reEnabledFeatures.push("validatedSpokenLanguages");
+    }
+
+    void runStartupTtsCheck({
+      retryNative: isAndroid && ttsScanReport?.engineReady === false,
+    });
+
+    logStateMachineAction("FLOATING_PLAY_ENSURED_TTS_READY", {
+      videoId,
+      rowsCount: freshRows.length,
+      allLanguagesCount: validation.allCodes.length,
+      validLanguages: validation.validCodes,
+      missingTextLanguages: validation.missingTextCodes,
+      blacklistedLanguages: validation.blacklistedCodes,
+      missingTrackLangs,
+      reEnabledFeatures,
+    });
+
+    handlePlayVideo();
+  }, [
+    audioTrackMode,
+    baseLanguage,
+    enableOnDemandTranslation,
+    favoriteLanguages,
+    fetchFavoriteLanguageSubtitles,
+    handlePlayVideo,
+    hasPerLangSkipIncomplete,
+    isAndroid,
+    isSetupPaused,
+    isTtsPlayEnabled,
+    onDemandTranslations,
+    orderedLangs,
+    pauseMode,
+    rows,
+    runStartupTtsCheck,
+    shown,
+    simpleParserConfig,
+    spoken,
+    targetLanguages,
+    ttsBlacklist,
+    ttsScanReport?.engineReady,
+    videoId,
+  ]);
+
   const startupTtsCheckRanRef = useRef(false);
   useEffect(() => {
     if (!isHydrated || startupTtsCheckRanRef.current) return;
@@ -8368,7 +8647,15 @@ function Index() {
   const handledTtsFirstSections = useRef<Set<string>>(new Set());
   const handledVideoFirstSections = useRef<Set<string>>(new Set());
   const triggerImmediateCurrentRowTtsRef = useRef<
-    ((preferredRowIdx?: number) => Promise<void>) | null
+    | ((
+        preferredRowIdx?: number,
+        options?: {
+          ttsFirstOnly?: boolean;
+          resumeAfter?: boolean;
+          onNoImmediateTts?: () => void;
+        },
+      ) => Promise<void>)
+    | null
   >(null);
   const [playedRecordsCount, setPlayedRecordsCount] = useState(0);
 
@@ -8446,12 +8733,23 @@ function Index() {
     handledTtsFirstSections.current.clear();
     handledVideoFirstSections.current.clear();
   }, [
+    rows,
     spoken,
     targetLanguages,
+    baseLanguage,
+    primaryTtsLang,
     ttsRatios,
     ttsBlacklist,
+    sectionOrder,
+    ttsLanguageOrders,
+    wordTranslationLang,
+    zeroKnowledgeMap,
     languageMaxWords,
     languageSkipIncomplete,
+    simpleParserConfig.maxWordsPerSentence,
+    simpleParserConfig.skipIncompleteSentences,
+    isTtsPlayEnabled,
+    pauseMode,
     tracks,
   ]);
 
@@ -9624,13 +9922,26 @@ function Index() {
       });
     };
 
-    triggerImmediateCurrentRowTtsRef.current = async (preferredRowIdx?: number) => {
+    triggerImmediateCurrentRowTtsRef.current = async (preferredRowIdx, options) => {
       const p = player.current || multiVideoPlayerRegistry.get("primary");
-      if (!st.current.isTtsPlayEnabled || !st.current.pauseMode || st.current.isSetupPaused) return;
-      if (activeTopTabRef.current === "playground" || showWordBalloonLearningViewRef.current)
+      const ttsFirstOnly = Boolean(options?.ttsFirstOnly);
+      const shouldResumeAfter = Boolean(options?.resumeAfter);
+      const fallbackToPlay = () => {
+        options?.onNoImmediateTts?.();
+      };
+      if (!st.current.isTtsPlayEnabled || !st.current.pauseMode || st.current.isSetupPaused) {
+        fallbackToPlay();
         return;
+      }
+      if (activeTopTabRef.current === "playground" || showWordBalloonLearningViewRef.current) {
+        fallbackToPlay();
+        return;
+      }
       const curRows = st.current.rows;
-      if (!curRows || curRows.length === 0) return;
+      if (!curRows || curRows.length === 0) {
+        fallbackToPlay();
+        return;
+      }
       if (busy.current) return;
 
       const rawSec = p?.getCurrentTime?.();
@@ -9648,18 +9959,32 @@ function Index() {
               ? lastRow.current
               : 0;
       const targetRow = curRows[targetIdx];
-      if (!targetRow) return;
+      if (!targetRow) {
+        fallbackToPlay();
+        return;
+      }
       const sectionId = getPlaybackSectionId(targetRow);
-      if (!sectionId) return;
+      if (!sectionId) {
+        fallbackToPlay();
+        return;
+      }
 
       const ttsFirstLangs = getEligibleLangs(targetIdx, "tts-first");
-      const videoFirstLangs = getEligibleLangs(targetIdx, "video-first");
-      if (ttsFirstLangs.length === 0 && videoFirstLangs.length === 0) return;
+      const videoFirstLangs = ttsFirstOnly ? [] : getEligibleLangs(targetIdx, "video-first");
+      if (ttsFirstLangs.length === 0 && videoFirstLangs.length === 0) {
+        fallbackToPlay();
+        return;
+      }
 
-      const wasVideoPlaying = p?.getPlayerState?.() === 1 || isVideoPlayingRef.current;
+      const wasVideoPlaying =
+        shouldResumeAfter || p?.getPlayerState?.() === 1 || isVideoPlayingRef.current;
       const runEpoch = playbackSeekEpochRef.current;
-      handledTtsFirstSections.current.add(sectionId);
-      handledVideoFirstSections.current.add(sectionId);
+      if (ttsFirstLangs.length > 0) {
+        handledTtsFirstSections.current.add(sectionId);
+      }
+      if (videoFirstLangs.length > 0) {
+        handledVideoFirstSections.current.add(sectionId);
+      }
       busy.current = true;
       const preparedTtsFirst = await preparePlayableLangsBeforePause(
         targetIdx,
@@ -9690,13 +10015,21 @@ function Index() {
           st.current.isSetupPaused ||
           userExplicitlyPausedRef.current
         ) {
-          handledTtsFirstSections.current.delete(sectionId);
-          handledVideoFirstSections.current.delete(sectionId);
+          if (ttsFirstLangs.length > 0) handledTtsFirstSections.current.delete(sectionId);
+          if (videoFirstLangs.length > 0) handledVideoFirstSections.current.delete(sectionId);
         }
         if (playbackSeekEpochRef.current === runEpoch) {
           busy.current = false;
           isPausedForTtsRef.current = false;
           setPauseReason(null);
+          if (
+            allPlayable.length === 0 &&
+            shouldResumeAfter &&
+            !st.current.isSetupPaused &&
+            !userExplicitlyPausedRef.current
+          ) {
+            safelyResumePrimaryVideo();
+          }
         }
         return;
       }
@@ -18867,7 +19200,7 @@ function Index() {
             isSpeaking={Boolean(speakingLang)}
             pauseReason={pauseReason}
             onTogglePlay={handleTogglePlay}
-            onPlay={handlePlayVideo}
+            onPlay={handleFloatingPlayVideo}
             onPause={handlePauseVideo}
             currentTimeSec={playbackCurrentTime}
             durationSec={playbackDuration}

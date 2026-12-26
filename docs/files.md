@@ -623,3 +623,4 @@ This document serves as the master catalog and directory of all repository docum
 - `scripts/verify-floating-button-enlarge.ts` — Automated unit and static parity verification for Prompt 262 floating button enlargement.
 
 - `scripts/verify-subtitle-fetch-notification-method.ts` — Verification script for Prompt 269 fetch method badges, channel mapping, notification metadata, and floating toast wiring.
+- `scripts/verify-floating-play-tts-sync.ts` — Unit, static, and live Chromium E2E verification ensuring floating pause/play button syncs TTS-play with latest Learning Goals and updated subtitles table.

@@ -1,3 +1,3 @@
 # Active Todo
 
-No active todo items.
+*(No pending items.)*

@@ -334,3 +334,38 @@ Completed historical archive summary: Tasks 1–488 (including Task 53:, Task 60
   - `npx tsx scripts/verify-developer-menu-modes.ts` (unit + live Chromium E2E, 0 page errors) — PASS.
   - `compile_applet` — PASS.
   - `lint_applet` — PASS (0 errors, 4 pre-existing warnings).
+
+
+### Floating Pause/Play Button TTS-Play Sync (2026-12-25, v2.1.181)
+
+- **Changes**:
+  - `src/lib/tts-spoken-sync.ts`: Added `RecoverSpeakableTargetParams` and `recoverSpeakableTargetCode(...)` helper (alias-safe `he`/`iw` deduplication, skips `baseLanguage` and blacklisted codes, optional `hasTextForCode` check).
+  - `src/routes/index.tsx`:
+    - Reused `recoverSpeakableTargetCode` in `onTtsPlayEnabledChange` and `handlePlayVideo`.
+    - Bumped `playbackSeekEpochRef` on both `pauseBothVideoAndTts` and `handlePlayVideo` before cancelling speech so stale async prep/speech promises cannot interfere.
+    - In `handlePlayVideo`, synchronously set `activeTopTabRef.current = "viewer"` and `showWordBalloonLearningViewRef.current = false`, ensured `pauseMode` when `isTtsPlayEnabled`, bumped `ttsEligibilityRevisionRef` and cleared `handledTtsFirstSections` / `handledVideoFirstSections`, unlocked the active row's `playedTtsRecords` / `playedTtsRecordsRevision` (preserving `playedTtsLanguageRecords` so already-spoken languages do not repeat when a new language is enabled), and triggered `triggerImmediateCurrentRowTtsRef` with `{ ttsFirstOnly: true, resumeAfter: true, onNoImmediateTts: startVideoPlayback }`.
+    - Updated `triggerImmediateCurrentRowTtsRef` to accept `onNoImmediateTts` and only mark non-empty section sets; expanded `ttsEligibilityRevisionRef` `useEffect` dependencies to track `rows`, `baseLanguage`, `primaryTtsLang`, `sectionOrder`, `ttsLanguageOrders`, `wordTranslationLang`, `zeroKnowledgeMap`, parser criteria, `isTtsPlayEnabled`, and `pauseMode`.
+  - `scripts/verify-floating-play-tts-sync.ts`: Added unit, static, and live Chromium E2E test suite.
+  - `scripts/verify-tts-language-readd-and-row-skip.ts` & `scripts/verify-learning-goals-tts-play-count.ts`: Passed `&dev_menus=full` in live E2E URLs so the header quick-loader button is visible under the default filtered Developer menu mode.
+- **Verification**:
+  - `npm run sync-version && npm run check-version` (v2.1.181) — PASS.
+  - `npx tsx scripts/verify-floating-play-tts-sync.ts` (unit + static + live Chromium E2E) — PASS.
+  - `npx tsx scripts/verify-tts-language-readd-and-row-skip.ts` (unit + static + live Chromium E2E) — PASS.
+  - `npx tsx scripts/verify-learning-goals-tts-play-count.ts` (unit + static + live Chromium E2E) — PASS.
+
+
+### Floating Pause/Play Pre-Flight: Updated Table, All-Language TTS Validation, and Feature Re-Enable (2026-12-25, v2.1.182)
+
+- **Changes**:
+  - `src/lib/tts-spoken-sync.ts`: Added `ValidateAllLanguagesTtsParams`, `ValidateAllLanguagesTtsResult`, and `validateAllLanguagesForTtsPlay(...)` (alias-safe classification across all candidate languages, recovering all ready speakable languages when `spoken` has none while preserving existing valid selections).
+  - `src/routes/index.tsx`: Added `handleFloatingPlayVideo` and wired it to `<FloatingDraggablePauseButton onPlay={handleFloatingPlayVideo} />`:
+    - Re-enables `isTtsPlayEnabled` (persisting `autoPlayTTS: true`), `pauseMode`, disables `audioTrackMode`, clears `isSetupPaused` / playback pause blockers, exits word-balloon view, unlocks TTS audio, and enables `enableOnDemandTranslation` if any valid target language lacks a fetched track.
+    - Synchronously rebuilds `freshRows` (`simpleAlign` + `removeAngleBrackets` + `mergeOnDemandSubtitleRows`) into `st.current.rows`, adds loaded target/spoken tracks to `shown` if missing, and triggers background `fetchFavoriteLanguageSubtitles` for missing tracks (or all candidates when `tracks` is empty).
+    - Validates TTS across all languages via `validateAllLanguagesForTtsPlay`, syncs `spoken` + `st.current.spoken`, triggers non-blocking `runStartupTtsCheck` (`retryNative` on Android when engine wasn't ready), logs `FLOATING_PLAY_ENSURED_TTS_READY`, and delegates to `handlePlayVideo()`.
+  - `scripts/verify-floating-play-tts-sync.ts`: Added unit tests for `validateAllLanguagesForTtsPlay`, static checks for `handleFloatingPlayVideo`, and live Chromium E2E verifying `autoPlayTTS=false` and `audioTrackMode=true` are automatically recovered on floating Play click.
+- **Verification**:
+  - `npm run sync-version && npm run check-version` (v2.1.182) — PASS.
+  - `npx tsx scripts/verify-floating-play-tts-sync.ts` (unit + static + live Chromium E2E) — PASS.
+  - `npx tsx scripts/verify-floating-menu-third-option-tts-play.ts` — PASS.
+  - `npx tsx scripts/verify-tts-language-readd-and-row-skip.ts` — PASS.
+  - `npx tsx scripts/verify-learning-goals-tts-play-count.ts` — PASS.
